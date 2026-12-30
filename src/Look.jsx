@@ -1,7 +1,9 @@
 import {GarmentChoice} from './GarmentChoice'
 import {ProductPicture} from './ProductPicture'
-import {garmentPhoto} from './fit3d/snapshot.js'
-import React, {useRef, useState, useEffect, useCallback} from 'react'
+import {photoKey} from './fit3d/snapshot.js'
+import {changeStudioMode,studioSettings,drawStudioFrame,frameSize,normalizeCrop} from './studio.js'
+import {studioSource,studioJpeg} from './studioImage.js'
+import React, {useRef, useState, useEffect, useLayoutEffect, useCallback} from 'react'
 import {
   IconCheck, IconChevronLeft, IconChevronRight, IconDownload, IconRulerMeasure,
   IconFocus, IconScissors, IconMinus, IconPlus, IconUser, IconHanger, IconZoomIn, IconZoomOut
@@ -10,16 +12,15 @@ import {Picture} from './Picture.jsx'
 import {LiveFit} from './fit3d/LiveFit'
 import {FitControls} from './Editor.jsx'
 import {SizeGuide} from './SizeGuide.jsx'
-import {photoCanvas, saveFile} from './media.js'
+import {saveFile} from './media.js'
 import {allSizes, colors, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize} from './model.js'
 import {t, unit, fmt, fromDisplay, signed} from './i18n.js'
 import './look.css'
 
-const studio=(d,...args)=>(d.kind==='hoodie'?photoCanvas:garmentPhoto)(d,...args)
-function Shot({d,view,ratio,...props}){
- return d.kind==='hoodie'?<Picture color={d.color} view={view} {...props}/>:<ProductPicture d={d} view={view} ratio={ratio} {...props}/>
+function Shot({d,view,...props}) {
+  const {reference}=studioSettings(d)
+  return reference?<Picture color={d.color} view={view} {...props}/>:<ProductPicture d={d} view={view} {...props}/>
 }
-const photoAngles = d => d.kind!=='hoodie'?[t('Front','正面'),t('Angle','斜侧'),t('Back','背面'),t('Side','侧面'),t('Product','单品')]: [t('Front','正面'), t('Side','侧面'), t('Back','背面'), t('Product','单品')]
 const small = {size: 17, stroke: 1.7, 'aria-hidden': true}
 
 function Tool({label, action, children, disabled = false, className = ''}){
@@ -27,78 +28,95 @@ function Tool({label, action, children, disabled = false, className = ''}){
     aria-label={label} disabled={disabled} onClick={action}>{children}</button>
 }
 
-function Gallery({d, view, select}){
-  const views = photoAngles(d)
-  const [w,h] = d.ratio.split(':').map(Number)
-  const [zoom,setZoom] = useState(100)
-  const [pos,setPos] = useState({x:0,y:0})
-  const pointer = useRef(null)
-  const frame = useRef(null)
-  const next = step => select((view + step + views.length) % views.length)
+function Gallery({d,select,source,setCrop,failed,retry}){
+  const {reference,angles:views,view,ratio}=studioSettings(d)
+  const [w,h]=ratio.split(':').map(Number)
+  const [drag,setDrag]=useState(null)
+  const {zoom,x,y}=drag??normalizeCrop(d.photoCrop)
+  const pointer=useRef(null),frame=useRef(null),preview=useRef(null),strip=useRef(null)
+  const next=step=>select((view+step+views.length)%views.length)
   function reset(value=100){
-    setZoom(clamp(value,100,225))
-    setPos({x:0,y:0})
-    pointer.current = null
+    pointer.current=null
+    setDrag(null)
+    setCrop({zoom:value,x:0,y:0})
   }
-  useEffect(()=>{reset()}, [view,d.color,w,h])
-  useEffect(()=>{
-    const recenter = () => setPos({x:0,y:0})
-    window.addEventListener('resize',recenter)
-    return ()=>window.removeEventListener('resize',recenter)
-  },[])
+  useLayoutEffect(()=>{
+    pointer.current=null
+    setDrag(null)
+    const list=strip.current,item=list.children[view]
+    if(!item)return
+    if(item.offsetTop<list.scrollTop)list.scrollTop=item.offsetTop-4
+    if(item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight){
+      list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight+4
+    }
+  },[ratio,reference,view])
+  useLayoutEffect(()=>{
+    if(source&&preview.current)drawStudioFrame(preview.current,source,ratio,{zoom,x,y})
+  },[source,ratio,zoom,x,y])
   function down(e) {
-    if(e.button!==0 || !e.isPrimary)return
+    if(e.button!==0||!e.isPrimary||!source)return
     e.currentTarget.setPointerCapture(e.pointerId)
-    pointer.current = {x:e.clientX,y:e.clientY,pan:pos}
+    pointer.current={x:e.clientX,y:e.clientY,pan:{zoom,x,y}}
+  }
+  function offset(e){
+    const p=pointer.current
+    return normalizeCrop({zoom:p.pan.zoom,
+      x:p.pan.x+(e.clientX-p.x)/Math.max(frame.current.clientWidth,1),
+      y:p.pan.y+(e.clientY-p.y)/Math.max(frame.current.clientHeight,1)})
   }
   function pan(e){
-    const p = pointer.current
-    if(!p || !e.isPrimary || zoom===100)return
-    const limit = (zoom/100 - 1)/2
-    const x = limit*frame.current.clientWidth, y = limit*frame.current.clientHeight
-    setPos({x:clamp(p.pan.x+e.clientX-p.x,-x,x), y:clamp(p.pan.y+e.clientY-p.y,-y,y)})
+    if(pointer.current&&e.isPrimary&&zoom>100)setDrag(offset(e))
   }
   function release(e){
-    if(!pointer.current || !e.isPrimary)return
-    const dx = e.clientX-pointer.current.x
-    const dy = e.clientY-pointer.current.y
-    pointer.current = null
-    if(zoom===100 && Math.abs(dx)>34 && Math.abs(dx)>Math.abs(dy)) next(dx<0?1:-1)
+    if(!pointer.current||!e.isPrimary)return
+    const dx=e.clientX-pointer.current.x,dy=e.clientY-pointer.current.y
+    if(zoom>100)setCrop(offset(e))
+    pointer.current=null
+    setDrag(null)
+    if(zoom===100&&Math.abs(dx)>34&&Math.abs(dx)>Math.abs(dy))next(dx<0?1:-1)
   }
-  const alt = [colors[d.color]+' '+kindName(d.kind), views[view], t('Reference photo','参考图')].join(' · ')
-  return <section className="lg-stage" aria-label={t('Studio reference','摄影棚样图')}
-    onKeyDown={e=>{
-      if(e.target.type==='button')return
-      if(e.key==='ArrowLeft')next(-1)
-      if(e.key==='ArrowRight')next(1)
-    }}>
+  function keyboard(e) {
+    const shift={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+    if(e.key==='Escape'){reset();return}
+    if(!shift)return
+    e.preventDefault()
+    if(zoom>100)setCrop({zoom,x:x+shift[0]*.04,y:y+shift[1]*.04})
+    else if(shift[0])next(shift[0])
+  }
+  const label=reference?t('Reference','棚拍参考图'):t('3D render','3D 渲染')
+  const alt=[colors[d.color]+' '+kindName(d.kind),views[view],label].join(' · ')
+  const hint=zoom===100?t('Use the left and right arrows to change views.','左右键切换视角。'):t('Drag or use arrow keys to adjust your crop.','拖动或按方向键调整裁切。')
+  return <section className="lg-stage" aria-label={t('Studio preview','摄影棚预览')}>
     <header className="lg-stage-top">
       <div>
         <h2>{t('Photo preview','成片预览')}</h2>
-        <span>{d.kind==='hoodie'?t('Reference','棚拍样图'):t('3D render','3D 渲染')}</span>
+        <span>{label}</span>
       </div>
       <div className="lg-zoom">
         <Tool label={t('Zoom out','缩小预览')} action={()=>reset(zoom-25)} disabled={zoom===100}><IconZoomOut {...small}/></Tool>
-        <button type="button" title={t('Reset zoom','还原预览')} onClick={()=>reset()}>{zoom}%</button>
-        <Tool label={t('Zoom in','放大预览')} action={()=>reset(zoom+25)} disabled={zoom===225}><IconZoomIn {...small}/></Tool>
+        <button type="button" title={t('Reset crop','还原裁切')} onClick={()=>reset()}>{zoom}%</button>
+        <Tool label={t('Zoom in','放大预览')} action={()=>reset(zoom+25)} disabled={zoom===225||!source}><IconZoomIn {...small}/></Tool>
         <Tool label={t('Fit to view','适应视窗')} action={()=>reset()}><IconFocus {...small}/></Tool>
       </div>
     </header>
     <div className="lg-stage-main">
-      <nav className="lg-strip" aria-label={t('Photo angle','选择出图视角')}>
-        {views.map((label,i)=><button key={label} type="button" onClick={()=>select(i)} aria-pressed={view===i}>
+      <nav className="lg-strip" ref={strip} aria-label={t('Photo angle','选择出图视角')}>
+        {views.map((label,i)=><button key={i} type="button" onClick={()=>select(i)} aria-pressed={view===i}>
           <span style={{aspectRatio:'4/5'}}><Shot d={d} view={i} alt=""/></span>
           {label}
         </button>)}
       </nav>
       <div className="lg-mount">
-        <div className="lg-frame" ref={frame} role="group" tabIndex={0} aria-label={alt+t('. Use the left and right arrows to change views.','，左右键切换')}
-          data-zoomed={zoom>100}
-          style={{'--lg-aspect': w/h,aspectRatio:w+'/'+h}}
-          onPointerDown={down} onPointerMove={pan} onPointerUp={release} onPointerCancel={()=>{pointer.current=null}}
-          onDoubleClick={()=>reset(zoom===100?175:100)}>
-          <Shot d={d} className="lg-visual" view={view} ratio={d.ratio} alt={alt}
-            style={{transform:'translate('+pos.x+'px, '+pos.y+'px) scale('+zoom/100+')'}}/>
+        <div className="lg-frame" ref={frame} role="group" tabIndex={0} aria-label={alt+' · '+hint}
+          data-zoomed={zoom>100} onKeyDown={keyboard}
+          style={{'--lg-aspect':w/h,aspectRatio:w+'/'+h}}
+          onPointerDown={down} onPointerMove={pan} onPointerUp={release}
+          onPointerCancel={()=>{pointer.current=null;setDrag(null)}}
+          onDoubleClick={()=>{if(source)reset(zoom===100?175:100)}}>
+          {source?<canvas className="lg-visual" ref={preview} role="img" aria-label={alt}/>:
+            <div className="lg-render-state" role="status">{failed?
+              <button onClick={retry}>{t('Retry preview','重试预览')}</button>:
+              t('Preparing image…','正在生成图片…')}</div>}
         </div>
       </div>
     </div>
@@ -225,57 +243,80 @@ export function Fitting({d,update,setSize,go,toast,switchKind}){
 
 export function Photo({d,update,toast}){
   const [preparing,setPreparing]=useState(false)
-  const [pixels,setPixels]=useState('')
-  const view=d.photo, ratio=d.ratio, photoViews=photoAngles(d)
-  const product=photoViews.length-1
+  const [image,setImage]=useState(null),[attempt,tryAgain]=useState(0)
+  const {reference,view,ratio,angles,product}=studioSettings(d)
+  const {zoom}=normalizeCrop(d.photoCrop)
+  const key=JSON.stringify([reference,photoKey(d,view,ratio),attempt])
+  const source=image?.key===key?image.source:null
+  const failed=image?.key===key&&image.failed
+  const dimensions=source&&frameSize(source,ratio)
   const lastAngle=useRef(view===product?0:view)
-  const select=i=>{
+  function select(i){
+    if(i===view)return
     if(i!==product)lastAngle.current=i
-    update({photo:i})
+    update({photo:i,photoCrop:undefined})
+  }
+  function chooseMode(mode){
+    const patch=changeStudioMode(d,mode)
+    if(patch.studioMode===(reference?'reference':'3d'))return
+    lastAngle.current=view===product?changeStudioMode({...d,photo:lastAngle.current},mode).photo:patch.photo
+    update(patch)
+  }
+  function setCrop(value){
+    const crop=normalizeCrop(value)
+    update({photoCrop:crop.zoom>100?crop:undefined})
   }
   useEffect(()=>{
     let stale=false
-    setPixels('')
-    studio(d,view,ratio).then(c=>{if(!stale)setPixels(c.width+' × '+c.height+' px')}).catch(()=>{})
+    studioSource(d).then(source=>{if(!stale)setImage({key,source})})
+      .catch(()=>{if(!stale)setImage({key,failed:true})})
     return ()=>{stale=true}
-  },[d.color,view,ratio])
+  },[key])
   async function download(){
+    if(!source||preparing)return
     setPreparing(true)
     try{
-      const canvas = await studio(d,view,ratio)
-      const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.95))
-      if(!blob)throw Error()
-      saveFile(blob,[d.code,colors[d.color],photoViews[view],ratio.replace(':','x')].join('-')+'.jpg')
-      toast(t('Downloading '+photoViews[view].toLowerCase()+' photo as JPG','已生成'+photoViews[view]+'样图，正在下载 JPG'))
+      const blob=await studioJpeg(d,source)
+      const mode=reference?'Reference':'3D-US-'+d.size
+      saveFile(blob,[d.code,mode,colors[d.color],angles[view],ratio.replace(':','x')].join('-')+'.jpg')
+      toast(t('Downloading '+angles[view].toLowerCase()+' photo as JPG','已生成'+angles[view]+'样图，正在下载 JPG'))
     }catch{
       toast(t('Could not export the photo. Please try again.','图片导出失败，请重试'))
     }finally{setPreparing(false)}
   }
-  return <div className="lg-root">
-    <Gallery d={d} view={view} select={select}/>
+  return <div className="lg-root lg-studio">
+    <Gallery d={d} select={select} source={source} setCrop={setCrop} failed={failed} retry={()=>tryAgain(n=>n+1)}/>
     <aside className="lg-panel" aria-label={t('Studio settings','摄影棚参数')}>
       <section>
-        <div className="lg-heading"><h2>{t('Photo studio','摄影棚')}</h2></div>
+        <div className="lg-heading"><h2>{t('Photo studio','摄影棚')}</h2>
+         {d.kind==='hoodie'&&<div className="lg-source" role="group" aria-label={t('Image source','出图来源')}>
+          <button type="button" aria-pressed={!reference} onClick={()=>chooseMode('3d')}>{t('3D fit','3D 试穿')}</button>
+          <button type="button" aria-pressed={reference} onClick={()=>chooseMode('reference')}>{t('Reference','参考图')}</button>
+         </div>}
+        </div>
         <div className="lg-choice lg-type">
           <button type="button" aria-pressed={view!==product} onClick={()=>select(lastAngle.current)}><IconUser {...small}/>{t('Model','模特')}</button>
           <button type="button" aria-pressed={view===product} onClick={()=>select(product)}><IconHanger {...small}/>{t('Product','静物')}</button>
         </div>
         <div className="lg-product">
-          <Shot d={d} view={product} alt={t('Product reference','静物参考图')}/>
-          <div><b>{d.name}</b><p>{colors[d.color]} · {fabrics[d.mat].name}</p><p>{d.weight} g/m²</p></div>
+          <Shot d={d} view={product} alt={t('Product view','单品图')}/>
+          <div><b>{reference?t('Hoodie reference','卫衣棚拍参考图'):d.name}</b>
+            <p>{reference?colors[d.color]:colors[d.color]+' · '+fabrics[d.mat].name}</p>
+            {reference?<p>{t('Preset image. Fit edits are excluded.','预置样图，不反映尺寸及工艺调整。')}</p>:<p>US {d.size} · {d.weight} g/m²</p>}
+          </div>
         </div>
       </section>
       <section>
-        <div className="lg-heading"><h2>{t('Aspect ratio','画幅')}</h2><small>{d.kind==='hoodie'?t('Center crop','居中裁切'):t('Fit to frame','完整入画')}</small></div>
+        <div className="lg-heading"><h2>{t('Aspect ratio','画幅')}</h2><small>{zoom>100?t('Crop ','裁切 ')+zoom+'%':reference?t('Center crop','居中裁切'):t('Fit to frame','完整入画')}</small></div>
         <div className="lg-choice lg-ratios">{['4:5','1:1','3:4'].map(r=>
-          <button type="button" key={r} onClick={()=>update({ratio:r})} aria-pressed={r===ratio}>{r}</button>)}</div>
-        <div className="lg-line"><span>{t('View','视角')}</span><strong>{photoViews[view]}</strong></div>
-        <div className="lg-line"><span>{t('Image size','输出尺寸')}</span><strong>{pixels}</strong></div>
-        <p className="lg-hint">{d.kind!=='hoodie'?t('Rendered from your current size, measurements and fabric.','根据当前尺码、局部调整和面料渲染。'):t('This reference shows the crop. Changes to fit or construction will not appear here.','样图用于预览构图，不随尺寸或工艺修改而变化。')}</p>
+          <button type="button" key={r} onClick={()=>{if(r!==ratio)update({ratio:r,photoCrop:undefined})}} aria-pressed={r===ratio}>{r}</button>)}</div>
+        <div className="lg-line"><span>{t('View','视角')}</span><strong>{angles[view]}</strong></div>
+        <div className="lg-line"><span>{t('Image size','输出尺寸')}</span><strong>{dimensions?dimensions.width+' × '+dimensions.height+' px':'—'}</strong></div>
+        <p className="lg-hint">{zoom>100?t('Drag the image to frame your shot. Tap the percentage to reset.','拖动图片调整构图，点击缩放百分比可重置。'):t('Zoom in to crop. Changing the view or ratio resets the crop.','放大后可拖动裁切。切换视角或画幅会重置裁切。')}</p>
       </section>
       <section className="lg-download">
-        <p><IconCheck {...small}/>{t('The tech pack JPG uses this view and crop.','资料包中的 JPG 将使用当前视角与画幅')}</p>
-        <button type="button" onClick={download} disabled={preparing}><IconDownload {...small}/>{preparing?t('Exporting…','正在导出…'):t('Download JPG','下载 JPG 样图')}</button>
+        <p><IconCheck {...small}/>{t('The tech pack JPG uses this view and crop.','资料包中的 JPG 将使用当前视角与裁切。')}</p>
+        <button type="button" onClick={download} disabled={preparing||!source}><IconDownload {...small}/>{preparing?t('Exporting…','正在导出…'):t('Download JPG','下载 JPG 样图')}</button>
       </section>
     </aside>
   </div>

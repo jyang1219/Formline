@@ -242,3 +242,7 @@
 @media(max-width:620px){.planshead h1{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px}.planshead .seg{flex:none}.garment-choice select{font-size:12px;padding:4px 24px 4px 8px}}
 .dirpic .model-render,.fabricStage.onGarment .model-render{background:linear-gradient(to bottom,#efedeb,#dfdddb)}
 @media(max-width:390px){.prompts{gap:5px}.prompts button{padding-inline:8px}}
+
+.prompts button.direct-fit{display:inline-flex;align-items:center;gap:3px;background:#282724;color:white;font-weight:550;white-space:nowrap}
+.prompts button.direct-fit:hover{background:#10100f}
+@media(max-width:410px){.prompts button.direct-fit{padding-inline:8px}.direct-fit svg{display:none}}

@@ -179,10 +179,11 @@ export function create(s,reference='',preferred,fallback){
  const r=parseBrief(s,unit(),fallback), v=option(s,r.style??(r.kind==='hoodie'?r.color:0)??0,preferred,unit(),r.kind)
  const now=Date.now()
  return {...v,brief:s,code:'FL-'+String(now).slice(-5),id:String(now),name:styleName(v.variant,v.kind),ref:reference,
-  sizes:[...allSizes],qty:50,notes:'',instructions:'',seam:1,photo:0,ratio:'4:5',updated:now,stage:1}
+  sizes:[...allSizes],qty:50,notes:'',instructions:'',seam:1,studioMode:'3d',photo:0,ratio:'4:5',updated:now,stage:1}
 }
 export function migrate(item){
  const d=localizedProject(item)
+ if(!d.studioMode)d.studioMode=d.kind==='hoodie'?'reference':'3d'
  if(d.offsets&&valid(d.size))return forSize(d,d.size)
  const base={...variations[d.variant??0].dims,...(d.base||d.dims),hem:d.base?.chest??d.dims.chest}
  const dims={...base,...d.dims,hem:d.dims.chest}

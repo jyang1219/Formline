@@ -5,7 +5,7 @@ import {createSolver} from './solver.js'
 import {garmentSurface} from './surface.js'
 import {softwareRenderer} from './software.js'
 
-const drapes=new Map(), photos=new Map()
+const drapes=new Map(), poses=new Map(), photos=new Map()
 const later=()=>new Promise(done=>setTimeout(done,0))
 export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
 export const photoKey=(d,view,ratio)=>JSON.stringify([drapeKey(d),d.color,d.pocket,d.embroidery,view,ratio])
@@ -25,8 +25,11 @@ async function settle(spec,profile,d){
  }
  return solver.positions
 }
-export function garmentPhoto(d,view=0,ratio='4:5'){
- return cached(photos,photoKey(d,view,ratio),16,async()=>{
+// Prepare one fitted mesh per garment, sharing it across Studio thumbnails,
+// the larger crop preview and both PDF views. Camera layers hide the form for
+// a product shot without mutating the shared scene.
+function pose(d){
+ return cached(poses,photoKey(d),3,async()=>{
   await later()
   const {group,profile}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
   const spec=garmentSpec(d,profile)
@@ -34,11 +37,18 @@ export function garmentPhoto(d,view=0,ratio='4:5'){
   await later()
   const scene=new T.Scene(),outfit=garmentSurface(spec,d)
   outfit.update(p,profile,true)
-  scene.add(outfit.group)
-  if(view!==4)scene.add(group)
+  group.traverse(node=>node.layers.set(1))
+  scene.add(outfit.group,group)
+  return {scene,box:new T.Box3().setFromObject(outfit.main,true)}
+ })
+}
+export function garmentPhoto(d,view=0,ratio='4:5'){
+ return cached(photos,photoKey(d,view,ratio),16,async()=>{
+  const {scene,box}=await pose(d)
+  await later()
   const [w,h]=ratio.split(':').map(Number),aspect=w/h
   const camera=new T.OrthographicCamera(-50,50,65,-65,1,700)
-  const box=new T.Box3().setFromObject(outfit.main,true)
+  if(view!==4)camera.layers.enable(1)
   const center=box.getCenter(new T.Vector3()),extent=box.getSize(new T.Vector3())
   const yaw=[0,.72,Math.PI,Math.PI/2,0][view]||0
   const y=view===4?center.y:d.kind==='pants'?-93:Math.min(-25, (box.min.y+29)/2)

@@ -9,6 +9,7 @@ import {IB,Modal,Numeric} from './kit.jsx'
 import {ProductPicture} from './ProductPicture.jsx'
 import {allSizes,clamp,colors,cost,fabrics,forSize} from './model.js'
 import {t,lang,unit} from './i18n.js'
+import {studioSettings,normalizeCrop} from './studio.js'
 import {saveFile} from './media.js'
 import {makePack,makePdf,pageCanvas} from './pack.js'
 import './production.css'
@@ -21,16 +22,17 @@ const price = n => '¥'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximu
 const fileCount = count => t(count===1?'1 file':count+' files',count+' 份文件')
 
 function exportOptions(d) {
-  const studio=!d.kind||d.kind==='hoodie'
-  const view=(studio?[t('Front','正面'),t('Side','侧面'),t('Back','背面'),t('Product','单品')]:
-    [t('Front','正面'),t('Angle','斜侧'),t('Back','背面'),t('Side','侧面'),t('Product','单品')])[d.photo]
+  const {reference,angles,view,ratio}=studioSettings(d)
+  const {zoom}=normalizeCrop(d.photoCrop)
+  const shot=[reference?colors[d.color]:('US '+d.size),angles[view],ratio]
+  if(zoom>100)shot.push(zoom+'%')
   return [
     ['pdf',IconFileTypePdf,'PDF',t('Sample tech pack','打样工艺单'),t('5 A4 pages with fit notes','5 页 A4 文档，含试穿批注')],
     ['sizes',IconTable,'CSV',t('Size chart','尺寸规格表'),t('Measurements, methods and tolerances','成衣尺寸、测量方法及公差')+' · '+unit()],
     ['bom',IconTable,'CSV',t('Bill of materials','物料清单'),t('Usage and cost per piece','单件用量与成本估算')+' · '+d.size+' · CNY'],
     ['pattern',IconVectorBezier2,'DXF',t('Reference patterns','参考纸样'),
       fileCount(d.sizes.length)+' · mm · Pattern.dxf ('+d.size+')'],
-    ['photo',IconPhoto,'JPG',t('Reference photo','样衣参考图'),[colors[d.color],view,d.ratio].join(' · ')]
+    ['photo',IconPhoto,'JPG',reference?t('Studio reference','棚拍参考图'):t('3D garment render','3D 样衣渲染图'),shot.join(' · ')]
   ]
 }
 

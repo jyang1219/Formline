@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate'
 import { colors, fabrics, sizeRows, bomRows, operations, cost, forSize } from './model.js'
 import { t, lang, unit, fmt } from './i18n.js'
 import { dxf, drawPattern } from './geometry.js'
-import { photoCanvas } from './media.js'
+import { studioJpeg } from './studioImage.js'
 import { garmentPhoto } from './fit3d/snapshot.js'
 
 const W = 800, H = W * 297 / 210, SCALE = 2.5
@@ -323,8 +323,8 @@ export async function makePack(d,keys) {
     }
   }
   if(keys.includes('photo')) {
-    const photo=!d.kind||d.kind==='hoodie'?photoCanvas:garmentPhoto
-    files['Photo.jpg'] = [await imageBytes(await photo(d,d.photo,d.ratio)),{level:0}]
+    const photo=await studioJpeg(d)
+    files['Photo.jpg'] = [new Uint8Array(await photo.arrayBuffer()),{level:0}]
   }
   if(language!==lang()||units!==unit()) throw new Error(t('Settings changed during export','导出期间设置发生变化'))
   if(!Object.keys(files).length) throw new Error(t('Select at least one item','请至少选择一项资料'))

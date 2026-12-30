@@ -39,9 +39,9 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
   if(!file)return
   try{attach(await referenceFile(file))}catch(error){toast(error.message)}
  }
- const launch=()=>{
+ const launch=(stage=1)=>{
   if(!text.trim()&&!reference){toast(t('Describe your garment or try a style below.','先写下一个想法，或选择下方的示例'));return}
-  start(text,reference,null,size)
+  start(text,reference,null,size,stage)
  }
  const pick=kind=>{changeText(stylesFor(kind)[0].text);document.querySelector('.compose textarea')?.focus()}
  return <div className="homewrap">
@@ -60,10 +60,10 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
         {allSizes.map(s=><option key={s} value={s}>US {s}</option>)}
        </select><IconChevronDown size={14}/>
       </label>
-      <button className="btn primary launch" onClick={launch}><IconSparkles size={18}/>{t('View designs','生成设计方案')}<IconArrowRight size={17}/></button>
+      <button className="btn primary launch" onClick={()=>launch()}><IconSparkles size={18}/>{t('View designs','生成设计方案')}<IconArrowRight size={17}/></button>
      </div>
     </div>
-    <div className="prompts">{kinds.map(kind=><button key={kind} aria-pressed={detectKind(text)===kind} className={detectKind(text)===kind?'current':''} onClick={()=>pick(kind)}>{kindName(kind)}</button>)}</div>
+    <div className="prompts">{kinds.map(kind=><button key={kind} aria-pressed={detectKind(text)===kind} className={detectKind(text)===kind?'current':''} onClick={()=>pick(kind)}>{kindName(kind)}</button>)}<button className="direct-fit" onClick={()=>launch(4)}>{t('Try in 3D','3D 试穿')}<IconArrowUpRight size={14}/></button></div>
    </div>
    <div className="heronote">
     <button className="pin" aria-expanded={detail} aria-label={t('View embroidery detail','查看胸前刺绣')} onClick={()=>setDetail(!detail)}>{detail?<IconX/>:<IconPlus/>}</button>
@@ -171,7 +171,7 @@ export function Plans({d,update,go,setSize,switchKind}){
   const sampleSize=parsed.size??size
   const p=candidate(brief,parsed.style??(parsed.kind==='hoodie'?parsed.color:0)??0,sampleSize,sampleSize,specUnit)
   const sizes=allSizes.filter(s=>s===sampleSize||d.sizes.includes(s))
-  if(p.kind!==d.kind){go(1,{...p,brief,sizes,qty:d.qty,ref:d.ref,notes:'',instructions:'',seam:d.seam,ratio:d.ratio,photo:0,id:String(Date.now()),code:'FL-'+String(Date.now()).slice(-5),name:styleName(p.variant,p.kind)});return}
+  if(p.kind!==d.kind){go(1,{...p,brief,sizes,qty:d.qty,ref:d.ref,notes:'',instructions:'',seam:d.seam,ratio:d.ratio,studioMode:'3d',photo:0,id:String(Date.now()),code:'FL-'+String(Date.now()).slice(-5),name:styleName(p.variant,p.kind)});return}
   update({...p,sizes,specSize:sampleSize,name:nameFor(p.variant),brief,fabricTemplate:brief===d.brief?d.fabricTemplate:undefined})
   edit(false)
  }

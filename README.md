@@ -1,10 +1,10 @@
 # Formline
 
-[中文说明](README.zh-CN.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**[Open Formline](https://jyang1219.github.io/Formline/)** · [中文说明](README.zh-CN.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Formline is a browser-based garment design workspace. It takes a design brief through pattern editing, live 3D fitting and preparation of sample files for a patternmaker.
 
-| T-shirt | Hoodie | Pants | Sweater |
+| [Try a T-shirt](https://jyang1219.github.io/Formline/#try/tee) | [Try a hoodie](https://jyang1219.github.io/Formline/#try/hoodie) | [Try pants](https://jyang1219.github.io/Formline/#try/pants) | [Try a sweater](https://jyang1219.github.io/Formline/#try/sweater) |
 | --- | --- | --- | --- |
 | ![T-shirt](docs/tee.jpg) | ![Hoodie](docs/hoodie.jpg) | ![Pants](docs/pants.jpg) | ![Sweater](docs/sweater.jpg) |
 
@@ -15,11 +15,15 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 1. **Design** — describe a garment in English or Chinese. The brief parser selects from three templates per garment and reads supported measurements.
 2. **Pattern** — edit the 2D pieces and compare them with the dressed 3D form. Enter absolute measurements or adjustments such as `+1` or `-1/4`. Apply changes to one size or the whole size range.
 3. **Fabric** — select material, weight and color. Review estimated fabric use and cost.
-4. **Fitting** — switch between US XXS and XXXL on the same form. Adjust chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric.
-5. **Studio** — select an angle and aspect ratio. Hoodie studio images use reference photography-style illustrations. The other garments use the current 3D model.
+4. **Fitting** — switch between US XXS and XXXL on the same form. Adjust chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric. Pinch to zoom and pan with two fingers. On desktop, scroll to zoom and hold Alt or Option while dragging to pan.
+5. **Studio** — choose a view of the current 3D garment, set an aspect ratio and adjust the crop. The JPG and the photo in the ZIP share the same framing. Hoodies also offer optional reference images.
 6. **Production** — export a ZIP with a five-page PDF tech pack, size and bill-of-materials CSV files, DXF patterns in millimeters and a JPG.
 
 The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
+
+### Save a copy or change devices
+
+Open **Projects** and download a `.formline` file. On the other device or at a different URL, open **Projects → Import project**. Each import creates a separate editable copy including size adjustments, the reference image and studio settings. Back up important projects before clearing browser data. Use **Try in 3D** on the homepage to open the selected garment and size directly.
 
 ## Local development
 

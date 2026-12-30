@@ -114,7 +114,7 @@ export function App(){
    say('')
    refresh(x=>x+1)
  }
- const start=(text,img='',mat=null,size)=>{const p=create(text.trim()||sample,img,size);go(1,mat===null?p:{...p,...mat})}
+ const start=(text,img='',mat=null,size,stage=1)=>{const p=create(text.trim()||sample,img,size);go(stage,mat===null?p:{...p,...mat})}
  function fresh(){chooseSize(null);type('');attach('');bump(a=>a+1);go(0);requestAnimationFrame(()=>document.querySelector('.compose textarea')?.focus())}
  function backup(item){
   try{
@@ -156,7 +156,7 @@ export function App(){
  </header>
  {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id),item.id,null);if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
  {inApp&&<div className="footer"><button onClick={()=>go(-1)}><IconFolder size={15}/>{d.code}</button><span>{page} / 6　{stages[page-1]}</span><div/><span className={!ok?'issue':''}>{ok?<IconCheck size={14}/>:null}{ok?t('Saved in this browser','已保存在此浏览器'):t('Storage full. Session only.','存储空间不足，仅本次有效')}</span><button onClick={()=>pop('guide')}><IconBook2 size={14}/> {t("Guide","流程指南")}</button></div>}
- {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('The pattern and fitting views simulate cloth on your device. Studio photos are references. Check the fit on a physical sample before production. Projects stay in this browser.','纸样与试穿页面在本机进行布料仿真。摄影棚照片仅作参考，投产前需实物打样核对。项目保存在当前浏览器。')}</p></Modal>}
+ {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('Studio renders your 3D design. Hoodies also offer reference images. Check a physical sample before production. Projects save in this browser. Download a project to move it to another device.','摄影棚根据当前 3D 款式出图，连帽卫衣还可选择参考图。投产前请先打样核对。项目保存在当前浏览器，换设备前请先下载项目文件。')}</p></Modal>}
  {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>
  <div className="formfield"><label>{t('Style name','款式名称')}</label><input className="field" autoFocus maxLength={64} value={title} onChange={e=>rename(e.target.value)}/></div>
  <button type="button" className="project-backup" onClick={()=>backup({...d,name:title.trim()||d.name})}>
