@@ -57,7 +57,7 @@ export function garmentPhoto(d,view=0,ratio='4:5'){
   camera.top=height/2;camera.bottom=-camera.top
   camera.position.set(Math.sin(yaw)*250,y+8,Math.cos(yaw)*250)
   camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  const canvas=document.createElement('canvas'),renderer=softwareRenderer(canvas)
+  const canvas=document.createElement('canvas'),renderer=softwareRenderer(canvas,{antialias:true})
   renderer.setSize(950*aspect,950);renderer.render(scene,camera)
   const ctx=canvas.getContext('2d'),bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height)
   bg.addColorStop(0,'#efedeb');bg.addColorStop(1,'#dfdddb')

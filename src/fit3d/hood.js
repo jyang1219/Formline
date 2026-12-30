@@ -12,22 +12,29 @@ export function buildHood({m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,ch
   const id=torso[0][(n-i)%n],[x,h,z]=xyzAt(id)
   const shoulder=smooth((.93-Math.abs(c))/.64)
   const front=max(0,-c),back=smooth((c-.48)/.52),apron=smooth((c-.27)/.53)
-  const rise=max(4.3,5.65+.8*shoulder+.08*(m.hood-38)-1.65*front**6+.23*sin(3*a))
+  // Leave room for the inner turn at the throat while allowing the
+  // rear edge to drop. Compressing this turn makes the layers chatter.
+  const support=smooth((.36-c)/.78)
+  const rise=max(4.3,5.65+(-.4+1.2*support)*shoulder+.08*(m.hood-38)-1.65*front**6+.23*sin(3*a))
   const height=m.hood*.628*back
-  const width=5.4+(.045*(m.hood-38))+front*1.15+(span-neckZ+6.6)*apron
+  const width=5.4+.045*(m.hood-38)+front*1.15+(span-neckZ+2.8)*apron
+  // The centre back rolls down over the yoke. Keep more radial room
+  // at the flanks where the return surrounds the shoulder blades.
+  const roll=back*back
+  const drape=2.32*roll
   const fold=sin(6*a+.5)*.22
-  // Increasing radii on the outer layer and decreasing radii on the
-  // return preserve the ordering through the front turn and the back fold.
+  // Offsets walk from the neckline over the outside, around the fold
+  // and back along its lining.
   const path=[
    [0,0],[.34,rise*.58],[.74,rise*.88],[1.42,rise],[2.36,rise-.28],
-   [width*.57,rise*.78+fold],[width*.79,rise*.59+fold],
-   [width*.94,rise*.33-.17*height+fold],[width,rise*.07-.68*height],
-   [width-.35,-.55-height],[width-1.65,-.74-height],
-   [width-2.58,-.4-height*.55],[min(width-3.1,width*.68),.84-.055*height],[min(width-3.45,1.46+1.23*front),.82]
+   [width*.57,rise*.78+fold-.12*height],[width*.79,rise*.59+fold-.24*height],
+   [width*.94,rise*.33-.43*height+fold],[width-.38*drape,rise*.07-.74*height],
+   [width-.35-drape,-.55-height],[width-1.65-drape,-.74-height],
+   [width-2.58-.61*drape,-.4-height*.56],[min(width-3.1,width*.68),.84-.19*height],[min(width-3.45,1.46+1.23*front),.82]
   ]
   hood.push(path.map(([r,y],k)=>{
    if(k===0)return id
-   const offset=(1.1+1.9*shoulder)*smooth((k-3)/5)*smooth((14-k)/2)
+   const offset=(1.1+(.60+1.3*support)*shoulder)*smooth((k-3)/5)*smooth((14-k)/2)
    return point(x+s*r,h+y+offset+.45*smooth((k-1)/2)-.2*sin(k*.45)*back,z-c*r,k===1||k>=12?.91:k<4?.54:.27,2,shade[k])
   }))
  }

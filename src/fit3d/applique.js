@@ -53,7 +53,9 @@ export function pocketPattern() {
    present[i]=+(dist>0)
    const h=x/half
    lift[i]=.33+sin(PI*t)*(.53+.096*cos(h*PI)+.1*cos(h*7))
-   const shade=dist<=0?.68:dist<.39?1.1:1
+   // Fade the folded edge into the pocket continuously. A hard colour
+   // threshold leaves a row of spots where the cut crosses the lattice.
+   const shade=.79+.21*min(1,max(0,dist/.38))
    colors.fill(shade,3*i,3*i+3)
   }
   for(let i=0;i<start.length;i++){
@@ -61,7 +63,7 @@ export function pocketPattern() {
    // Leave a tiny inset when the cut lands on a lattice vertex to
    // avoid collapsing a triangle into a zero-area sliver.
    ratio[i]=present[a]===present[b]?.5:max(.003,min(.997,d/(d-e)))
-   colors.fill(.64,(n+i)*3,(n+i+1)*3)
+   colors.fill(.79,(n+i)*3,(n+i+1)*3)
   }
   for(let r=0;r+1<rows;r++)for(let j=0;j+1<cols;j++){
    const a=r*cols+j,b=a+1,c=a+cols

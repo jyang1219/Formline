@@ -44,6 +44,7 @@ export function hoodieSpec(d,profile){
  }
  const ease=m.chest-profile.chest
  const looseness=sat((ease+4)/31)
+ const sideTension=looseness*(1-smooth((ease-28)/22))
  const supple=[.82,1.07,.86,.98,1.12,.99,.74][d.mat]??1
  const soft=supple*min(1.24,max(.72,1-(d.weight-345)/680))
  const chestZ=max(13.9,m.chest*.133,profile.section(-19)[1]+1.68)
@@ -121,14 +122,22 @@ export function hoodieSpec(d,profile){
   }else{
    const t=min(1,(r-bottom)/(waist-bottom)), rb=max(0,(r-waist)/(last-waist))
    const circ=lerp(m.chest,m.hem,smooth((t-.1)/.86))
-   const shape=1-.035*sin(t*PI)+.021*sin(t*PI*3)
-   const gather=smooth((t-.85)/.17)
-   const scale=tee?shape+.006*rb:shape*(1-.09*gather-.05*min(1,rb*3))
+   // Keep folds continuous around the pattern. On the 16-row torso the
+   // longest folds hang almost vertically. Small crosswise folds gather
+   // gradually into a rib band, but a jersey hem is free to hang straight.
+   const shape=1-.026*sin(t*PI)+.007*sin(t*PI*3)
+   const gather=smooth((t-.77+rb*.13)/.31)
+   const scale=tee?shape:shape*(1-.128*gather)
    const rx=circ*.182*scale,rz=circ*.133*scale
    const flare=(.17+.95*looseness)*soft
-   const crease=flare*(.5*sin(7*th+1.3*t)+.46*cos(10*th-.5+2.8*t)+.24*sin(14*th+3.9*t))
-   const ripple=sin(th*3+t*22+1.2*sin(th*5))*.52+sin(th*2-t*28)*.45
-   const fold=(crease*(1.18-t*.4)+ripple*(.35+.94*t*t)*soft)*(1-rb*.8)
+   const crease=flare*(.44*sin(5*th+1.2*t)+.31*cos(7*th-.5+2.5*t)+.14*sin(9*th+3.3*t))
+   const ripple=.38*sin(th*3+t*10+.76*sin(th*3))+.29*sin(th*2-t*14)
+   const hemFade=tee?.18:.76
+   // A broad diagonal tension fold grows from each armhole, fading
+   // towards the centre. Very wide cuts hang free of underarm tension.
+   const bias=(t+.61*abs(st)-.72+.024*st)*7.4
+   const tension=sideTension*soft*st*st*(1-bias*bias)*Math.exp(-.61*bias*bias)
+   const fold=(crease*(1.05-t*.25)+ripple*(.24+.72*t*t)*soft+.74*tension)*(1-hemFade*smooth((t-.82+rb*.08)/.23))
    const h=lerp(-under,-m.length+trim,t)-rb*trim
    const fall=(.15*cos(2*th)+.42*sin(3*th+.8)+.23*sin(6*th+t*4))*(1-.63*rb)
    const [bodyX,bodyZ]=profile.section(h)
@@ -177,12 +186,18 @@ export function hoodieSpec(d,profile){
     const armT=sat((-y-5)/57)
     const [ax,,az,rad]=profile.arm(armT,side)
     const fabricWidth=lerp(sleeveR,tee?m.cuff/PI+.37:m.cuff*.54+.8,smooth(t*.96))
-    const bunch=smooth((t-.81)/.20)
-    const close=max(0,(r-wrist+1)/2)
+    const bunch=smooth((t-.76)/.24)
+    const close=smooth((r-wrist+2.7)/4.1)
     const palm=smooth((-y-62)/6)
     const rr=tee?max(rad+.71,fabricWidth):lerp(max(rad+.85,fabricWidth),max(rad+.55+palm*1.1,m.cuff/PI+.43)+.06*(m.cuff-10),sat(close))
-    const detail=soft*(tee?.64:1)*(1+.16*slack*sin(t*PI)**2)*(.38*sin(4*a+t*8)+.30*cos(6*a-3*t)+(.43+.26*t)*sin(t*23+a*1.6+.5*sin(2*a))+.22*sin(39*t+3*a))
-    const width=rr+(detail*(1-bunch*.82)+.34*sin(PI*t))*(1-rb)
+    // Use whole angular periods at the join. Let each fold span several
+    // rows even on the nine-row short sleeve. Ease the short sleeve into
+    // its hem without a last abrupt change of radius.
+    const ripple=(.28+.18*t)*sin((tee?5:12)*t+2*a+.45*sin(2*a))+.13*sin((tee?7:16)*t+3*a)
+    const elbow=(t-.56+.059*c+.038*s)*8
+    const compression=tee?0:.46*max(0,-s)*(1-elbow*elbow)*Math.exp(-.6*elbow*elbow)
+    const detail=soft*(tee?.32:1)*(1+.08*slack*sin(t*PI)**2)*(.32*sin(3*a+t*4)+.23*cos(5*a-3*t)+ripple+compression)
+    const width=rr+(detail*(1-bunch*(tee?.55:.85))+.24*sin(PI*t))*(1-smooth(rb))
     // The inside sleeve is compressed at the armpit. Its spare cloth
     // is displaced to front/back instead of moving the entire sleeve.
     const relax=smooth((t-.41)/.4)
@@ -201,6 +216,34 @@ export function hoodieSpec(d,profile){
     const occlude=1-.17*pow(max(0,-c),2)*(1-t*.5)
     return point(...p,.012+.045*bunch,side,occlude*(r===wrist?(tee?.9:.69):r>wrist?(tee?.96:.86):1),r>=wrist&&!tee?1:0)
    }))
+  }
+  // Shape the crown across the shared seam before measuring constraints.
+  // Unequal row lengths need an arc-length weighted midpoint. Moving
+  // both panels together preserves the sewn edge and leaves the pit alone.
+  for(let j=1;j<=9;j++){
+   const column=side===1?12+j-5:36-(j-5)
+   const line=[...torso.slice(2,4).map(row=>row[column]),...arm.slice(0,5).map(row=>row[j])]
+   const weight=smooth((5-abs(j-5))/4)
+   const q=line.map(xyzAt)
+   for(let pass=0;pass<3;pass++){
+    const a=q.map(p=>p.slice())
+    const dist=(i,k)=>hypot(a[i][0]-a[k][0],a[i][1]-a[k][1],a[i][2]-a[k][2])
+    for(let i=1;i<line.length-1;i++){
+     const left=dist(i,i-1),right=dist(i,i+1)
+     const ratio=left/max(.001,left+right)
+     const f=weight*(i===2?.77:i<=3?.59:.31)
+     for(let k=0;k<3;k++)q[i][k]=lerp(a[i][k],lerp(a[i-1][k],a[i+1][k],ratio),f)
+    }
+   }
+   // Rebalance the sample spacing around the shoulder cap so the two
+   // edges spanning the tightest curve are shorter than the yoke edges.
+   const cap=smooth((profile.shoulder+8.6-abs(q[2][0]))/3.5)
+   q[1][0]+=side*weight*(.19+cap*1.26)
+   q[1][1]+=.38*weight
+   q[2][0]+=side*weight*cap*.75
+   q[2][1]-=weight*cap*.5
+   for(let i=3;i<=5;i++)q[i][0]+=side*weight*(i===3?1.38:i===4?1.16:.63)
+   for(let i=1;i<line.length-1;i++)for(let k=0;k<3;k++)xyz[3*line[i]+k]=q[i][k]
   }
   grid(arm,side,r=>r>=wrist?'cuff':'sleeve')
   sleeves.push(arm)

@@ -32,16 +32,18 @@ function projectLight(verts,position,transform){
 function shadow(verts,j,map,key){
  if(key<.07)return 0
  const x=round(verts[j]),y=round(verts[j+1])
- if(x<2||y<2||x>=lightSize-2||y>=lightSize-2)return 0
- const i=x+y*lightSize
- // Bias the sample towards the light on surfaces at a grazing angle.
- const z=verts[j+2]-.2
- const far=z-1.1/key
- const visibility=.45*(map[i]<z-.49/key)+.1375*((map[i-1]<far)+(map[i+1]<far)+(map[i-lightSize]<far)+(map[i+lightSize]<far))
- return visibility*min(1,(key-.07)*4)
+ if(x<6||y<6||x>=lightSize-6||y>=lightSize-6)return 0
+ const i=x+y*lightSize,z=verts[j+2]-.2
+ // A soft light has a wider penumbra farther from the occluder. Spread
+ // the samples and bias the outer rings to avoid self-shadowing a slope.
+ const near=z-.52/key,mid=z-1.45/key,far=z-3.5/key,d=lightSize
+ const close=(map[i]<near)*2+(map[i-1]<mid)+(map[i+1]<mid)+(map[i-d]<mid)+(map[i+d]<mid)
+ const middle=(map[i-3-d]<mid)+(map[i+3+d]<mid)+(map[i+1-3*d]<mid)+(map[i-1+3*d]<mid)
+ const outer=(map[i-4+4*d]<far)+(map[i+4-4*d]<far)+(map[i+4+4*d]<far)+(map[i-4-4*d]<far)
+ return (close*.075+middle*.075+outer*.0625)*min(1,(key-.07)*4)
 }
 
-// Interleaved screen positions, depth and RGB. Keep vertex shading out of
+// Interleaved screen positions, depth and both sides of the fabric. Keep shading out of
 // the pixel loops, and reuse the same scratch array for every mesh.
 function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap){
  const {position,normal,color}=geometry.attributes
@@ -53,35 +55,42 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
  const lit=!material.isMeshBasicMaterial
  const offset=material.polygonOffset?material.polygonOffsetUnits*1e-6:0
  const xs=(width-1)*.5,ys=(height-1)*.5
- for(let i=0,j=0,v=0;i<p.length;i+=3,j+=6,v+=color?.itemSize||3){
+ for(let i=0,j=0,v=0;i<p.length;i+=3,j+=9,v+=color?.itemSize||3){
   const x=p[i],y=p[i+1],z=p[i+2]
   out[j]=xs+(q[0]*x+q[4]*y+q[8]*z+q[12])*width*.5
   out[j+1]=ys-(q[1]*x+q[5]*y+q[9]*z+q[13])*height*.5
   out[j+2]=q[2]*x+q[6]*y+q[10]*z+q[14]+offset
-  let diffuse=1,sheen=0
-  if(lit){
-   let nx=0,ny=0,nz=1
-   if(n){
-    const a=n[i],b=n[i+1],d=n[i+2]
-    nx=m[0]*a+m[3]*b+m[6]*d
-    ny=m[1]*a+m[4]*b+m[7]*d
-    nz=m[2]*a+m[5]*b+m[8]*d
-    const inv=(nz<0?-1:1)/(sqrt(nx*nx+ny*ny+nz*nz)||1)
-    nx*=inv;ny*=inv;nz*=inv
-   }
-   // Wide softbox on the left, fill on the right and two grazing lights.
-   const main=max(0,-.607*nx+.66*ny+.443*nz)
-   const fill=max(0,.83*nx+.12*ny+.544*nz)
-   const rim=max(0,abs(nx)*.77+ny*.42-nz*.46)
-   const occlusion=lightVerts?shadow(lightVerts,j,lightMap,main):0
-   diffuse=(.27+.095*ny+.24*fill+.39*rim*rim)*(1-.19*occlusion)+.84*main*(1-.83*occlusion)
-   const half=max(0,-.357*nx+.389*ny+.849*nz)
-   const h2=half*half,h4=h2*h2
-   sheen=(specular*h4*h4*h2+.017*rim*rim*rim)*(1-.65*occlusion)
+  let nx=0,ny=0,nz=1
+  if(lit&&n){
+   const a=n[i],b=n[i+1],d=n[i+2]
+   nx=m[0]*a+m[3]*b+m[6]*d
+   ny=m[1]*a+m[4]*b+m[7]*d
+   nz=m[2]*a+m[5]*b+m[8]*d
+   const inv=1/(sqrt(nx*nx+ny*ny+nz*nz)||1)
+   nx*=inv;ny*=inv;nz*=inv
   }
-  out[j+3]=encode((br*diffuse+sheen)*(c?c[v]:1))
-  out[j+4]=encode((bg*diffuse+sheen)*(c?c[v+1]:1))
-  out[j+5]=encode((bb*diffuse+sheen)*(c?c[v+2]:1))
+  // A smooth normal can point past the silhouette of a visible triangle.
+  // Choose one face orientation for ALL three corners in raster(), as
+  // gl_FrontFacing does in the live viewport. A per-vertex sign switch
+  // draws a dark triangular spike on otherwise continuous fabric.
+  for(let k=j+3;k<=j+6;k+=3){
+   let diffuse=1,sheen=0
+   if(lit){
+    // Wide softbox on the left, fill on the right and two grazing lights.
+    const main=max(0,-.607*nx+.66*ny+.443*nz)
+    const fill=max(0,.83*nx+.12*ny+.544*nz)
+    const rim=max(0,abs(nx)*.77+ny*.42-nz*.46)
+    const occlusion=lightVerts?shadow(lightVerts,i*2,lightMap,main):0
+    diffuse=(.27+.095*ny+.24*fill+.39*rim*rim)*(1-.19*occlusion)+.84*main*(1-.83*occlusion)
+    const half=max(0,-.357*nx+.389*ny+.849*nz)
+    const h2=half*half,h4=h2*h2
+    sheen=(specular*h4*h4*h2+.017*rim*rim*rim)*(1-.65*occlusion)
+   }
+   out[k]=encode((br*diffuse+sheen)*(c?c[v]:1))
+   out[k+1]=encode((bg*diffuse+sheen)*(c?c[v+1]:1))
+   out[k+2]=encode((bb*diffuse+sheen)*(c?c[v+2]:1))
+   nx=-nx;ny=-ny;nz=-nz
+  }
  }
 }
 
@@ -89,13 +98,15 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
 // Vertices are in pixel-centre space. Shared edges are included from both
 // sides, avoiding cracks when a moving seam lands on an integer pixel.
 function raster(s,index,start,end,depth,pixels,width,height,opacity){
+ const stride=pixels?9:6
  for(let t=start;t+2<end;t+=3){
-  let a=index?index[t]*6:t*6
-  let b=index?index[t+1]*6:a+6
-  let c=index?index[t+2]*6:a+12
-  if(s[a+1]>s[b+1]){const k=a;a=b;b=k}
-  if(s[b+1]>s[c+1]){const k=b;b=c;c=k}
-  if(s[a+1]>s[b+1]){const k=a;a=b;b=k}
+  let a=(index?index[t]:t)*stride
+  let b=(index?index[t+1]:t+1)*stride
+  let c=(index?index[t+2]:t+2)*stride
+  let flipped=false
+  if(s[a+1]>s[b+1]){const k=a;a=b;b=k;flipped=!flipped}
+  if(s[b+1]>s[c+1]){const k=b;b=c;c=k;flipped=!flipped}
+  if(s[a+1]>s[b+1]){const k=a;a=b;b=k;flipped=!flipped}
   const x=s[a],y=s[a+1],ey=s[b+1],bottom=s[c+1]
   const first=max(0,ceil(y)),last=min(height-1,floor(bottom))
   if(first>last)continue
@@ -103,9 +114,12 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity){
   const det=dx*fy-fx*dy
   if(!(abs(det)>1e-7))continue
   const z=s[a+2],dz=s[b+2]-z,fz=s[c+2]-z
-  const r=s[a+3],g=s[a+4],bl=s[a+5]
-  const dr=s[b+3]-r,dg=s[b+4]-g,db=s[b+5]-bl
-  const fr=s[c+3]-r,fg=s[c+4]-g,fb=s[c+5]-bl
+  // The canvas Y axis points down, so a front face has negative area
+  // before the scanline sort. Light-map vertices only store coordinates.
+  const side=pixels&&(det>0)!==flipped?6:3
+  const r=s[a+side],g=s[a+side+1],bl=s[a+side+2]
+  const dr=s[b+side]-r,dg=s[b+side+1]-g,db=s[b+side+2]-bl
+  const fr=s[c+side]-r,fg=s[c+side+1]-g,fb=s[c+side+2]-bl
   const slope=fx/fy,upper=dy?dx/dy:0,lower=fy===dy?0:(fx-dx)/(fy-dy)
   const ux=fy/det,vx=-dy/det,uy=-fx/det,vy=dx/det
   const zx=dz*ux+fz*vx,zy=dz*uy+fz*vy
@@ -136,10 +150,27 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity){
  }
 }
 
-export function softwareRenderer(canvas){
+// Resolve four subpixels for product shots and print exports. Keep the
+// interactive canvas on its original single-sample, bounded-cost path.
+function resolve(source,target,w,h){
+ const row=w*8
+ for(let y=0,k=0;y<h;y++){
+  for(let x=0,i=y*2*row;x<w;x++,i+=8,k+=4){
+   const a=source[i+3],b=source[i+7],c=source[i+row+3],d=source[i+row+7]
+   const sum=a+b+c+d
+   if(sum===0)continue
+   for(let j=0;j<3;j++){
+    const q=i+j
+    target[k+j]=(a*source[q]+b*source[q+4]+c*source[q+row]+d*source[q+row+4])/sum
+   }
+   target[k+3]=sum/4
+  }
+ }
+}
+export function softwareRenderer(canvas,{antialias=false}={}){
  const ctx=canvas.getContext('2d',{alpha:true})
  if(!ctx)throw new Error('Canvas 2D unavailable')
- let image,depth,width,height,screen=new Float32Array(0)
+ let image,pixels,depth,width,height,screen=new Float32Array(0)
  const modelView=new Matrix4(),clip=new Matrix4(),normals=new Matrix3()
  const toLight=new Matrix4(),lightTransform=new Matrix4(),origin=new Matrix4().makeTranslation(0,25,0)
  const lightVerts=new WeakMap()
@@ -150,23 +181,26 @@ export function softwareRenderer(canvas){
   // in the narrow split-view and phone layouts.
   const scale=moving?min(1,sqrt(270000/(w*h))):min(max(1.2,globalThis.devicePixelRatio||1),1.7,sqrt(590000/(w*h)))
   const nextW=max(1,round(w*scale)),nextH=max(1,round(h*scale))
-  if(image&&width===nextW&&height===nextH)return
-  canvas.width=width=nextW
-  canvas.height=height=nextH
-  image=ctx.createImageData(width,height)
+  if(image&&canvas.width===nextW&&canvas.height===nextH)return
+  canvas.width=nextW
+  canvas.height=nextH
+  image=ctx.createImageData(nextW,nextH)
+  width=antialias?2*nextW:nextW
+  height=antialias?2*nextH:nextH
+  pixels=antialias?new Uint8ClampedArray(width*height*4):image.data
   depth=new Float32Array(width*height)
  }
  function draw(g,mat,start,end,light){
   if(!mat?.visible||!mat.color||mat.isShadowMaterial||mat.opacity<=0||end<=start)return
-  const required=g.attributes.position.count*6
+  const required=g.attributes.position.count*9
   if(required>screen.length)screen=new Float32Array(required)
   shade(screen,g,mat,clip,normals,width,height,light,lightMap)
   const opacity=mat.transparent?round(255*mat.opacity):255
-  raster(screen,g.index?.array,start,end,depth,image.data,width,height,opacity)
+  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity)
  }
  function render(scene,camera){
   if(!image)return
-  image.data.fill(0)
+  pixels.fill(0)
   depth.fill(Infinity)
   scene.updateMatrixWorld()
   camera.updateMatrixWorld()
@@ -201,10 +235,14 @@ export function softwareRenderer(canvas){
     for(const group of g.groups)draw(g,mat[group.materialIndex],max(start,group.start),min(end,group.start+group.count),light)
    }else draw(g,mat,start,end,light)
   })
+  if(antialias){
+   image.data.fill(0)
+   resolve(pixels,image.data,canvas.width,canvas.height)
+  }
   ctx.putImageData(image,0,0)
  }
  function dispose(){
-  image=depth=null
+  pixels=image=depth=null
   screen=new Float32Array(0)
   canvas.width=canvas.height=1
  }

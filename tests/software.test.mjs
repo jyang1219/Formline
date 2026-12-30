@@ -8,7 +8,7 @@ import {garmentSurface} from '../src/fit3d/surface.js'
 import {createSolver} from '../src/fit3d/solver.js'
 import {create,sample,forSize} from '../src/model.js'
 
-function setup(t) {
+function setup(t,options) {
  let frame
  const canvas={
   getContext(type){
@@ -19,7 +19,7 @@ function setup(t) {
    }
   }
  }
- const renderer=softwareRenderer(canvas)
+ const renderer=softwareRenderer(canvas,options)
  renderer.setSize(120,120)
  const scene=new T.Scene()
  const camera=new T.OrthographicCamera(-2,2,2,-2,.1,25)
@@ -142,4 +142,34 @@ test('The fitting scene responds to a size change and orbit using the same solve
  camera.position.set(-210,-25,-135)
  camera.lookAt(0,-25,0)
  assert.ok(difference(second,capture())>first.length*.08)
+})
+
+test('A grazing vertex does not flip its lighting while its triangle still faces the camera',t=>{
+ const {scene,render,pixel}=setup(t)
+ const mesh=plane(3,0xababab,0)
+ mesh.material=new T.MeshStandardMaterial({color:0xababab})
+ const n=mesh.geometry.attributes.normal
+ scene.add(mesh)
+ for(let i=0;i<n.count;i++)n.setXYZ(i,-1,0,.001)
+ render()
+ const before=pixel(-1,1)[0]
+ n.setXYZ(0,-1,0,-.001)
+ render()
+ assert.ok(Math.abs(pixel(-1,1)[0]-before)<2)
+})
+
+test('Still image sampling smooths the silhouette, preserving color and clearing old edges',t=>{
+ const {scene,render}=setup(t,{antialias:true})
+ const mesh=plane(2.6,0xf08c30,0)
+ mesh.rotation.z=.36
+ scene.add(mesh)
+ const {data}=render()
+ let partial=0
+ for(let i=0;i<data.length;i+=4)if(data[i+3]&&data[i+3]<255){
+  partial++
+  assert.deepEqual(Array.from(data.subarray(i,i+3)),[240,140,48])
+ }
+ assert.ok(partial>100)
+ scene.remove(mesh)
+ assert.ok(render().data.every(v=>v===0))
 })

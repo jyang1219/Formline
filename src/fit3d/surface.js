@@ -186,7 +186,7 @@ export function garmentSurface(spec,d){
    let nx=x,ny=y,nz=z
    for(let t=0;t<ring.length;t++){
     const b=ring[t],u=shading[b],v=shading[b+1],w=shading[b+2]
-    const f=.123*max(0,x*u+y*v+z*w)
+    const f=.225*max(0,x*u+y*v+z*w)**2
     nx+=f*u;ny+=f*v;nz+=f*w
    }
    const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+1e-20)
