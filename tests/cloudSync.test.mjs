@@ -160,3 +160,21 @@ test('Removing a stale cloud copy requires another sync before confirmation',asy
  assert.equal(a.s.active,false)
  assert.equal(a.rows[0].notes,'review')
 })
+
+test('Losing the initial upload reply reopens the same library without duplicating an edit',async t=>{
+ const service=remote(),d=create('tee'),a=device(t,service,[d])
+ a.interrupt=payload=>{if(payload.op==='create')throw Error('network')}
+ assert.equal(await a.start(),false)
+ assert.equal(a.s.state,'offline')
+ const saved=a.s.code
+ assert.equal(service.files.size,1)
+ a.interrupt=null
+ a.rows=[{...d,name:'Edited while offline'}]
+ await a.load()
+ assert.equal(a.s.code,saved)
+ assert.ok(await a.retry())
+ const b=device(t,service,[])
+ assert.ok(await b.join(saved))
+ assert.equal(service.files.size,1)
+ assert.deepEqual(b.rows.map(p=>p.name),['Edited while offline'])
+})

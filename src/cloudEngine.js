@@ -48,7 +48,7 @@ export function createCloudEngine({read,apply,publish,available=()=>true,db=chec
   if(!disposed&&info.active)timer=setTimeout(()=>{if(available()||queued)sync();else schedule(30000)},delay)
  }
  function changed(){
-  if(disposed||!info.active)return
+  if(disposed||!info.active||info.error==='revoked')return
   queued=true
   if(!info.busy)notify({state:online()?'pending':'offline'})
   schedule(1200)
@@ -97,7 +97,22 @@ export function createCloudEngine({read,apply,publish,available=()=>true,db=chec
     // If the local store went missing, restore it; never publish an implicit wipe.
     const base=raw===null?[]:entry?.base||[]
     const rev=raw===null?undefined:entry?.rev
-    const result=await exchange({code,base,rev,local,create:action==='start',guard})
+    // Commit the key before the first network write. If the browser closes
+    // before the response arrives, reconnect to the same library on restart.
+    if(action==='start'){
+     await db('put',{code,creating:true,base:local,last:0})
+     guard()
+     notify({active:true,code})
+     announce()
+    }
+    let result
+    const create=action==='start'||!!entry?.creating
+    try{
+     result=await exchange({code,base,rev,local,create,guard})
+    }catch(e){
+     if(!entry?.creating||e.message!=='changed')throw e
+     result=await exchange({code,base,local,guard})
+    }
     guard()
     // While the request was in flight the user might have sewn another
     // panel, resized, or removed a garment. Rebase these edits as well.
@@ -106,11 +121,11 @@ export function createCloudEngine({read,apply,publish,available=()=>true,db=chec
     const final=mergeCloud(local,now,result.projects)
     if(latest===null||!sameProjects(final.projects,now))apply(final.projects)
     const last=Date.now()
+    queued=!sameProjects(final.projects,result.projects)
     const changedRev=result.rev!==entry?.rev
     if(changedRev)await db('put',{code,rev:result.rev,base:result.projects,last})
-    if(!entry)announce()
+    if(action==='join')announce()
     guard()
-    queued=!sameProjects(final.projects,result.projects)
     failures=0
     notify({active:true,code,busy:false,state:queued?'pending':'synced',last,
      conflicts:info.conflicts+result.conflicts+final.conflicts,error:''})
@@ -121,7 +136,7 @@ export function createCloudEngine({read,apply,publish,available=()=>true,db=chec
    if(disposed||id!==serial)return false
    const error=['changed','network','storage','full','missing','revoked','wrong','invalid','unsupported'].includes(e.message)?e.message:'storage'
    notify({busy:false,state:error==='network'?'offline':'error',error})
-   if(error==='network'||error==='changed')schedule(error==='changed'?1500:Math.min(120000,2500*2**Math.min(failures++,6)))
+   if(action!=='revoke'&&(error==='network'||error==='changed'))schedule(error==='changed'?1500:Math.min(120000,2500*2**Math.min(failures++,6)))
    return false
   }finally{
    if(id===serial&&info.busy)notify({busy:false})

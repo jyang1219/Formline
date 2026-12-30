@@ -1,3 +1,4 @@
+import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
 import * as T from '../native/three.module.js'
 
 const {floor,sin,cos,PI,min,max,hypot}=Math
@@ -97,20 +98,6 @@ function makePiping(spec){
  return {g,update}
 }
 
-function makePocket(){
- const cols=24,rows=15,ids=[],colors=[]
- for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
-  // Two topstitch rows along each slanted entry.
-  const edge=min(i,rows-i,j,cols-j)
-  const shade=edge===0?.66:edge===1?1.08:1
-  colors.push(shade,shade,shade)
-  if(j===cols||i===rows)continue
-  const a=i*(cols+1)+j,b=a+cols+1
-  ids.push(a,b,a+1,a+1,b,b+1)
- }
- return buffer((cols+1)*(rows+1),ids,colors)
-}
-
 export function garmentSurface(spec,d){
  const group=new T.Group()
  const kind=d.kind||'hoodie',pants=kind==='pants'
@@ -143,8 +130,11 @@ export function garmentSurface(spec,d){
  const main=mesh(g,fabric,{tee:'T-shirt',hoodie:'Hoodie',sweater:'Sweater',pants:'Pants'}[kind])
  const piping=makePiping(spec)
  const seams=mesh(piping.g,border,'Stitching')
- const pocket=mesh(makePocket(),border,'Kangaroo pocket')
- const emblem=mesh(buffer(12,[0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,8,10,11]),trim,'Embroidery')
+ const pattern=kind==='hoodie'?pocketPattern():null,logo=stitchPattern()
+ const support=kind==='hoodie'?stitchSupport(spec):null
+ let supportNormals
+ const pocket=mesh(buffer(pattern?.count||0,[],pattern?.colors),border,'Kangaroo pocket')
+ const emblem=mesh(buffer(logo.count,logo.ids),trim,'Embroidery')
  group.add(main,seams,pocket,emblem)
  let measurements=d.dims
  const fields=spec.fields
@@ -167,17 +157,20 @@ export function garmentSurface(spec,d){
    }
  }
  style(d)
- // Bilinear sampling on the *simulated* front panel. The pocket and
- // embroidery remain bound to their stitch coordinates during movement.
+ // Evaluate the exact triangle supporting each stitch. The visible diagonal
+ // runs from the upper right to the lower left throughout the front panel.
+ // A bilinear quad cuts across that diagonal as soon as the panel folds.
  function decal(dst,i,row,col,raise){
   const rows=spec.torso
-  const y=min(24.999,max(4,row)),r=floor(y),v=y-r
+  const y=min(25,max(4,row)),r=floor(y),v=y-r
   const x=col+48,j=floor(x)%48,k=(j+1)%48,u=x-floor(x)
   const a=rows[r][j]*3,b=rows[r][k]*3,c=rows[r+1][j]*3,e=rows[r+1][k]*3
+  const lower=u+v>1,t=lower?e:a,wt=lower?u+v-1:1-u-v,wb=lower?1-v:u,wc=lower?1-u:v
+  const normal=supportNormals||g.attributes.normal.array
   for(let n=0;n<3;n++){
-   dst[i+n]=(p[a+n]*(1-u)+p[b+n]*u)*(1-v)+(p[c+n]*(1-u)+p[e+n]*u)*v
+   const direction=normal[t+n]*wt+normal[b+n]*wb+normal[c+n]*wc
+   dst[i+n]=p[t+n]*wt+p[b+n]*wb+p[c+n]*wc+direction*raise
   }
-  dst[i+2]+=raise
  }
  let shownWidth=d.dims.pocket,shownHeight=d.dims.length,shownHem=d.dims.hem
  // Smooth lighting, never positions. An average of two individually
@@ -207,37 +200,34 @@ export function garmentSurface(spec,d){
   shadeNormals()
   piping.update(p,g.attributes.normal.array)
   const m=measurements
+  if(support&&(pocket.visible||emblem.visible))supportNormals=support(p,g.attributes.normal.array)
   if(pocket.visible){
    const rate=settled?1:.31
    shownWidth+=(m.pocket-shownWidth)*rate
    shownHeight+=(m.length-shownHeight)*rate
    shownHem+=(m.hem-shownHem)*rate
-   const v=pocket.geometry.attributes.position.array
-   const halfAngle=min(1.35,shownWidth/(shownHem*.326))
+   const width=min(1.35,shownWidth/(shownHem*.326))*48/tau
    const span=min(14.8,16*.57*shownWidth/max(13,shownHeight-m.band-24))
-   for(let r=0;r<=15;r++){
-    const t=r/15, row=24.94-span*(1-t),f=min(1,t/.69)
-    const w=.58+.42*powPocket(f)
-    for(let j=0;j<=24;j++){
-     const h=j/12-1, k=(r*25+j)*3
-     const lift=.48+.78*sin(PI*t)*(.8+.2*cos(h*PI))+.23*sin(PI*t*1.4)*cos(h*7)
-     decal(v,k,row+.12*sin(PI*t),w*h*halfAngle*48/tau,lift)
+   const pg=pocket.geometry
+   if(pattern.resize(width,span)){
+    if(pg.index.count===pattern.ids.length){
+     pg.index.array.set(pattern.ids)
+     pg.index.needsUpdate=true
+    }else{
+     // Three.js cannot resize a GPU buffer in place.
+     pg.dispose()
+     pg.setIndex(new T.Uint16BufferAttribute(pattern.ids,1))
     }
+    pg.attributes.color.array.set(pattern.colors)
+    pg.attributes.color.needsUpdate=true
    }
-   refresh(pocket.geometry)
+   pattern.render(pg.attributes.position.array,decal)
+   refresh(pg)
   }
   if(emblem.visible){
-   const v=emblem.geometry.attributes.position.array
-   for(let i=0;i<3;i++){
-    const off=i*12,r=7.9+.4*i
-    decal(v,off,r,2.68,.30)
-    decal(v,off+3,r+.24,2.68,.30)
-    decal(v,off+6,r+.24,3.75-i*.33,.30)
-    decal(v,off+9,r,4-i*.33,.30)
-   }
+   logo.render(emblem.geometry.attributes.position.array,decal)
    refresh(emblem.geometry)
   }
  }
  return {group,main,pocket,fields,style,update}
 }
-function powPocket(t){return .42*t+.58*t*t}

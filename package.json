@@ -10,6 +10,7 @@
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test": "npm run build && node scripts/test.mjs",
     "test:stress": "npm run build && node scripts/test.mjs --stress",
+    "test:folds": "npm run build && node scripts/test.mjs --folds",
     "check:fit": "node scripts/check-drape.mjs grid limits combos && node scripts/check-drape.mjs",
     "build:offline": "vite build --config offline.config.mjs"
   },

@@ -21,7 +21,16 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
 
-### Save a copy or change devices
+### Automatic cloud sync
+
+On the [public project page](https://jyang1219.github.io/Formline/#projects), choose **Set up cloud sync → Enable cloud sync**. Save the private code somewhere secure. On a second device, enter that code and choose **Connect & merge**. No account is required. The offline HTML keeps its files local.
+
+- Connecting merges the full project library, including reference images. The app encrypts it in the browser before sending it to the [storage service](cloud/README.md). Anyone with the code can read, change or delete the library. There is no code recovery service.
+- Changes upload after editing pauses. The app checks for remote changes while open, when refocused and on reconnection. Wait for **Synced** before switching devices. If the same project was edited on both devices, compare both copies in Projects.
+- Deleting a project syncs to every connected device. **Disconnect this device** keeps local projects. **Delete cloud copy** removes the remote library and retires its code. Export independent backups for long-term storage.
+- The sync limit is about 4.5 MiB of project data per library. A browser can run out of local space first. Keep a backup before clearing site data.
+
+### Save a separate file
 
 Open **Projects** and download a `.formline` file. On the other device or at a different URL, open **Projects → Import project**. Each import creates a separate editable copy including size adjustments, the reference image and studio settings. Back up important projects before clearing browser data. Use **Try in 3D** on the homepage to open the selected garment and size directly.
 
@@ -41,14 +50,15 @@ Open the local URL printed by Vite. To build the static app, run `npm run build`
 | Command | Checks |
 | --- | --- |
 | `npm test` | Builds the app and runs the full automated test suite |
-| `npm run test:stress` | Runs the suite with extended cloth contact scenarios covering 1,300 frames |
+| `npm run test:stress` | Includes the 1,300-frame garment suite and a 340-frame cuff regression |
+| `npm run test:folds` | Includes 4,240 dynamic cloth frames and 2,400 rendered pocket and embroidery frames |
 | `npm run check:fit` | Checks 306 initial configurations and 600 additional frames across the solver and the displayed garment mesh |
 
 See [the solver](src/fit3d/solver.js), [continuous contact detection](src/fit3d/contact.js), [the worker bridge](src/fit3d/stream.js), [the independent mesh checks](scripts/check-drape.mjs) and [the tech pack exporter](src/pack.js).
 
 ## Accuracy and scope
 
-The browser solver uses measured dimensions to construct a pre-arranged mesh and steps it with position constraints and continuous collision checks. It can limit local movement under strong contact. A Web Worker handles the simulation when available. WebGL2 and a CPU renderer are supported.
+The browser solver uses measured dimensions to construct a pre-arranged mesh and steps it with position constraints and continuous collision checks. When several folds meet it constrains their relative motion and retries unresolved steps at half duration. Contact can temporarily limit movement. A Web Worker handles the simulation when available. WebGL2 and a CPU renderer are supported.
 
 Fabric coefficients are estimates. Pockets and embroidery follow the front panel. Sweaters use cut knit panels. The tests cover selected configurations and motions. Extreme folds can still intersect. Validate material properties, grading, seam allowances and fit on a physical sample before cutting production fabric.
 
