@@ -7,6 +7,9 @@ const smooth=x=>(x=clamp(x),x*x*(3-2*x))
 // A smooth outer envelope keeps a garment larger than both the body and
 // the pattern without a kink at the point where the cloth takes up slack.
 const envelope=(a,b)=>max(a,b)+.35*max(0,1-abs(a-b)/1.4)**2
+// A local crest borrows fabric from its flanks. In the continuous
+// profile the positive and negative areas cancel.
+const fold=x=>(1-x*x)*Math.exp(-.5*x*x)
 const seq=(length,fn)=>Array.from({length},(_,i)=>fn(i))
 
 // A continuous waist and seat. The two leg rings share the entire curved
@@ -40,7 +43,7 @@ export function pantsSpec(d,form){
  const N=48,K=36,B=3,H=10,C=16,L=29
  // Front rise follows a curve around the seat. Include the saddle's
  // horizontal run, then share extra rise between the waist and crotch.
- const riseArc=7.6
+ const riseArc=8.35
  // When the wearer stretches an undersized pair, the belt rides toward
  // the natural waist and the rise draws closer to the body. Both offsets
  // saturate smoothly instead of clipping several sizes to one silhouette.
@@ -58,7 +61,12 @@ export function pantsSpec(d,form){
  // Stretch of the elastic flattens its gathers. A larger relaxed waist
  // shows more gathering even while the garment still hugs the mannequin.
  const fullness=smooth((m.waist-profile.waist+4)/12)
- const material=max(.64,min(1.4,1-(d.weight-300)/600))
+ const yieldFactor=[.88,.96,.83,.91,1.11,1.16,1][d.mat]??1
+ const material=max(.64,min(1.36,(1-(d.weight-300)/670)*yieldFactor))
+ const hipEase=smooth((m.hip-profile.hip+2)/18)
+ // A roomier front hangs lower before turning back along the saddle.
+ const riseLift=3.65-.62*hipEase
+ const cuffSlack=Math.tanh(slack/4.5)*(1-.45*smooth((m.opening-35)/25))
  // Blend the worn waist and hip contours over the full yoke. Starting
  // from the relaxed waist below the band and clipping to the form would
  // compress most of the flare into a couple of rows just above the hip.
@@ -72,7 +80,7 @@ export function pantsSpec(d,form){
   const u=(k-12)/12,s=r<=B?0:smooth((r-B)/(H-B))
   const t=clamp((r-H)/(C-H)),v=smooth(t)
   const a=u*PI*(.5+.22*v),c=cos(a),w=-sin(a)
-  const h=r<=B?top+m.band*r/B:r<=H?mix(top+m.band,hip,(r-B)/(H-B)):mix(hip,crotch,t)-3.65*v*u*u
+  const h=r<=B?top+m.band*r/B:r<=H?mix(top+m.band,hip,(r-B)/(H-B)):mix(hip,crotch,t)-(u<0?riseLift:3.65)*v*u*u
   const fit=smooth((h-top-.32*m.band)/(hip-top-.32*m.band))
   const wx=mix(startX,endX,fit),wz=mix(startZ,endZ,fit)
   const [bx,bz,b0]=profile.section(-h)
@@ -81,11 +89,20 @@ export function pantsSpec(d,form){
   const arc=PI*(.5+.22*v)
   const x=mix(envelope(wx,bx+.64),outside,v)*(c-cos(arc))/(1-cos(arc))
   const z=mix(envelope(wz,bz+.63),max(m.thigh*.173,rz+1),v)
-  const crease=sin(9*a+.23*side)+.6*cos(15*a-.35*t)
-  const gathers=(.055+.39*fullness)*(1-s)*smooth((r-1)/3)
-  const ripple=(gathers+.075*s+.055*v)*material*crease
+  // Pleats open from the elastic band, slide toward the sides as they
+  // descend and die away where the seat bears against the form.
+  const off=abs(u),front=u<0
+  const release=smooth((r-B+.5)/3)*(1-smooth((t-.12)/.88))
+  const tuck=fold((off-.61+side*.026+.074*s-.025*t)/.126)
+  const gathers=fullness*.5*(1-s)*smooth((r-1)/3)*sin(8*a+.28*side)
+  const pleat=release*(.4+.77*hipEase)*(front?1:.52)*tuck
+  const pull=fold((t+.66*off-.91+.046*side)/.24)*sin(PI*off)*s
+  const ripple=material*(gathers+pleat+pull*(front?.47:.37)*(.38+.62*hipEase))
+  // Keep the centre front supported until the seam turns under. A deep
+  // hollow here would pinch the front above the point of bifurcation.
+  const fly=front?u*u*(v*(1.5+.7*hipEase)-.75*s*(1-v)):0
   const shade=1-(r===B?.21:0)-.06*(1-s)-.12*v*u**4
-  return pt(side*max(0,x+ripple*c*(1-u*u)),h+.06*s*sin(a*4),mix(b0,lz,v)+(z+ripple)*w,r===0?1:r<=B?.54:r<6?.11:.028,3,shade,r<=B?1:0)
+  return pt(side*max(0,x+ripple*c*(1-u*u)),h+.06*s*sin(a*4),mix(b0,lz,v)+(z+ripple+fly)*w,r===0?1:r<=B?.54:r<6?.11:.028,3,shade,r<=B?1:0)
  }))
  surface(seat,0,(r,j)=>r<B?'band':r<B+3?'waist':r>C-4||j===0||j===N-1?'rise':'hip')
  const path=(ids,type='seam',closed=false)=>paths.push({ids,type,closed})
@@ -94,7 +111,7 @@ export function pantsSpec(d,form){
  const rear=seat[C][24],front=seat[C][0]
  const bridge=[rear,...seq(K-25,i=>{
   const f=(i+1)/(K-24),z=mix(xyz[rear*3+2],xyz[front*3+2],f)
-  return pt(0,crotch-3.65*(1-2*f)**2,z,.085,3,.74)
+  return pt(0,crotch-(f>.5?riseLift:3.65)*(1-2*f)**2,z,.085,3,.74)
  }),front]
  for(let i=1;i<bridge.length;i++){
   links.push([bridge[i-1],bridge[i],'seam'])
@@ -125,13 +142,23 @@ export function pantsSpec(d,form){
     const axis=mix(cx,mix(kneeX,ankleX,smooth((h-92)/52)),hang)
     const depth=mix(cz,.62-.86*smooth((h-93)/42),hang*(1-smooth((h-136)/10)))
     const lateral=envelope(axis,w+.86+.32*fall)
-    const gathering=(.06+.12*ease+.32*Math.tanh(slack/10))*smooth((t-.68)/.26)*(1-smooth((t-.92)/.08))
-    const diagonal=sin(37*t+2.5*sin(a)-phase)+.27*sin(51*t-3.7*sin(a)+phase)
-    const crease=.10*cos(6*a+phase+.42*sin(8*t))+.14*sin(4*a+.4*side+t)
-    // A pressed centre ridge follows the grain through the knee. It is in
-    // the physical mesh and can flatten or buckle during contact.
-    const press=smooth((t-.05)/.26)*abs(s)**26
-    const wave=(.22*press+gathering*diagonal+crease*(.52+.64*ease)+.11*Math.exp(-((t-.49)**2)*160)*sin(t*44-a*2))*material
+    // Gravity draws the surplus below the seat into a few long folds.
+    // Let the grain drift around the knee rather than mirroring the legs.
+    const grain=c+.11*sin(5*t+phase)+side*.055
+    const press=smooth((t-.02)/.27)*abs(s)**20
+    const flute=fold((grain-.49)/.29)-.64*fold((grain+.48)/.32)
+    const hangFold=(.35+.77*ease)*flute*(.54+.46*abs(s))*(1-.42*fall*(1-ease))
+    // A free knee floats past the bend. Close trousers compress across
+    // the hollow behind the joint and draw diagonally toward the seam.
+    const knee=(h-104+c*4.6+side*1.8)/4.85
+    const bend=(.33+.54*(1-ease))*(.56+.44*max(0,-s))*fold(knee)
+    const thigh=fold((t-.14-.045*c+side*.021)/.071)*(.34+.45*ease)*abs(s)
+    // Excess inseam stacks where the front hem meets the instep. Distance
+    // from the actual hem keeps a cropped pair from pooling at mid-calf.
+    const front=max(0,s)
+    const stack=fold((bottom-h-8.7+3.95*c-side*1.3)/3.65)
+    const gathering=cuffSlack*(.73+.9*front)*stack*smooth((t-.62)/.17)
+    const wave=material*(.33*press+hangFold+thigh+bend+gathering)
     const dx=max(.68,lateral+(w+wave)*c)
     const dz=depth+(z+wave)*s
     const blend=1-(1-min(1,r/6))**2

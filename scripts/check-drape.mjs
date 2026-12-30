@@ -11,17 +11,24 @@ function setup(d){
  const surface=garmentSurface(spec,d),s=createSolver(spec,profile,d)
  const faces=Array.from({length:spec.tri.length/3},(_,i)=>Array.from(spec.tri.slice(3*i,3*i+3)))
  const inspector=clothInspector(faces,spec.pins.map(a=>1-a))
+ const draw=surface.cloth.geometry
+ const ix=draw.index.array,triangles=Array.from({length:ix.length/3},(_,i)=>Array.from(ix.subarray(i*3,i*3+3)))
+ const visible=clothInspector(triangles,new Float32Array(draw.attributes.position.count).fill(1))
  function inspect(){
   surface.update(s.positions,profile,true)
-  const shown=surface.main.geometry.attributes.position.array
+  const shown=draw.attributes.position.array
   return [s.positions,shown].map((p,i)=>{
-   const out=inspector.inspect(p)
+   const out=(i?visible:inspector).inspect(p)
+   if(out.limited||out.degenerate.length)throw Error("Incomplete mesh audit or degenerate face")
    if(!p.every(Number.isFinite))throw Error('Nonfinite mesh')
    const count=out.count
-   const types=[...new Set(out.pairs.map(([a,b])=>[spec.fields[a],spec.fields[b]].sort().join('/')))]
+   const field=id=>spec.fields[i?draw.userData.sourceFaces[id]:id]
+   const types=[...new Set(out.pairs.map(([a,b])=>[field(a),field(b)].sort().join('/')))]
    const test=p.slice()
    let body=0
-   for(let a=0;a<p.length;a+=3){
+   // Contact regions are defined at simulation points only. Audit all
+   // four visible subtriangles above, and the original body samples here.
+   for(let a=0;a<s.positions.length;a+=3){
     if(profile.project(test,a,spec.regions[a/3],0)&&Math.hypot(test[a]-p[a],test[a+2]-p[a+2])>.05)body++
    }
    return {count,types,body}

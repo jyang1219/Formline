@@ -1,0 +1,103 @@
+import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector2,Vector4} from '../native/three.module.js'
+
+// One periodic tile, with independent channels for knit loops, diagonal
+// twill, fibre grain and heather. Filtering the mip chain in yarn space
+// keeps distant threads from flickering as the user turns the garment.
+function fibreTile(){
+ const size=128,bytes=new Uint8Array(size*size*4)
+ let seed=1709
+ for(let i=0;i<bytes.length;i+=4){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  bytes[i+2]=seed>>>24
+ }
+ const pack=x=>Math.round(127.5*(1+Math.max(-1,Math.min(1,x))))
+ const tau=Math.PI*2
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=4*(y*size+x),u=(x+.5)/size,v=(y+.5)/size
+  const wale=(16*u)%1-.5,course=20*v
+  const loop=Math.cos(tau*(course-1.22*Math.abs(wale)))
+  bytes[i]=pack(.60*loop-.24*Math.cos(2*tau*wale)+.16*Math.cos(tau*wale))
+  bytes[i+1]=pack(.78*Math.cos(tau*32*(u+v))+.22*Math.cos(tau*32*(u-v)))
+  let fleck=0
+  for(let j=-3;j<=3;j++)fleck+=bytes[4*(y*size+(x+j+size)%size)+2]-127.5
+  bytes[i+3]=pack(fleck/340)
+ }
+ const tile=new DataTexture(bytes,size,size)
+ tile.wrapS=tile.wrapT=RepeatWrapping
+ tile.magFilter=LinearFilter
+ tile.minFilter=LinearMipmapLinearFilter
+ tile.generateMipmaps=true
+ tile.needsUpdate=true
+ return tile
+}
+
+// Tile width in cm, nap sheen, and contrast of each channel. Material
+// selection changes these values without recompiling the WebGL program.
+const swatches=[
+ [6.4,.015,.085,0,.125,.022], // French terry
+ [5.1,.011,.080,0,.080,.012], // combed double knit
+ [7.2,.021,.046,0,.132,.034], // brushed fleece
+ [9.0,.019,.035,0,.150,.134], // heather fleece
+ [4.8,.010,.088,0,.085,.023], // cotton jersey
+ [11.6,.026,.217,0,.119,.056], // merino
+ [8.6,.009,0,.119,.075,.016] // twill
+]
+
+const weave=`
+ // Project the relaxed cloth in centimetres. Blend smoothly across the
+ // side and shoulder turns rather than switching axes at triangle edges.
+ vec3 fibreP = yarn / fibreParams.x;
+ vec3 fibreN = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
+ vec3 fibreW = fibreN*fibreN;
+ vec4 threads = texture2D(fibreMap,fibreP.zy)*fibreW.x
+              + texture2D(fibreMap,fibreP.xz)*fibreW.y
+              + texture2D(fibreMap,fibreP.xy)*fibreW.z;
+ float yarnTone = dot(threads*2.0-1.0, fibreContrast);
+
+ // Estimate pixels per rib from the unit circle, never by taking a
+ // derivative of atan across its branch cut. Suppress subpixel ribs.
+ vec2 ribDir = ribData.yz;
+ vec2 ribTangent = vec2(-ribDir.y,ribDir.x);
+ vec2 ribArc = vec2(dot(dFdx(ribDir),ribTangent),dot(dFdy(ribDir),ribTangent));
+ float ribSpan = length(ribArc)*ribData.w/(6.283185*max(dot(ribDir,ribDir),.01));
+ float ribTone = cos(atan(ribDir.y,ribDir.x+1e-7)*ribData.w);
+ float ribMask = smoothstep(.25,.88,ribData.x);
+ float ribDetail = .193*ribTone*(1.-smoothstep(.23,.54,ribSpan));
+ diffuseColor.rgb *= 1.0 + mix(yarnTone,ribDetail+.22*yarnTone,ribMask);
+`
+
+const nap=`
+ // Soft grazing response from fine fibres. Scale by the local incident
+ // light so a fold in shadow does not grow an artificial bright outline.
+ float graze = 1.0 - clamp(abs(dot(normal,geometryViewDir)),0.0,1.0);
+ vec3 incident = min(vec3(1.45),totalDiffuse/max(diffuseColor.rgb,vec3(.012)));
+ vec3 lint = incident * fibreParams.y;
+ outgoingLight += lint * (graze*graze*(.9+.3*sqrt(diffuseColor.rgb))+.18);
+`
+
+export function textile(material,kind){
+ const params=new Vector2(),contrast=new Vector4()
+ const fallback={tee:4,sweater:5,pants:6}[kind]??0
+ material.userData.setTextile=mat=>{
+  const row=swatches[mat]||swatches[fallback]
+  params.fromArray(row)
+  contrast.fromArray(row,2)
+ }
+ material.userData.setTextile(fallback)
+ material.customProgramCacheKey=()=>kind
+ let texture
+ material.addEventListener('dispose',()=>{texture?.dispose();texture=null})
+ material.onBeforeCompile=shader=>{
+  texture??=fibreTile()
+  shader.uniforms.fibreMap={value:texture}
+  shader.uniforms.fibreParams={value:params}
+  shader.uniforms.fibreContrast={value:contrast}
+  const varying='varying vec3 yarn; varying vec4 ribData;\n'
+  shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; '+varying
+   +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;')
+  shader.fragmentShader='uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; '+varying
+   +shader.fragmentShader.replace('#include <lights_physical_fragment>',weave+'\n#include <lights_physical_fragment>')
+    .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')
+ }
+ return material
+}

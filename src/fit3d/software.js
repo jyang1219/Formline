@@ -12,7 +12,7 @@ const encode=v=>gamma[min(8192,max(0,round(v*8192)))]
 
 // Depth map for the softbox, centred on the garment at shoulder height –25 cm.
 // Its basis follows the view, keeping the front and rear equally readable.
-const lightSize=304
+const lightSize=448
 const lightBasis=new Matrix4().set(
  .59,0,.807,0,
  .532,.752,-.389,0,
@@ -36,9 +36,11 @@ function shadow(verts,j,map,key){
  const i=x+y*lightSize,z=verts[j+2]-.2
  // A soft light has a wider penumbra farther from the occluder. Spread
  // the samples and bias the outer rings to avoid self-shadowing a slope.
- const near=z-.52/key,mid=z-1.45/key,far=z-3.5/key,d=lightSize
+ // Use the same physical penumbra on the finer lighting mesh. The
+ // outermost diagonal samples are over two cm away on the light plane.
+ const near=z-.58/key,mid=z-1.32/key,far=z-3.15/key,d=lightSize
  const close=(map[i]<near)*2+(map[i-1]<mid)+(map[i+1]<mid)+(map[i-d]<mid)+(map[i+d]<mid)
- const middle=(map[i-3-d]<mid)+(map[i+3+d]<mid)+(map[i+1-3*d]<mid)+(map[i-1+3*d]<mid)
+ const middle=(map[i-3-d]<far)+(map[i+3+d]<far)+(map[i+1-3*d]<far)+(map[i-1+3*d]<far)
  const outer=(map[i-4+4*d]<far)+(map[i+4-4*d]<far)+(map[i+4+4*d]<far)+(map[i-4-4*d]<far)
  return (close*.075+middle*.075+outer*.0625)*min(1,(key-.07)*4)
 }

@@ -8,6 +8,9 @@ const sat=t=>min(1,max(t,0))
 const smooth=t=>(t=sat(t),t*t*(3-2*t))
 const sequence=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const N=48,S=32
+// An outward roll with a shallow hollow on either side. Its cross-section
+// has zero integral so a fold doesn't inflate the whole silhouette.
+const roll=x=>(1-x*x)*Math.exp(-.5*x*x)
 
 export function hoodieSpec(d,profile){
  const m=d.dims,tee=d.kind==='tee',crew=tee||d.kind==='sweater'
@@ -50,6 +53,14 @@ export function hoodieSpec(d,profile){
  const sideTension=looseness*(1-smooth((panelEase-(tee?35:28))/22))
  const supple=[.82,1.07,.86,.98,1.12,.99,.74][d.mat]??1
  const soft=supple*min(1.24,max(.72,1-(d.weight-345)/680))
+ // Extra width makes hanging flutes, extra length pools on the waist rib.
+ // A stretched panel has very little surplus to buckle out of plane.
+ // A short panel or a heavily flared side has less hanging length in
+ // the grain direction. Avoid tucking fabric into the armhole on crops.
+ const free=smooth((panelEase+3)/23)*smooth((m.length-trim-42)/18)
+           *(1-smooth((abs(m.chest-m.hem)-15)/57))
+ const hang=soft*free
+ const stack=tee?0:soft*(.33+.67*free)*smooth((m.length-m.band-32)/27)
  const chestZ=max(13.9,m.chest*.133,profile.section(-19)[1]+1.68)
  const shoulderEnd=max(profile.shoulder+2.6,min(m.shoulder*.5,profile.shoulder+10))
  const extra=max(0,m.shoulder*.5-shoulderEnd)
@@ -112,9 +123,14 @@ export function hoodieSpec(d,profile){
    // Follow the slope above the shoulder cap, including clearance
    // for chordal interpolation between contact particles.
    if(r>0){
-    const u=abs(p[0])/profile.shoulder
-    const bridge=.89-1.80*max(0,u-.48)-.087*p[2]**2-12.0*max(0,u-1.09)
-    p[1]=max(p[1],bridge)
+    const bridge=q=>{
+     const u=abs(q[0])/profile.shoulder
+     return .89-1.80*max(0,u-.48)-.087*q[2]**2-12.0*max(0,u-1.09)
+    }
+    p[1]=max(p[1],bridge(p))
+    // A wide shoulder over a narrow back can raise the armhole above
+    // the previous row. Carry that lift into the yoke before it folds over.
+    if(!crew&&r===top-1&&ct<0&&off>=5)p[1]=max(p[1],bridge(v)+1.56)
    }
    fix=r===0?1:r===1?.58:r===2?.24:r===3?.14:.07
    ao=.76+.24*t
@@ -140,9 +156,19 @@ export function hoodieSpec(d,profile){
    // towards the centre. Very wide cuts hang free of underarm tension.
    const bias=(t+.61*abs(st)-.72+.024*st)*7.4
    const tension=sideTension*soft*st*st*(1-bias*bias)*Math.exp(-.61*bias*bias)
-   const fold=(crease*(1.05-t*.25)+ripple*(.24+.72*t*t)*soft+.74*tension)*(1-hemFade*smooth((t-.82+rb*.08)/.23))
+   // The cloth bridges the hollow below the ribs. The two hanging
+   // flutes drift off grain near the hem and die into the waistband.
+   const grain=st+.074*sin(4.4*t+ct)+.032*ct
+   const drape=hang*smooth((t-.03)/.56)*(.89*roll((grain-.58+.13*t)/.203)
+                      +1.07*roll((grain+.41+.22*t)/.218)-.38*roll((grain-.05)/.19))
+   const bow=t-.84+.086*st+.113*st*st+.044*ct
+   const blousing=stack*(.71+.44*st*st)*roll(bow/.111)
+   const fade=1-hemFade*smooth((t-.82+rb*.08)/.23)
+   const fold=(crease*(1.05-.25*t-free*(.34-.03*t))+ripple*(.24+.72*t*t-free*(.07+.17*t*t))*soft+(.74+.38*free)*tension
+              +drape*(.67+.33*ct*ct)+blousing)*fade
    const h=lerp(-under,-m.length+trim,t)-rb*trim
    const fall=(.15*cos(2*th)+.42*sin(3*th+.8)+.23*sin(6*th+t*4))*(1-.63*rb)
+             +(.51-1.02*ct*ct+.26*st)*t*(tee?hang:.84*stack)
    const [bodyX,bodyZ]=profile.section(h)
    const confined=min(max(bodyX+.37,rx+fold),clearance(h)+.13*fold)
    const excess=max(0,rx+fold-confined)
@@ -198,8 +224,15 @@ export function hoodieSpec(d,profile){
     // its hem without a last abrupt change of radius.
     const ripple=(.28+.18*t)*sin((tee?5:12)*t+2*a+.45*sin(2*a))+.13*sin((tee?7:16)*t+3*a)
     const elbow=(t-.56+.059*c+.038*s)*8
-    const compression=tee?0:.46*max(0,-s)*(1-elbow*elbow)*Math.exp(-.6*elbow*elbow)
-    const detail=soft*(tee?.32:1)*(1+.08*slack*sin(t*PI)**2)*(.32*sin(3*a+t*4)+.23*cos(5*a-3*t)+ripple+compression)
+    // The sleeve folds over the inside elbow and gathers diagonally
+    // behind the cuff. A free short sleeve carries a single lengthwise tuck.
+    const hollow=.5-.5*s
+    const compression=tee?0:.66*hollow*roll(elbow+.34*side)
+    const stackHeight=smooth((drop+m.sleeve-50)/14)
+    const cuffFold=(.59+.16*side*s+.035*slack)*stackHeight*roll((t-.824+.076*c-.046*s-.024*side)/.105)
+    const tuck=tee?.44*free*smooth((m.sleeve-13)/9)*s*s*roll((c-.26+.24*t+.13*side)/.43):0
+    const detail=soft*((tee?.32-.05*free:.88)*(.32*sin(3*a+t*4)+.23*cos(5*a-3*t)+ripple)
+               +tuck+(compression+cuffFold)*smooth((c+1)/.68))
     const width=rr+(detail*(1-bunch*(tee?.55:.85))+.24*sin(PI*t))*(1-smooth(rb))
     // The inside sleeve is compressed at the armpit. Its spare cloth
     // is displaced to front/back instead of moving the entire sleeve.

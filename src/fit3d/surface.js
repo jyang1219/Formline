@@ -1,4 +1,6 @@
 import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
+import {wrinkleSurface} from './wrinkles.js'
+import {textile} from './textile.js'
 import * as T from '../native/three.module.js'
 
 const {floor,sin,cos,PI,min,max,hypot}=Math
@@ -25,37 +27,6 @@ function refresh(g){
  g.attributes.position.needsUpdate=true
  g.computeVertexNormals()
  g.computeBoundingSphere()
-}
-function textile(material,kind){
- material.customProgramCacheKey=()=>kind
- const sweater=kind==='sweater'
- const pants=kind==='pants'
- const knit=sweater?`
-    vec3 panel = abs(cross(dFdx(yarn),dFdy(yarn)));
-    float towardSide = smoothstep(.26,.74,panel.x/(panel.x+panel.z+0.0000001));
-    vec2 needles = yarn.xz*1.39;
-    vec2 arcs = abs(fract(needles)-.5);
-    vec2 loops = cos((yarn.y*1.72-arcs*1.38)*6.283185);
-    vec2 wales = cos(needles*6.283185);
-    vec2 stitch = .155*loops+.098*wales+.052*loops*wales;
-    float weave = mix(stitch.x,stitch.y,towardSide);
-    diffuseColor.rgb *= 1.0 + (1.-smoothstep(.18,.48,scale))*weave*(1.-smoothstep(.05,.85,ribData.x));`:pants?`
-    float twill=cos((yarn.x*.65+yarn.y*.71+yarn.z*.51)*29.8);
-    diffuseColor.rgb*=1.+.07*(1.-smoothstep(.065,.185,scale))*twill;`:''
-
- // These coordinates live on the relaxed pattern, so the knit detail
- // moves with individual threads when the wearer pulls on the fabric.
- material.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; varying vec3 yarn; varying vec4 ribData;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;')
-  shader.fragmentShader='varying vec3 yarn; varying vec4 ribData;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    float scale=max(length(dFdx(yarn)),length(dFdy(yarn)));
-    float ribAngle=atan(ribData.z,ribData.y+0.0000001);
-    float rib=cos(ribAngle*ribData.w)*smoothstep(.34,.90,ribData.x);
-    float detail=fract(sin(dot(floor(yarn*14.0),vec3(12.9898,78.233,24.412)))*43758.545)-.5;
-    diffuseColor.rgb *= 1.+.082*detail+.145*rib*(1.-smoothstep(.14,.54,scale));
-    ${knit}`)
- }
- return material
 }
 
 // Low-profile welts travel with the stitch lines. They share one draw call.
@@ -128,6 +99,13 @@ export function garmentSurface(spec,d){
  }
  g.setAttribute('ribs',new T.BufferAttribute(ribUV,4))
  const main=mesh(g,fabric,{tee:'T-shirt',hoodie:'Hoodie',sweater:'Sweater',pants:'Pants'}[kind])
+ // The pick surface preserves simulation indices and face IDs. Render an
+ // exact subdivision of it for finer light and shade between particles.
+ g.setAttribute('normal',new T.BufferAttribute(new Float32Array(spec.rest.length),3))
+ const detail=wrinkleSurface(spec,g)
+ const cloth=mesh(detail.g,fabric,main.name)
+ main.visible=false
+ main.name+=' hit surface'
  const piping=makePiping(spec)
  const seams=mesh(piping.g,border,'Stitching')
  const pattern=kind==='hoodie'?pocketPattern():null,logo=stitchPattern()
@@ -135,7 +113,7 @@ export function garmentSurface(spec,d){
  let supportNormals
  const pocket=mesh(buffer(pattern?.count||0,[],pattern?.colors),border,'Kangaroo pocket')
  const emblem=mesh(buffer(logo.count,logo.ids),trim,'Embroidery')
- group.add(main,seams,pocket,emblem)
+ group.add(main,cloth,seams,pocket,emblem)
  let measurements=d.dims
  const fields=spec.fields
  const p=g.attributes.position.array
@@ -145,6 +123,7 @@ export function garmentSurface(spec,d){
  }
  function style(data,next){
    const c=clothColors[data.color]
+   fabric.userData.setTextile(data.mat)
    fabric.color.set(c)
    border.color.set(c).multiplyScalar(.88)
    trim.color.set(c).multiplyScalar(data.color===1?.75:1.85)
@@ -155,8 +134,9 @@ export function garmentSurface(spec,d){
     g.attributes.flatPos.array.set(next.rest)
     g.attributes.flatPos.needsUpdate=true
    }
+   detail.style(data,next)
  }
- style(d)
+ style(d,spec)
  // Evaluate the exact triangle supporting each stitch. The visible diagonal
  // runs from the upper right to the lower left throughout the front panel.
  // A bilinear quad cuts across that diagonal as soon as the panel folds.
@@ -198,6 +178,7 @@ export function garmentSurface(spec,d){
   p.set(input)
   refresh(g)
   shadeNormals()
+  detail.update()
   piping.update(p,g.attributes.normal.array)
   const m=measurements
   if(support&&(pocket.visible||emblem.visible))supportNormals=support(p,g.attributes.normal.array)
@@ -229,5 +210,5 @@ export function garmentSurface(spec,d){
    refresh(emblem.geometry)
   }
  }
- return {group,main,pocket,fields,style,update}
+ return {group,main,cloth,pocket,fields,style,update}
 }
