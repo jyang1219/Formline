@@ -1,4 +1,5 @@
 import {GarmentChoice} from './GarmentChoice'
+import {CloudLibrary} from './CloudUI.jsx'
 import {deferred} from './Deferred'
 import React,{useState,useRef} from 'react'
 import {IconX,IconCheck,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconDownload,IconCopy,IconUpload,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
@@ -93,7 +94,7 @@ function ProjectCard({item,open,stages,ask,backup,duplicate,importing}){
  </div>
 }
 
-export function Library({saved,materials,stages,open,remove,start,fresh,go,backup,importFile}){
+export function Library({saved,materials,stages,open,remove,start,fresh,go,backup,importFile,cloud,openCloud}){
  const [ask,confirm]=useState(null),[q,search]=useState('')
  const picker=useRef(null),[importing,busy]=useState(false)
  async function restore(source,duplicate=false){
@@ -122,10 +123,13 @@ export function Library({saved,materials,stages,open,remove,start,fresh,go,backu
    <input hidden type="file" ref={picker} accept=".formline,.json,application/json" onChange={chooseProject}/>
    <button type="button" className="btn" onClick={()=>picker.current.click()} disabled={importing}><IconUpload size={17}/>{t('Import project','导入项目')}</button>
   </div>
-  <p className="muted">{t(saved.length+' project'+(saved.length===1?'':'s')+' saved in this browser. Download a .formline file to keep editing on another device.','此浏览器中已保存 '+saved.length+' 个项目。下载 .formline 文件后，可在其他设备上导入并继续编辑。')}</p>
+  {cloud?<CloudLibrary cloud={cloud} open={openCloud} count={saved.length}/>:<p className="muted">{t(saved.length+' project'+(saved.length===1?'':'s')+' saved in this browser. Download a .formline file to keep editing on another device.','此浏览器中已保存 '+saved.length+' 个项目。下载 .formline 文件后，可在其他设备上导入并继续编辑。')}</p>}
   {list.length?<div className="shelf">{list.map(x=><ProjectCard item={x} key={x.id} stages={stages} open={open} ask={confirm} backup={backup} duplicate={restore} importing={importing}/>)}</div>:<div className="empty"><IconFolders size={42}/><h3>{q?t('No matching projects','没有找到匹配的项目'):t('Your projects will appear here','在这里继续你的设计')}</h3>
     {q?<button className="btn" onClick={()=>search('')}>{t('Clear search','清除搜索')}</button>:<button className="btn primary" onClick={fresh}><IconPlus size={17}/>{t('New project','新建项目')}</button>}</div>}
-  {ask&&<Modal close={()=>confirm(null)} title={t('Delete project?','移除本地项目')}><p>{t('This will delete “'+ask.name+'” from this browser. You can’t undo this action.','将删除「'+ask.name+'」在当前浏览器保存的数据。此操作无法撤销。')}</p><div className="dialogbtn"><button className="btn" onClick={()=>confirm(null)}>{t('Cancel','取消')}</button><button className="btn primary" onClick={()=>{remove(ask);confirm(null)}}>{t('Delete project','确认移除')}</button></div></Modal>}
+  {ask&&<Modal close={()=>confirm(null)} title={t('Delete project?',cloud?.active?'删除已同步项目？':'移除本地项目')}>
+   <p>{cloud?.active?t('This deletes “'+ask.name+'” here and from the cloud and all connected devices when they sync. You can’t undo this action.','将删除本机的「'+ask.name+'」。同步时，云端和所有已连接设备上的该项目也会删除。此操作无法撤销。'):
+    t('This will delete “'+ask.name+'” from this browser. You can’t undo this action.','将删除「'+ask.name+'」在当前浏览器保存的数据。此操作无法撤销。')}</p>
+   <div className="dialogbtn"><button className="btn" onClick={()=>confirm(null)}>{t('Cancel','取消')}</button><button className="btn primary" onClick={()=>{remove(ask);confirm(null)}}>{t('Delete project','确认移除')}</button></div></Modal>}
  </div>
 }
 

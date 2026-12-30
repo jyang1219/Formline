@@ -1,0 +1,67 @@
+.cloud-button{gap:6px;color:#454649;font-size:13px;font-weight:530;min-height:34px;white-space:nowrap}
+.cloud-button:hover{color:var(--hot)}
+.cloud-button.is-compact span{display:none}
+.cloud-button.is-compact{width:32px}
+.cloud-synced>svg{color:#227354}
+.cloud-error>svg,.cloud-offline>svg,.cloud-pending>svg{color:#ad4d26}
+.cloud-working>svg,.cloud-progress>svg{animation:cloud-rotate 1.2s linear infinite}
+@keyframes cloud-rotate{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.cloud-working>svg,.cloud-progress>svg{animation:none}}
+@media(max-width:1110px){
+ .homehead .cloud-button span{display:none}
+ .homehead .cloud-button{width:30px}
+}
+.cloud-library,.cloud-status,.cloud-lead{display:flex;align-items:center;gap:13px}
+.cloud-library,.cloud-status{background:var(--paper);border-radius:12px;padding:15px 17px}
+.cloud-library{margin-top:19px}
+.cloud-library>div,.cloud-status>div{flex:1;min-width:0}
+.cloud-library p,.cloud-dialog p{color:#606166;line-height:1.55;font-size:13px}
+.cloud-library p,.cloud-status p{margin-top:3px}
+.cloud-library .btn,.cloud-dialog .btn{font-size:13px}
+.dialog.cloud-dialog{width:475px}
+.cloud-dialog .modalhead{margin-bottom:16px}
+.cloud-dialog h3{font-size:15px;letter-spacing:-.015em}
+.cloud-dialog .btn{min-height:39px;height:auto;white-space:normal;padding:9px 12px}
+.cloud-dialog .cloud-warning,.cloud-notice,.cloud-progress{margin-bottom:14px;padding:10px 12px;border-radius:8px;background:#f2f6f3}
+.cloud-dialog .cloud-warning{color:#8c3f1e;background:#fff3ec}
+.cloud-dialog .cloud-progress{margin:14px 0 0;display:flex;align-items:center;justify-content:center;gap:8px}
+.cloud-dialog .cloud-lead{align-items:flex-start}
+.cloud-lead>svg{color:var(--hot)}
+.cloud-dialog .cloud-start,.cloud-join .btn{width:100%;margin-top:14px}
+.cloud-join,.cloud-secret{margin-top:19px;padding-top:18px;border-top:1px solid var(--line)}
+.cloud-join p,.cloud-lead p,.cloud-confirm p,.cloud-secret p{margin-top:6px}
+.cloud-join label{display:block;margin-top:13px;font-size:13px;font-weight:560}
+.cloud-join .field{display:block;font-weight:430;margin-top:6px;padding:10px 12px;font-size:14px}
+.cloud-dialog .cloud-status{padding:13px 12px;gap:10px}
+.cloud-dialog .cloud-status+.cloud-warning{margin:12px 0}
+.cloud-status .btn{flex:none;font-size:12px;padding:8px 10px}
+.cloud-status p{font-size:12px}
+.cloud-secret textarea.field,.cloud-mask{display:block;margin:12px 0 10px;padding:12px 10px;text-align:center;background:var(--paper);border:1px solid var(--line);border-radius:8px;line-height:1.4}
+.cloud-mask{font-size:15px;color:#787a7e;letter-spacing:2px;user-select:none}
+.cloud-secret textarea.field{font:14px/1.5 ui-monospace,monospace;resize:none;overflow-wrap:anywhere;word-break:break-all}
+.cloud-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cloud-dialog .cloud-secret .cloud-warning{margin:11px 0 0}
+.cloud-actions{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 14px;margin-top:16px;padding-top:9px;border-top:1px solid var(--line)}
+.cloud-actions button{font-size:12.5px;font-weight:520;min-height:39px;color:#52545a;gap:5px}
+.cloud-actions button:hover:not(:disabled){text-decoration:underline}
+.cloud-actions button+button{color:#a43325}
+.cloud-dialog .cloud-danger.btn{color:white;background:#b43624;border-color:#b43624}
+.cloud-dialog .cloud-danger.btn:hover:not(:disabled){background:#942613;border-color:#942613}
+@media(max-width:600px){
+ .cloud-library{display:grid;grid-template-columns:auto 1fr;gap:9px 11px;align-items:start;padding:14px}
+ .cloud-library .btn{grid-column:1/-1;height:40px}
+ .cloud-library p{font-size:12px}
+ .cloud-join .field,.cloud-secret textarea.field{font-size:16px}
+ .cloud-dialog .btn{min-height:42px}
+ .cloud-actions button{min-height:42px}
+}
+@media(max-width:410px){
+ .dialog.cloud-dialog>section{padding:17px}
+ .cloud-dialog .cloud-status{flex-wrap:wrap}
+ .cloud-status .btn{width:100%}
+ .cloud-dialog .cloud-actions{gap:0;flex-direction:column}
+ .cloud-actions button{width:100%;font-size:13px}
+ .cloud-controls .btn{font-size:12px;padding-inline:6px;gap:4px}
+ .cloud-dialog .dialogbtn{gap:8px}
+ .cloud-confirm .btn{font-size:12px;padding-inline:8px}
+}

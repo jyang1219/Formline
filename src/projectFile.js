@@ -99,7 +99,7 @@ function studio(d){
 
 // Reconstruct only supported fields. A file cannot restore local IDs, family links,
 // navigation history, account settings, other projects or arbitrary extra properties.
-function projectData(d){
+export function projectData(d){
  if(!record(d))throw invalidFile()
  check(kinds.includes(d.kind)&&integer(d.variant,0,stylesFor(d.kind).length-1)&&integer(d.stage,1,6),
   'Unsupported garment, style or workflow step.','项目中的服装品类、版型或步骤无效。')
