@@ -21,6 +21,14 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
 
+### [Ask Formline](https://jyang1219.github.io/Formline/?assistant=1)
+
+Open **Ask Formline** on the home page or the sparkle button beside a project name. Press **⌘/Ctrl + K** to toggle it. Try “Design a navy hoodie, size M”, then “The sleeves are too long” and “2 cm”. Check the proposed measurements and choose **Apply changes** or **Discard**. Ask “Compare M and L” or “What does it cost?” to check the current preview. **Export pack** opens the export dialog.
+
+The bilingual assistant uses local rules and the project's measurements and cost estimates. It recognizes a limited set of garment edits and questions. Some browsers offer an optional on-device model for additional design advice in English. Its replies cannot apply edits. No hosted model or API key is required.
+
+Chat history and assistant undo steps are temporary and separate for each project. Creating a design saves the initial brief in the project. Confirmed changes and that brief sync if you have enabled cloud sync. Keep private codes out of chat.
+
 ### Automatic cloud sync
 
 On the [public project page](https://jyang1219.github.io/Formline/#projects), choose **Set up cloud sync → Enable cloud sync**. Save the private code somewhere secure. On a second device, enter that code and choose **Connect & merge**. No account is required. The offline HTML keeps its files local.

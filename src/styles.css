@@ -214,3 +214,15 @@ div.sgcols{font-size:11px}
 .project-backup small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:3px}
 .project-backup:hover{background:#fcf1ec}
 .backup-warning{position:fixed;left:50%;bottom:38px;transform:translateX(-50%);background:#8a351b;color:#fff;padding:10px 16px;border-radius:9px;width:max-content;max-width:90%;z-index:55;font-size:13px}
+
+.agent-launch{font-size:14px;font-weight:565;color:white;white-space:nowrap;flex:none}
+.agent-launch svg{color:#ff865d}
+.agent-launch.floating{position:fixed;right:24px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:20;padding:0 18px 0 15px;height:47px;border-radius:28px;background:#202022;box-shadow:0 5px 20px #0002,0 1px 4px #0001}
+.agent-launch.floating:hover{background:#353536;box-shadow:0 7px 24px #15141333}
+.agent-launch.in-panel{color:#363332;background:#f6f4f1;height:33px;border-radius:16px;padding:0 11px;gap:5px;font-size:12.5px}
+.agent-launch.in-panel:hover,.agent-launch.in-panel[aria-expanded=true]{background:#fff0e9;color:var(--hot)}
+.agent-launch.in-panel svg{color:#dd5020}
+@media(max-width:1480px){.agent-launch.in-panel{padding:0;width:32px}.agent-launch.in-panel span{display:none}}
+@media(max-width:760px){.agent-launch.floating{right:14px;bottom:calc(15px + env(safe-area-inset-bottom));height:44px;font-size:13px}.agent-launch.in-panel{width:30px;height:30px}}
+@media(max-width:410px){.in .headstart .projname{flex:1;max-width:none;overflow:hidden;gap:2px}.in .headstart{gap:3px}.in .headstart .projname span{font-size:11px}.in .headstart .agent-launch.in-panel{width:27px}}
+@media(max-width:355px){.in .headstart .brand svg{width:20px}.in .headstart .projname{min-width:11px;max-width:15px}}

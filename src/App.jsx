@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react'
-import {IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,IconCheck,IconDeviceFloppy,IconBook2,IconPlus,IconDownload,IconFolder,IconChevronLeft,IconEdit,IconPhoto,IconScissors,IconShirt,IconCamera,IconFileText,IconStack2} from '@tabler/icons-react'
+import {IconSparkles,IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,IconCheck,IconDeviceFloppy,IconBook2,IconPlus,IconDownload,IconFolder,IconChevronLeft,IconEdit,IconPhoto,IconScissors,IconShirt,IconCamera,IconFileText,IconStack2} from '@tabler/icons-react'
 import {Brand,Modal,IB} from './kit'
 import {Home,Library,Plans,Materials} from './Collection'
 import {deferred} from './Deferred'
@@ -13,6 +13,7 @@ import {saveFile} from './media.js'
 import {create,sample,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
 import {t,lang,unit,setLanguage,setUnit} from './i18n'
 const canSync=location.origin==='https://jyang1219.github.io'
+const Assistant=deferred(()=>import('./assistant/Assistant.jsx'),'Assistant')
 const Editor=deferred(()=>import('./Editor.jsx'),'Editor')
 const Fitting=deferred(()=>import('./Look.jsx'),'Fitting')
 const Photo=deferred(()=>import('./Look.jsx'),'Photo')
@@ -33,6 +34,18 @@ export function App(){
  const stages=t(['Design','Pattern','Fabric','Fitting','Studio','Production'],stagesZh)
  const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
  const guides=t(['Describe a garment or choose a starting style and size.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
+ const askOnOpen=new URLSearchParams(location.search).get('assistant')==='1'
+ const [assistantOpen,showAssistant]=useState(askOnOpen),[assistantLoaded,loadAssistant]=useState(askOnOpen)
+ const toggleAssistant=()=>{loadAssistant(true);showAssistant(v=>!v)}
+ useEffect(()=>{
+  function shortcut(e){
+   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+    e.preventDefault();toggleAssistant()
+   }
+  }
+  window.addEventListener('keydown',shortcut)
+  return ()=>window.removeEventListener('keydown',shortcut)
+ },[])
  const [saved,setSaved]=useState(records)
  const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||tryOn(location.hash))
  const [page,view]=useState(()=>d?step(parse()[1],d):({projects:-1,materials:-2}[parse()[0]]||0))
@@ -197,10 +210,12 @@ export function App(){
  const shared={d,cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
+ const assistantLabel=t('Ask Formline','问问 Formline')
+ const launcher=<button type="button" className={'agent-launch'+(inApp?' in-panel':' floating')} title={assistantLabel+' · ⌘ / Ctrl K'} aria-label={assistantLabel} aria-haspopup="dialog" aria-expanded={assistantOpen} onClick={toggleAssistant}><IconSparkles size={19}/><span>{assistantLabel}</span></button>
  return <>
  <header className={inApp?'head in':'head homehead'}>
   <div className="headstart"><Brand home={()=>go(0)} compact={inApp}/>
-   {inApp&&<><span className="vline"/><button className="projname" onClick={()=>{rename(d.name);pop('rename')}}><span>{d.name}</span><IconChevronDown size={15}/></button></>}
+   {inApp&&<><span className="vline"/><button className="projname" onClick={()=>{rename(d.name);pop('rename')}}><span>{d.name}</span><IconChevronDown size={15}/></button>{launcher}</>}
   </div>
   {inApp?<nav className="steps">{stages.map((k,i)=><button key={i} className={page===i+1?'active':''} onClick={()=>go(i+1)}>{k}</button>)}</nav>:
     <nav className="hnav"><button className={!page?'active':''} onClick={()=>go(0)}>{t("Design","设计首页")}</button><button className={page===-1?'active':''} onClick={()=>go(-1)}>{t("Projects","我的项目")}</button><button className={page===-2?'active':''} onClick={()=>go(-2)}>{t("Fabric library","面料库")}</button></nav>}
@@ -216,6 +231,8 @@ export function App(){
  </header>
  {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id),item.id,null);if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
  {inApp&&<div className="footer"><button onClick={()=>go(-1)}><IconFolder size={15}/>{d.code}</button><span>{page} / 6　{stages[page-1]}</span><div/>{cloud?.active&&ok?<button className="footer-cloud" onClick={openCloud}>{cloud.error?t('Cloud sync needs attention','云同步需要处理'):cloud.state==='synced'?t('Synced to cloud','已同步到云端'):t('Cloud sync pending','等待同步')}</button>:<span className={!ok?'issue':''}>{ok?<IconCheck size={14}/>:null}{ok?t('Saved in this browser','已保存在此浏览器'):t('Storage full. Session only.','存储空间不足，仅本次有效')}</span>}<button onClick={()=>pop('guide')}><IconBook2 size={14}/> {t("Guide","流程指南")}</button></div>}
+ {!inApp&&!assistantOpen&&!modal&&launcher}
+ {assistantLoaded&&<Assistant active={assistantOpen&&!modal} close={()=>showAssistant(false)} d={inApp?d:null} page={page} stages={stages} go={go} home={{size:chosenSize,reference:page===0?ref:''}} exportPack={()=>{if(page!==6)go(6,d);pop('export')}}/>}
  {modal==='cloud'&&cloud&&<CloudDialog cloud={cloud} close={()=>{syncRef.current?.clearConflicts();close()}}/>}
  {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('Studio renders your 3D design. Hoodies also offer reference images. Check a physical sample before production. Projects save locally. Open Projects on the public site to enable automatic cloud sync or download an editable copy.','摄影棚根据当前 3D 款式出图，连帽卫衣还可选择参考图。投产前请先打样核对。项目默认保存在当前浏览器。可在公开网站的「我的项目」开启自动云同步或下载可编辑的副本。')}</p></Modal>}
  {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>
