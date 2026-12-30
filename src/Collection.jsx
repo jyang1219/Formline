@@ -1,5 +1,5 @@
 import {GarmentChoice} from './GarmentChoice'
-import {ProductPicture} from './ProductPicture'
+import {deferred} from './Deferred'
 import React,{useState,useRef} from 'react'
 import {IconX,IconCheck,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
 import {Picture} from './Picture'
@@ -11,6 +11,7 @@ import {t,lang,unit,fmt} from './i18n'
 import hero from './art/hero.webp'
 import './collection.css'
 
+const ProductPicture=deferred(()=>import('./ProductPicture.jsx'),'ProductPicture',true)
 const sizeLabel=()=>t('US sample size','美版样衣尺码')
 // The original fabric library saved only a Chinese sentence, without a template ID.
 const oldFabricBriefs=[

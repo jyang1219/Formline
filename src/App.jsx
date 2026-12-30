@@ -2,11 +2,15 @@ import React,{useState,useEffect,useRef} from 'react'
 import {IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,IconCheck,IconDeviceFloppy,IconBook2,IconPlus,IconDownload,IconFolder,IconChevronLeft,IconEdit,IconPhoto,IconScissors,IconShirt,IconCamera,IconFileText,IconStack2} from '@tabler/icons-react'
 import {Brand,Modal,IB} from './kit'
 import {Home,Library,Plans,Materials} from './Collection'
-import {Editor} from './Editor'
-import {Fitting,Photo} from './Look'
-import {Production,ExportDialog} from './Production'
+import {deferred} from './Deferred'
+import {tryOn} from './routes.js'
 import {create,sample,migrate,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
 import {t,lang,unit,setLanguage,setUnit} from './i18n'
+const Editor=deferred(()=>import('./Editor.jsx'),'Editor')
+const Fitting=deferred(()=>import('./Look.jsx'),'Fitting')
+const Photo=deferred(()=>import('./Look.jsx'),'Photo')
+const Production=deferred(()=>import('./Production.jsx'),'Production')
+const ExportDialog=deferred(()=>import('./Production.jsx'),'ExportDialog')
 const stagesZh=['设计方案','纸样制版','面料','试穿','摄影棚','生产资料']
 const guidesZh=['用文字描述想法，选择服装品类与尺码。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
 const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
@@ -24,7 +28,7 @@ export function App(){
  const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
  const guides=t(['Describe a garment or choose a starting style and size.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
  const [saved,setSaved]=useState(records)
- const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||null)
+ const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||tryOn(location.hash))
  const [page,view]=useState(()=>d?step(parse()[1],d):({projects:-1,materials:-2}[parse()[0]]||0))
  const [modal,pop]=useState(''),[msg,say]=useState(''),[title,rename]=useState(''),[ok,flag]=useState(true)
  const [chosenSize,chooseSize]=useState(null)
@@ -48,8 +52,14 @@ export function App(){
   document.addEventListener('visibilitychange',persist)
   return ()=>{window.removeEventListener('pagehide',persist);document.removeEventListener('visibilitychange',persist);persist()}
  },[])
- useEffect(()=>{if(d)store([d,...saved.filter(a=>a.id!==d.id)])},[d])
- useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)
+ useEffect(()=>{
+  if(!d)return
+  if(parse()[0]==='try'){
+   try{history.replaceState(null,'','#'+d.id+'/4')}catch{/* Private file viewer */}
+  }
+  store([d,...saved.filter(a=>a.id!==d.id)])
+ },[d])
+ useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)||tryOn(location.hash)
   pop('');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
   else view(id==='projects'?-1:id==='materials'?-2:0)
  };window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back)},[saved])
