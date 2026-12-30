@@ -221,7 +221,7 @@ export function Production({d,update,toast}) {
         <div className="pr-row"><h3>{t('Cost estimate','成本估算')} <small>CNY</small></h3><button onClick={()=>select(2)}>{t('Details','查看明细')}<IconArrowRight size={14}/></button></div>
         <div className="pr-row"><span>{t('Unit cost','单件成本')}</span><b>{price(cost(d))}</b></div>
         <div className="pr-row"><span>{t('Est. total','预计合计')}</span><strong>{price(cost(d)*d.qty)}</strong></div>
-        <small>{t('Based on size '+d.size+'. Excludes tax and shipping.','按 '+d.size+' 码估算，不含税费及物流。')}</small>
+        <small>{t('Based on size '+d.size+'. Excludes tax and shipping.','按 '+d.size+' 码估算，不含税费及物流。')}{d.kind==='hoodie'&&t(' Drawcord kit quoted separately.','帽绳套件另询价。')}</small>
       </div>
       <label className="pr-memo">
         <span className="pr-row"><b>{t('Factory notes','工厂备注')}</b><small>{d.instructions.length} / 150</small></span>

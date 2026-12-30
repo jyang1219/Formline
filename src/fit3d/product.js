@@ -1,10 +1,11 @@
+import {clothDye} from './dye.js'
+import {drawcords} from './drawcord.js'
 import * as T from '../native/three.module.js'
 import {cutPanels} from './cuts.js'
 import {sew,triangulate} from './sew.js'
 import {stitchPattern} from './applique.js'
 
 const {min,max,floor,ceil,sin,cos,hypot,PI}=Math
-const palette=['#303038','#e9e2d6','#26344d']
 
 // Evaluate the same interpolant at the trim and surface samples. All the
 // original stitch knots remain in the refined panel, including its corners.
@@ -114,13 +115,13 @@ function embroidery(d,point,p){
  })
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(xyz,3));g.setIndex(logo.ids);g.computeVertexNormals()
- const mat=new T.MeshStandardMaterial({color:palette[d.color],side:T.DoubleSide,roughness:.66})
+ const mat=new T.MeshStandardMaterial({color:clothDye(d),side:T.DoubleSide,roughness:.66})
  mat.color.multiplyScalar(d.color===1?.76:1.98)
  return new T.Mesh(g,mat)
 }
 export function productPose(d){
  const parts=cutPanels(d),positions=sew(d,parts.panels,parts.seams,parts)
- const mat=new T.MeshStandardMaterial({color:palette[d.color],vertexColors:true,side:T.DoubleSide,roughness:.94})
+ const mat=new T.MeshStandardMaterial({color:clothDye(d),vertexColors:true,side:T.DoubleSide,roughness:.94})
  const scene=new T.Scene(),trim=finishes()
  function add(name,mesh){
   mesh.castShadow=mesh.receiveShadow=true;mesh.name=name;scene.add(mesh)
@@ -132,6 +133,17 @@ export function productPose(d){
   add(p.name,new T.Mesh(g,mat))
   for(const line of p.trim)trim.line(point,line)
   if(p.name==='front'&&d.embroidery)add('Embroidery',embroidery(d,point,p))
+ }
+ if(d.kind==='hoodie'){
+  const eyes=[-1,1].map(side=>{
+   const name='hood '+side+' 0',panel=parts.panels.find(p=>p.name===name)
+   const cols=panel.X*2+1
+   return [scene.getObjectByName(name).geometry,Math.round(.56*panel.Y)*cols+cols-4]
+  })
+  const surfaces=scene.children.filter(o=>o.name==='front'||o.name==='pocket'||o.name.startsWith('hood '))
+  const cords=drawcords(eyes,surfaces,true)
+  cords.style(mat.color);cords.update()
+  add(cords.mesh.name,cords.mesh)
  }
  add('Topstitching',new T.Mesh(trim.geometry(),mat))
  return {scene,box:new T.Box3().setFromObject(scene,true)}

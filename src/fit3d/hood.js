@@ -1,12 +1,44 @@
 import {fabricResponse} from './calibration.js'
+// Project the sewn yoke in the direction a folded hood settles, down
+// onto the front chest or back against the shoulder blades. One frame
+// per panel lets both plies approach the same actual supporting triangle.
+function yoke(xyz,tri,side,slope){
+ const {max,min}=Math,faces=[]
+ for(let i=0;i<tri.length;i+=3){
+  const a=tri[i]*3,b=tri[i+1]*3,c=tri[i+2]*3
+  if(max(xyz[a+1],xyz[b+1],xyz[c+1])< -45)continue
+  const az=side*xyz[a+2],bz=side*xyz[b+2],cz=side*xyz[c+2]
+  if(max(az,bz,cz)<2)continue
+  const ax=xyz[a],bx=xyz[b],cx=xyz[c]
+  const ay=xyz[a+1]-slope*az,by=xyz[b+1]-slope*bz,cy=xyz[c+1]-slope*cz
+  const u=bx-ax,v=by-ay,w=cx-ax,h=cy-ay,det=u*h-v*w
+  if(Math.abs(det)<1e-6)continue
+  faces.push({ax,ay,az,dz:bz-az,ez:cz-az,u:u/det,v:v/det,w:w/det,h:h/det,
+              left:min(ax,bx,cx),right:max(ax,bx,cx),lo:min(ay,by,cy),hi:max(ay,by,cy)})
+ }
+ return (x,y,z)=>{
+  const t=y-side*z*slope
+  let top=0
+  for(const f of faces){
+   if(x<f.left||x>f.right||t<f.lo||t>f.hi)continue
+   const dx=x-f.ax,dy=t-f.ay
+   const p=dx*f.h-dy*f.w,q=dy*f.u-dx*f.v
+   if(p>=-1e-6&&q>=-1e-6&&p+q<=1.000001)top=max(top,f.az+p*f.dz+q*f.ez)
+  }
+  return top?max(0,side*z-top):0
+ }
+}
 // The double-layer hood sweeps a non-crossing section around the collar.
 // The underside returns above the yoke, outside the upper back. Both ends
 // of the sweep share the same indices; the inner edge is the actual neck.
-export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,chestZ}){
+export function buildHood({d,m,profile,xyz,tri,xyzAt,paths,torso,point,grid,neckX,neckZ,chestZ}){
  const {min,max,PI,sin,cos}=Math,n=torso[0].length,hood=[]
  const sat=x=>min(1,max(0,x))
  const smooth=x=>(x=sat(x),x*x*(3-2*x))
- const shade=[.52,.67,.92,1,.97,.94,.9,.94,1,.94,.86,.74,.64,.56]
+ const shade=[.46,.55,.72,1,.98,.92,.81,.96,1,.91,.8,.67,.51,.48]
+ const bell=x=>Math.exp(-x*x)
+ const frontSlope=2.95,backSlope=.29
+ const chestGap=yoke(xyz,tri,1,frontSlope),backGap=yoke(xyz,tri,-1,backSlope)
  // Two sewn layers bend less than the single shell of the sleeves.
  const fabric=fabricResponse(d)
  const softness=min(1.11,max(.85,1+(fabric.softness-1)*.62))
@@ -17,9 +49,15 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
  // Ease off the taper there so the lining can pass over the chest.
  const clearance=smooth((m.hood-40)/10)*smooth((m.chest-profile.chest-38)/26)
  const settle=1-clearance
+ const room=1-smooth((m.chest-profile.chest-38)/26)
  // Let a long hood bunch over the yoke before it meets a flared, cropped hem.
  const bunch=smooth((m.hood*.628-.46*m.length)/13)*smooth((m.hem-m.chest-28)/45)
  const short=smooth((33-m.hood)/11)
+ // Extra room between the neckline and chest lets the centre of the
+ // folded lining sit directly on the yoke. Preserve clearance at the sides.
+ const ease=m.chest-profile.chest
+ const contactRoom=room*smooth((ease-13)/10)*(1-smooth((profile.chest-109)/18))
+ const supportRoom=room*(1-.42*smooth((4-ease)/21))*(1-.55*short)*(1-.4*smooth((profile.chest-119)/25))
  const span=max(chestZ,profile.section(-19)[1]+1)
  // On a broad form or a short hood the lining has less space to turn
  // under. Progressively retain the open section to clear the collarbone.
@@ -73,15 +111,22 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
    // A shallow ridge follows the diagonal join. Keep the same continuous
    // mesh on either side so the two plies cannot split apart on a pull.
    const seam=smooth((k-1)/7)*smooth((14-k)/5)
-   const shift=frontTurn*(s+.11-.24*seam)
+   const shift=frontTurn*(s+.18-.32*seam)
    const tuckFront=frontTurn*Math.exp(-2.8*Math.abs(shift))
    const ply=smooth(k/2.6)*smooth((14-k)/2.2)
    const opening=slack*smooth((11-k)/3)
    const binding=front**6*opening*smooth((k-2)/2)
-   const creaseLine=binding*Math.exp(-89*shift*shift)
-   const rollOver=binding*Math.exp(-38*(shift+.17)**2)
+   const creaseLine=binding*bell(11.2*shift)
+   const rollOver=binding*bell(7*(shift+.15))
+   // The casing is fuller above a drawcord exit. Let one side stand
+   // higher, then carry this slack diagonally onto each shoulder. Fade
+   // both ridges out before the return turns under the collarbone.
+   const channel=opening*frontTurn*smooth(k/3)*smooth((9-k)/3)
+   const wing=bell((k-3.5)/2.52)*(1.35*bell((s+.38)/.36)+1.81*bell((s-.52)/.41))
+   const gatherLine=bell((k-5.8+.93*s)/1.0)
+   const indent=bell((Math.abs(s)-.259)/.14)*bell((k-7)/1.15)
    const depth=r+opening*ply*(2.35*tuckFront+1.1*front**5)*smooth((10-k)/6)
-               +.24*rollOver-.27*creaseLine
+               +.37*rollOver-.37*creaseLine+channel*(.54*wing-.31*gatherLine-.18*indent)
    const sx=x+s*depth*(1-settle*tuck*smooth((13-k)/2))
    // Reserve room for both plies on the return at the throat.
    const lining=4*max(0,fabric.skin)*front*smooth((k-9)/3)
@@ -93,9 +138,18 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
    const lower=relief*((y+offset+.45*smooth((k-1)/2))*(.47*tuckFront+.21*slump)
                      +.1*tuckFront*r+.66*ply*smooth((.20-Math.abs(c))/.21))
    const sy=h+y+offset+lining+.45*smooth((k-1)/2)-.2*sin(k*.45)*back-sink+.86*short*front*smooth((k-3)/4)*smooth((14-k)/2)
-          -lower+lift+.13*rollOver-.16*creaseLine
+          -lower+lift+.28*rollOver-.27*creaseLine+channel*(wing-.23*gatherLine)
    const sz=z-c*depth+lie+crease*ridge
-   return point(sx,sy,sz,k===1||k>=12?.91:k<4?.54:.27,2,shade[k]*(1-.34*creaseLine))
+   const frontDrop=room*smooth((front-.84)/.12)*front**2*slack*smooth((k-2)/5)*smooth((13-k)/3)*.84
+   const fallAtFront=frontDrop?frontDrop*min(1.24,max(0,chestGap(sx,sy,sz)-.17))*(1+.22*contactRoom*bell((k-9.1)/1.74)):0
+   const rearDrop=supportRoom*smooth((c-.61)/.34)*smooth((6-sy)/10)
+   const creaseBack=bell((k-6.7+2.1*s)/1.07)*bell((s-.3)/.42)
+                   +.87*bell((k-7.1-3.1*s)/1.2)*bell((s+.46)/.35)
+   const thickness=.39-.53*contactRoom*smooth((c-.91)/.08)*bell((k-10)/1.6)+.69*smooth((k-10)/2)+.48*smooth((19-m.chest+profile.chest)/13)+.41*smooth((10-k)/3)+.59*creaseBack
+   const fallAtBack=rearDrop?rearDrop*(.66+.29*smooth((c-.876)/.106))*settle*(1-.51*smooth((m.hood-39)/12))*max(0,backGap(sx,sy,sz)-thickness):0
+   const light=shade[k]*(1-.48*creaseLine-.22*channel*indent+.08*creaseBack)
+   return point(sx,sy-frontSlope*fallAtFront-backSlope*fallAtBack,sz-fallAtFront+fallAtBack,
+     k===1||k>=12?.91:k<4?.54:.27,2,light)
   }))
  }
  hood.push(hood[0])

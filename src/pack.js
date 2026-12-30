@@ -210,7 +210,7 @@ export async function pageCanvas(d,index) {
       [t('Order estimate','整单估价')+' · CNY',cny(cost(d)*d.qty)]],199)
     const rows = bomRows(d)
     const end = table(rows,309,[116,265,94,112,109],['left','left','right','right','right'],49)
-    text(t('Unit total','单件合计')+' · CNY',left+12,end+28,14,650)
+    text((d.kind==='hoodie'?t('Unit subtotal excluding drawcord kit','单件小计（不含帽绳套件）'):t('Unit total','单件合计'))+' · CNY',left+12,end+28,14,650)
     text(cny(cost(d)),right-12,end+28,17,700,accent,'right')
     rule(end+54,ink)
     heading(t('Fabric & pricing assumptions','主布与核价说明'),850)

@@ -13,7 +13,7 @@ import {LiveFit} from './fit3d/LiveFit'
 import {FitControls} from './Editor.jsx'
 import {SizeGuide} from './SizeGuide.jsx'
 import {saveFile} from './media.js'
-import {allSizes, colors, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize} from './model.js'
+import {allSizes, colors, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize, measuresFor} from './model.js'
 import {t, unit, fmt, fromDisplay, signed} from './i18n.js'
 import './look.css'
 
@@ -174,7 +174,8 @@ export function Fitting({d,update,setSize,go,toast,switchKind}){
   const [active,setActive]=useState(lower?'hip':'chest')
   const [guide,showGuide]=useState(false)
   const controls=useRef(null)
-  const field=active==='pocket'&&!d.pocket?'chest':active
+  const labels=measuresFor(d)
+  const field=labels[active]&&(active!=='pocket'||d.pocket)?active:lower?'hip':'chest'
   const {size,body,dims}=d
   const ease=+(lower?dims.hip-d.bodyHip:dims.chest-body).toFixed(5)
   const suggested=lower?recommendPants(d.bodyWaist,d.bodyHip):recommend(body)
@@ -206,6 +207,11 @@ export function Fitting({d,update,setSize,go,toast,switchKind}){
         </div>
       </section>
       <section className="lg-tune" ref={controls} aria-label={t('Adjust size '+size,'调整 '+size+' 码')}>
+        {d.kind==='hoodie'&&<div className="lg-zones" role="group" aria-label={t('Quick adjustments','快速调节')}>
+          {[['chest',t('Chest','胸围')],['shoulder',t('Shoulder','肩宽')],['sleeve',t('Sleeve','袖长')],['length',t('Length','衣长')],['hem',t('Hem','下摆')]].map(([key,label])=>
+            <button type="button" key={key} aria-pressed={field===key} onClick={()=>selectField(key)}
+              title={labels[key][0]+' · '+fmt(dims[key])+' '+unit()} className={d.offsets?.[size]?.[key]?'lg-changed':''}>{label}</button>)}
+        </div>}
         <FitControls d={d} update={update} toast={toast} field={field} selectField={selectField}/>
       </section>
       <section className="lg-body">

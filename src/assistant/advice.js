@@ -57,7 +57,7 @@ function costAnswer(s,d,size){
  return answer(t(
   'US '+size+' · '+money(price)+' per piece, '+money(price*qty)+' for '+qty+'. Main fabric per piece is about '+amount+'. These are CNY estimates for one size.',
   '按 US '+size+' 码估算，每件 '+money(price)+'，'+qty+' 件合计 '+money(price*qty)+'。每件主布约 '+amount+'，价格按人民币估算。'
- ),[pack(),t('How do I export?','怎么导出？')])
+ )+(d.kind==='hoodie'?t(' The drawcord kit is priced separately.','帽绳套件另询价。'):''),[pack(),t('How do I export?','怎么导出？')])
 }
 
 // An explicit body measurement is used only for this question. It should

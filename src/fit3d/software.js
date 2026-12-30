@@ -82,7 +82,7 @@ function studioShadow(verts,j,map,key){
 
 // The interactive path stores front and back colours, while Studio carries
 // the smooth normal and two soft shadow factors for per-pixel lighting.
-function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection){
+function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection,softShadow){
  const {position,normal,color}=geometry.attributes
  const p=position.array,n=normal?.array,c=material.vertexColors&&color?.array
  const q=clip.elements,m=normalMatrix.elements
@@ -124,7 +124,7 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
     const main=max(0,-.607*nx+.66*ny+.443*nz)
     const fill=max(0,.83*nx+.12*ny+.544*nz)
     const rim=max(0,abs(nx)*.77+ny*.42-nz*.46)
-    const occlusion=lightVerts?shadow(lightVerts,i*2,lightMap,main):0
+    const occlusion=lightVerts?softShadow(lightVerts,i*2,lightMap,main):0
     diffuse=(.27+.095*ny+.24*fill+.39*rim*rim)*(1-.19*occlusion)+.84*main*(1-.83*occlusion)
     const half=max(0,-.357*nx+.389*ny+.849*nz)
     const h2=half*half,h4=h2*h2
@@ -255,7 +255,7 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
   const textile=antialias&&!mat.isMeshBasicMaterial&&(g.attributes.flatPos||Number.isInteger(g.userData.fabricIndex))
    ?textilePass(g,mat):null
   if(textile)fabric=true
-  shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements)
+  shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements,antialias?studioShadow:shadow)
   const opacity=mat.transparent?round(255*mat.opacity):255
   raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile)
  }

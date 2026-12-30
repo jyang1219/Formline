@@ -13,6 +13,15 @@ const N=48,S=32
 // has zero integral so a fold doesn't inflate the whole silhouette.
 const roll=x=>(1-x*x)*Math.exp(-.5*x*x)
 
+// Ramp the cut and its smaller folds together as the loop-back knit
+// gets heavier. Colour and the selected grade have no effect on this.
+export const heavyTerry=d=>d.kind==='hoodie'&&d.mat===0?smooth(((d.weight||360)-280)/115):0
+
+// Guide offsets in cm from the yoke to the fourth sleeve row. The third
+// pair lies on the sewn edge. The arm support lifts the preceding row
+// during contact projection, so start it lower than the finished curve.
+const droppedCap=[[2.69,-.31],[1.96,-2.02],[2.26,.76],[1.43,0],[1.1,0],[.84,0],[.65,0]]
+
 export function hoodieSpec(d,profile){
  const m=d.dims,tee=d.kind==='tee',crew=tee||d.kind==='sweater'
  const trim=tee?2:m.band
@@ -54,12 +63,18 @@ export function hoodieSpec(d,profile){
  const sideTension=looseness*(1-smooth((panelEase-(tee?35:28))/22))
  const fabric=fabricResponse(d)
  const soft=fabric.softness
+ // The dense loop-back knit falls from the dropped shoulder to an
+ // elastic cuff. Keep the yoke shaping on fitted blocks and let the
+ // extra width develop only where there is ease over the form.
+ const terry=heavyTerry(d)
  // Extra width makes hanging flutes, extra length pools on the waist rib.
  // A stretched panel has very little surplus to buckle out of plane.
  // A short panel or a heavily flared side has less hanging length in
  // the grain direction. Avoid tucking fabric into the armhole on crops.
  const free=smooth((panelEase+3)/23)*smooth((m.length-trim-42)/18)
            *(1-smooth((abs(m.chest-m.hem)-15)/57))
+ const pool=terry*free
+ const tie=pool*smooth((m.hem-profile.chest)/19)
  const hang=soft*free
  const stack=tee?0:soft*(.33+.67*free)*smooth((m.length-m.band-32)/27)
  const chestZ=max(13.9,m.chest*.133,profile.section(-19)[1]+1.68)
@@ -160,8 +175,11 @@ export function hoodieSpec(d,profile){
    // longest folds hang almost vertically. Small crosswise folds gather
    // gradually into a rib band, but a jersey hem is free to hang straight.
    const shape=1-.026*sin(t*PI)+.007*sin(t*PI*3)
-   const gather=smooth((t-.77+rb*.13)/.31)
-   const scale=tee?shape:shape*(1-.128*gather)
+   // A deep rib takes the shell in along a short seam. Preserve more
+   // of the full shell until close to that seam, keeping the side
+   // silhouette straighter on the way down.
+   const gather=lerp(smooth((t-.77+rb*.13)/.31),smooth((t-.792+rb*.105)/.252),pool)
+   const scale=tee?shape:shape*(1-(.128+.025*tie)*gather)
    const rx=circ*.182*scale,rz=circ*.133*scale
    const flare=(.17+.95*looseness)*soft
    const crease=flare*(.44*sin(5*th+1.2*t)+.31*cos(7*th-.5+2.5*t)+.14*sin(9*th+3.3*t))
@@ -179,10 +197,18 @@ export function hoodieSpec(d,profile){
    const bow=t-.84+.086*st+.113*st*st+.044*ct
    const blousing=stack*(.65+.38*st*st)*roll(bow/(.113*max(1,fabric.spacing)))
    const fade=1-hemFade*smooth((t-.82+rb*.08)/.23)
-   const fold=(crease*(1.05-.25*t-free*(.34-.03*t))+ripple*(.24+.72*t*t-free*(.07+.17*t*t))*soft+(.74+.38*free)*tension
-              +drape*(.67+.33*ct*ct)+blousing)*fade
+   const sideGuide=1-pool*(.56*st**4+.32*ct**8*smooth((t-.57)/.26))
+   const poolRoll=pool&&pool*ct*ct*(.15*roll((t-.85-.11*st-.031*ct)/.135)
+              -.39*roll((grain+.37+.15*(t-.5))/.165)*smooth(t/.58))
+   // Vary the depth and height of gathers along the elastic seam,
+   // fading the flutes out before they reach the rib itself.
+   const pleat=tie&&tie*smooth((t-.54)/.32)*(1-smooth((t-.91)/.09))*
+      (.43*sin(9*th-2.9*t+.81*cos(3*th))+.16*sin(14*th+5.1*t))
+   const fold=pleat+(crease*(1.05-.25*t-free*(.34-.03*t))+ripple*(.24+.72*t*t-free*(.07+.17*t*t))*soft+(.74+.38*free)*tension
+              +drape*(.67+.33*ct*ct)+blousing+poolRoll)*fade*sideGuide
    const h=lerp(-under,-m.length+trim+rise,t)-rb*trim
-   const fall=(.15*cos(2*th)+.42*sin(3*th+.8)+.23*sin(6*th+t*4))*(1-.63*rb)
+   const breakLine=tie&&tie*smooth((t-.55)/.4)*(.58*sin(5*th-.39)+.35*cos(3*th+1.8*t))*(1-.69*rb)
+   const fall=breakLine+(.15*cos(2*th)+.42*sin(3*th+.8)+.23*sin(6*th+t*4))*(1-.63*rb)
              +(.51-1.02*ct*ct+.26*st)*t*(tee?hang:.84*stack)
    const [bodyX,bodyZ]=profile.section(h)
    const confined=min(max(bodyX+.37,rx+fold),clearance(h)+.13*fold)
@@ -228,8 +254,13 @@ export function hoodieSpec(d,profile){
   const tilt=max(tee?4.45:.82,under+trim+(tee?6:12)-finish)
   const slope=max(1,min(2.55,(finish-trim-drop-12)/max(1,under-drop-tilt)))
   const sleeveR=max(6.4,min(10.8,m.chest*.036+3.7))
+  const looseArm=terry*smooth((ease-2)/21)*smooth((m.sleeve-trim-27)/21)
+  const wristStop=looseArm*smooth((drop+m.sleeve-51)/13)*(1-smooth((m.cuff-11)/6))
   for(let r=1;r<=edge;r++){
    const t=min(1,r/wrist), rb=max(0,(r-wrist)/(edge-wrist))
+   const sideLoad=looseArm*smooth((t+.04)/.22)*(1-smooth((t-.825)/.193))
+   const close=lerp(smooth((r-wrist+2.7)/4.1),smooth((r-wrist+1.87)/2.42),wristStop)
+   const grip=wristStop*smooth((t-.905)/.095)*(1-.45*rb)*.22
    arm.push(sequence(S,j=>{
     const a=(j-5)*TAU/S,c=cos(a),s=sin(a), start=xyzAt(seam[j])
     const y=tee?
@@ -239,7 +270,6 @@ export function hoodieSpec(d,profile){
     const [ax,,az,rad]=profile.arm(armT,side)
     const fabricWidth=lerp(sleeveR,tee?m.cuff/PI+.37:m.cuff*.54+.8,smooth(t*.96))
     const bunch=smooth((t-.76)/.24)
-    const close=smooth((r-wrist+2.7)/4.1)
     const palm=smooth((-y-62)/6)
     const rr=tee?max(rad+.71,fabricWidth):lerp(max(rad+.85,fabricWidth),max(rad+.55+palm*1.1,m.cuff/PI+.43)+.06*(m.cuff-10),sat(close))
     // Use whole angular periods at the join. Let each fold span several
@@ -263,7 +293,19 @@ export function hoodieSpec(d,profile){
     const squeeze=smooth((.28-c)/1.22)*(1-relax)
     const room=lerp(width,min(width,rad+.55),squeeze)
     const cx=abs(ax)+.55+.36*(1-relax)-palm*1.22
-    const goal=[side*(cx+room*c),y+(tee?.11:.34)*sin(3*a+t*9)*(1-rb),az-(width+.5*squeeze)*s+.16+palm*.95]
+    // The front and back of an ample sleeve flatten as they clear the
+    // arm. Transfer volume to its outer flank instead of inflating the
+    // axilla. At the cuff carry surplus length into a soft inclined roll.
+    const turn=(t-.904+.088*c+.023*s+.018*side)/.085
+    const welt=wristStop&&wristStop*(1-smooth((t-.91)/.09))*smooth((c+.44)/.88)
+              *(.42+.31*soft)*roll(turn)*(1-.68*c*c)
+    const pleat=wristStop&&wristStop*smooth((t-.65)/.22)*(1-smooth((t-.912)/.088))
+               *(.27*sin(6*a-3*t+.4*side)+.19*sin(4*a+8*t+.6*side))
+    const lateral=(pleat-grip)*c+sideLoad*(.79+1.52*sin(PI*(t+.08)))*(.5+.5*c)**2+welt*c
+    const depth=width+.5*squeeze-.38*sideLoad+welt+pleat-grip
+    const edgeFall=wristStop&&wristStop*smooth((t-.71)/.23)*(.36*sin(2*a-.5*side)+.21*cos(3*a+.76))*(1-.81*rb)
+    const goal=[side*(cx+room*c+lateral-.38*sideLoad*c**4*(width-rr)),
+                y+edgeFall+(tee?.11:.34)*sin(3*a+t*9)*(1-rb),az-depth*s+.16+palm*.95]
     const fade=1-pow(1-min(1,t*2.95),1.8)
     const p=goal.map((n,k)=>k===1?lerp(start[k],n,min(1,.58+fade)):lerp(start[k],n,tee?smooth(t*1.23):fade))
     // Allocate the compressed side panel and the inner sleeve distinct
@@ -302,7 +344,14 @@ export function hoodieSpec(d,profile){
    q[2][0]+=side*weight*cap*.75
    q[2][1]-=weight*cap*.5
    for(let i=3;i<=5;i++)q[i][0]+=side*weight*(i===3?1.38:i===4?1.16:.63)
-   for(let i=1;i<line.length-1;i++)for(let k=0;k<3;k++)xyz[3*line[i]+k]=q[i][k]
+   // Spread the shoulder turn over the yoke and cap. Narrow blocks
+   // still need the full allowance to clear the deltoid.
+   const rounded=terry*weight*smooth((shoulderEnd-profile.shoulder-4)/4)
+   if(rounded)for(let i=0;i<line.length;i++){
+    q[i][0]+=droppedCap[i][0]*rounded*side
+    q[i][1]+=droppedCap[i][1]*rounded
+   }
+   for(let i=0;i<line.length;i++)for(let k=0;k<3;k++)xyz[3*line[i]+k]=q[i][k]
   }
   grid(arm,side,r=>r>=wrist?'cuff':'sleeve')
   sleeves.push(arm)

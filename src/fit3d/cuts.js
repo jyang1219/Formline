@@ -54,7 +54,7 @@ function horizontal(points,y){
 }
 const C=28,N=11,A=20,B=52 // half body, half neck, armhole and body intervals
 function cutTop(d,pieces,kit){
- const {panel,join,layers}=kit,m=d.dims,tee=d.kind==='tee'
+ const {panel,join,layers}=kit,m=d.dims,tee=d.kind==='tee',heavy=d.kind==='hoodie'
  const {depth,softness,spacing,skew}=fabricResponse(d)
  const neck=pieces.front.coords[2][0],width=m.chest/4
  const under=pieces.front.coords[4][1],length=pieces.front.coords[5][1]
@@ -77,7 +77,7 @@ function cutTop(d,pieces,kit){
    const w=lerp(shoulder,width*.94,t)-high*1.62
    const span=lerp(w,m.hem/4*(tee?.98:.865),h)
    const ease=h*(1-h)*4
-   const x=s*l*(span+ease*(tee?-.42:1.25)+.52*bell((h-.87)/.093)*(tee?.2:1))
+   const x=s*l*(span+ease*(tee?-.42:heavy?1.5:1.25)+(heavy?1.17*bell((h-.83+.028*s)/.144):.52*bell((h-.87)/.093)*(tee?.2:1)))
     +s*fanOut+.3*sin(7*v)*sin(PI*v)+delta*ease*.5
    const edge=lerp(top[1],under-1.5*q*q,t)+h*(reach+1.5*q*q)
    const y=-edge+.6*high*q-.84*bell((C-k)/3.1)*bell(r/3.3)-(1-q*q)*(.8*h+.2*sin(PI*t))
@@ -103,14 +103,34 @@ function cutTop(d,pieces,kit){
     -(tee?.32:.48)*roll((fy-30-.34*dx-1.38*s)/2.52)*bell((dx-4.36)/3.93)
    const center=.24*sin(.3*x+3*v)+.16*sin(.46*x-3*v)
     +depth*((tee?1.23:.8)*cascade+diagonal*softness)
-   const base=lerp(z0+folds+center,tee?1:1.08,taper**3)*smooth((1-l)*13)
+   // Heavy terry bridges the chest and pools where the hem rib draws
+   // in the shell. Let the armpit tension fan fade into those long folds.
+   const hem=length-fy,run=dx+.095*hem+.74*s+.35*sin(.19*fy)
+   const underarm=bell((fy-under-1.1*s)/10)*bell((dx-6.8)/8.5)
+   const weight=heavy?depth*(
+    underarm*(1.03*roll((fan-.78*s)/3.1)-.56*roll((fan-5.6+.19*dx)/2.9))+
+    smooth(l/.48)*smooth(v*2.34)*(
+     1.07*roll((run-7.2-.6*s)/2.54)-.78*roll((run-11.8)/2.67)
+     +.57*roll((run-15.7+s+1.3*wave)/3.7))+
+    softness*(.94*roll((hem-5.5-.04*dx*dx+1.4*s)/2.75)*bell((dx-5)/7)+
+     .76*roll((hem-3.9-.22*dx-1.6*sin(.18*x+delta))/2.9)*smooth(l/.65))
+   )+.44*center+.2*cascade:folds+center
+   const drape=heavy?depth*(
+    // Short compressive return folds meet the side hem and pocket corners.
+    .68*roll((hem-2.35-.56*dx+.027*dx*dx-.9*s)/1.76)*bell((dx-8)/6.9)
+    -.56*roll((hem-10.1+.28*dx+.95*s)/2.3)*bell((dx-6)/6)
+    +.32*roll((fy-38+1.7*s-.43*dx)/2.68)*bell((dx-7)/8.8)
+    +.54*roll((x-.17*fy+16.7+sin(v*6))/4.21)*bell((fy-37)/14)
+    -.3*roll((x+.16*fy-6.5)/3.16)*bell((fy-45)/17)):0
+   const base=lerp(z0+weight+drape,tee?1:1.08,taper**3)*smooth((1-l)*13)
    const z=f*(.8*high*l**5+max(.34*smooth((1-l)*24),base)*(.4+.6*smooth(t*2.7))+f*1.05*bell(k/10)*bell(r/9))
    const ao=1-.28*bell((C-k)/.88)-.13*bell((B-r)/1.05)-.15*bell((r-A)/5)*l**4
    const collar=.86*bell((k-N)/4.6)*bell(r/5)
    const cap=.74*bell((k-C)/3.7)*bell((r-5)/6)
    const gusset=max(.87*bell((r-A-5)/6)*bell((k-C)/4),.65*bell((r-A)/5.8)*smooth(l/.79),
     min(1,1.33*bell((r-A)/9)*bell((C-k)/9)))
-   const hold=r===0?.94:max(r<A?.085:.025,collar,cap,gusset,.29*smooth((h-.67)/.23))
+   const pocket=d.pocket&&heavy&&f>0?smooth((h-.32)/.26)*(1-smooth((abs(x)-m.pocket*.42)/6)):0
+   const hold=r===0?.94:max(r<A?.085:.025,collar,cap,gusset,.29*smooth((h-.67)/.23),.47*pocket)
    return [fx,fy,x,y,z,hold,ao*(f<0?.69:1)]
   })
   for(const j of [0,2*C]){
@@ -148,11 +168,11 @@ function cutTop(d,pieces,kit){
 }
 
 function cutArm(d,pieces,{panel,join,layers},body,s){
- const tee=d.kind==='tee',m=d.dims,R=tee?15:42,side=s<0?0:2*C
+ const tee=d.kind==='tee',heavy=d.kind==='hoodie',m=d.dims,R=tee?15:42,side=s<0?0:2*C
  const {depth,spacing,softness}=fabricResponse(d),cap=pieces.sleeve
  const L=cap.coords[2][1]
- const reach=tee?.82*L:max(13,L*.31+.64*s),drop=sqrt(max(1,L*L-reach*reach))
- const angle=tee?.9:.162+.052*s,dx=cos(angle),dy=sin(angle)
+ const reach=tee?.82*L:max(13,L*(heavy?.275:.31)+.64*s),drop=sqrt(max(1,L*L-reach*reach))
+ const angle=tee?.9:heavy?.107+.028*s:.162+.052*s,dx=cos(angle),dy=sin(angle)
  const arms=body.map((b,i)=>{
   const f=faces[i]
   const [ox,oy]=b.point(0,side),[ix,iy]=b.point(A,side)
@@ -165,24 +185,37 @@ function cutArm(d,pieces,{panel,join,layers},body,s){
    // A folded sleeve shares the cap with the armhole and the grain line
    // with its other half. The inner and outer edges hang at different angles.
    const h=sin(PI*v),w=sin(PI*u)
-   const cx=lerp(abs(ox),tx,v)+h*(tee?1.19:5.14)+1.42*(1-exp(-18*v))*(1-v)
+   const cx=lerp(abs(ox),tx,v)+h*(tee?1.19:heavy?6.24:5.14)+1.42*(1-exp(-18*v))*(1-v)
    const cy=lerp(oy,ty,v)+h*(tee?.91:2.1)+.36*(1-exp(-16*v))*(1-v)
-   const bx=lerp(abs(ix),tx-dx*m.cuff,v)+h*(tee?.47:1.72)
+   const bx=lerp(abs(ix),tx-dx*m.cuff,v)+h*(tee?.47:heavy?1.03:1.72)
    const by=lerp(iy,ty-m.cuff*dy,v)-h*(tee?.43:.97)
    const slack=tee?.2:1,elbow=s<0?.59:.47
    const dist=(1-v)*L
    const tuck=roll((dist-4.5-2.6*u-.8*s)/2.2)
    const bend=(v-elbow+.13*(u-.47)*s)*L/spacing
    const ease=(1-2*u)*h*slack
-   const x=s*(lerp(cx,bx,u)+(abs(ax)-lerp(abs(ox),abs(ix),u))*(1-v)**3
-    +ease*(.9+.48*roll(bend/3))+(1-2*u)*slack*(.75*tuck+.71*bell((dist-4)/4)))
+   // The cuff gathers the excess width from the whole forearm. Keep
+   // sharp compression folds on the shell, away from its silhouette.
+   const gather=bell((dist-6.2-.71*s)/6.64)*smooth(dist/5.56)
+   const fullness=heavy?ease*(1.22+.22*roll(bend/4))+
+    (1-2*u)*(1.5*gather+.16*tuck*smooth(dist/4))+h*1.14*(1-v)
+    +h*(.35*roll((bend-2)/4)-.33*roll((dist-19-s*5)/4.55))
+    :ease*(.9+.48*roll(bend/3))+(1-2*u)*slack*(.75*tuck+.71*bell((dist-4)/4))
+   const x=s*(lerp(cx,bx,u)+(abs(ax)-lerp(abs(ox),abs(ix),u))*(1-v)**3+fullness)
    const y=lerp(cy,by,u)+(ay-lerp(oy,iy,u))*(1-v)**3
     -.35*w*sin(v*PI*.5)+.16*h*s
    const crown=roll((u-.32-.12*v-.09*h)/.18)*.8-.7*roll((u-.7+.06*v)/.165)
    const folds=depth*(crown*(.78-.2*h)+slack*(1.17*roll(bend/2.44)
     -.63*roll((bend+5.8-4*u)/2.02)+1.16*tuck+.7*roll((dist-13+3*u+3*s)/2.54)))
    const compression=(.59*roll((dist-17+7*u-1.54*s)/2.52)-.54*roll((bend-5.9+4*u)/2.31))*slack
-   const z=lerp(az,f*(sqrt(w)*(1.48+.94*h)+w*(folds+compression)*softness),smooth(v*3.9))
+   const inner=dist-6.5-6.3*u-1.74*s
+   const elbowRoll=bend+(u-.56)*(12-4*s)+1.96*cos(4*u+.42*s)
+   const contour=heavy?depth*(.73*crown+1.06*roll(elbowRoll/3.25)-
+    .6*roll((elbowRoll+6-3.2*u)/2.8)+.8*roll(inner/3.1)+
+    .82*roll((dist-4.3+2.6*u-.73*s)/2.66)+
+    .66*roll((dist-9.4-4.1*u-1.28*s)/2.69)*bell((u-.43)/.42)+
+    .7*roll((dist-17+8.3*u+1.23*s)/3.23)) :folds+compression
+   const z=lerp(az,f*(sqrt(w)*(1.48+.94*h+(heavy?.57*h+.47*gather:0))+w*contour*softness),smooth(v*3.9))
    return [...flat,x,y,z,max(.73,.985*bell((j-A)/5.85),min(1,1.28*bell(r/8)*bell((j-A)/8))),1-.28*bell(r/1.13)-.18*bell((R-r)/1.21)-.19*u**6]
   })
   for(let j=0;j<=A;j++)join(b,j,side,p,0,j)
@@ -246,21 +279,32 @@ function cutHood({hood},{panel,join},body,neck){
    const flat=mix(bottom,top,v).map((x,k)=>x+(1-u)*(a[k]-lerp(hood.coords[0][k],hood.coords[1][k],v))
     +u*(c[k]-lerp(hood.coords[3][k],hood.coords[2][k],v)))
    const sweep=sin(PI*v),rise=smooth(v/.49)
-   const angle=u*(PI-(.42+.29*v+.076*s+.83*v**7)*(1-exp(-4*v)))
+   // Collapse the opening across the crown and roll the double edge
+   // around the shoulder, without changing the 2D cutting outline.
+   const wing=bell((v-.57-.08*s)/.29)
+   const angle=u*(PI-(.43+.18*v+.06*s+.93*v**6-.14*wing)*(1-exp(-4*v)))
    const facet=roll((v-.22-.48*(1-u)+.028*s)/.104)*smooth(u/.65)
    const brim=roll((1-u-.071)/.067)
-   const w=neck+(3.3*sweep+2.18*v-3.6*v**4)*scale+.44*facet+.35*sin(10*v+s)*sweep
+   const flute=roll((v-.43+.31*(u-.91)+.054*s)/.135)*rise
+   const crown=roll((v-.8-.41*(u-.8)-.027*s)/.124)*rise
+   const w=neck+(3.5*sweep+2.45*v-3.5*v**4)*scale+.55*facet+.58*sin(10*v+s)*sweep
+    +(.45*flute+.56*crown)*smooth(u/.75)
    const side=sin(angle)*w
-   const x=lerp(base[0],s*side,rise)+1.82*v**2-.58*sweep
-   const y=lerp(base[1],H*.38-(3.8+s*1.1)*u*u,v)+sweep*(.14*facet+.77*sin(PI*u))-.28*s*sin(PI*u)*v
+   const x=lerp(base[0],s*side,rise)+.98*v**2-.58*sweep+1.14*rise*sin(4.3*v-.87)
+     -.72*smooth(v/.24)*smooth((u-.79)/.21)*bell((v-.38)/.4)
+   const y=lerp(base[1],H*.32-(3.8+s*1.1)*u*u,v)+sweep*(.22*facet+1.02*sin(PI*u))-.48*s*sin(PI*u)*v
+     +v**3*(1.19*bell((u-.45)/.19)+.58*bell((u-.76)/.16)-1.14*bell(u/.22))
+     -.9*wing*sweep*smooth((u-.65)/.35)
    const depth=scale*(6.7+3.1*sweep)
    const z=lerp(base[2],-depth*cos(angle)+1.7*u+sin(PI*u)*(.17*facet+.53*sin(v*9+u*11))
-    +1.09*brim+1.48*facet*smooth((u-.59)/.4)+.45*sin(v*12+u*3)*u,1-exp(-9*v))
-   const tone=lerp(.27,1.04,smooth((u-.32)/.45))*(1-.16*bell((J-j)/.78)-.11*bell(j/.73))
+    +1.24*brim+1.48*facet*smooth((u-.59)/.4)+.45*sin(v*12+u*3)*u,1-exp(-9*v))
+     +smooth((u-.52)/.31)*(.89*flute-.61*crown)
+     +.63*rise*bell((u-.13)/.11)*sin(v*7-.2)
+   const tone=lerp(.27,1.04,smooth((u-.32)/.45))*(1-.22*bell((J-j)/.84)-.19*bell(j/.73)-.17*bell((J-j-1.6)/.73))
    return [...flat,x,y,z,.93,tone]
   })
   for(let j=0;j<=J;j++)join(p,0,j,body[j<=N?1:0],0,C+s*(j<=N?j:J-j))
-  if(!lining)p.trim.push([0,J,R,J,'edge'],[R,0,R,J,'edge'],[0,J-1,R,J-1,'stitch'],[R-1,0,R-1,J-1,'stitch'])
+  if(!lining)p.trim.push([0,J,R,J,'edge'],[R,0,R,J,'edge'],[0,J-.48,R,J-.48,'stitch'],[0,J-.76,R,J-.76,'stitch'],[R-1,0,R-1,J-1,'stitch'])
   else p.trim.push([0,0,R,0,'seam'],[0,.48,R,.48,'stitch'])
   return p
  }))
@@ -300,8 +344,12 @@ function cutPocket({pocket},{panel,anchors},front,length,reach){
   const side=min(j,X-j),turn=bell((side-.56)/.87)*sin(PI*min(1,r/opening))
   const fixed=!r||r===Y||(!side&&r>=opening)
   targets.push([front.id,row,col,fixed?.26:.31,fixed?'lock':'limit'])
-  return [x,b,px,py,pz+.29+.48*sin(PI*v)*(.6+.4*sin(u*PI))+.67*turn,.086,
-   .99-.23*bell(side/.68)-.13*bell((Y-r)/1.12)-.12*bell(r/.76)]
+  // The two short returns at the pocket mouth are turned under.
+   // Pull a shallow ridge away from the bartacks at each end.
+   const tension=sin(PI*v)*bell((side-2.8)/3)*roll((v-.65+side*.056)/.15)
+   const lift=sin(PI*v)*(.41+.71*sin(u*PI))+.74*turn+.29*tension
+   return [x,b,px,py,pz+.29+lift,.54,
+   1.015-.28*bell(side/.68)-.15*bell((Y-r)/1.12)-.15*bell(r/.76)+.074*bell((side-1.12)/.65)]
  })
  targets.forEach((a,i)=>anchors.push([p.id,i,...a]))
  p.trim.push([0,0,0,X,'edge'],[.59,0,.59,X,'stitch'],[Y,0,Y,X,'seam'],[Y-.53,0,Y-.53,X,'stitch'])

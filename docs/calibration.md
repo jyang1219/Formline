@@ -49,7 +49,11 @@ The [Mert et al. trouser study](https://proc.3dbody.tech/papers/2015/15114_20mer
 
 ### Hoodie
 
-The hoodie uses the sweater scan as a proxy. Its chest and back area ratios were 1.177 and 1.129 against the sweater references of 1.17 and 1.12. Both are excluded from the 12 ratios. The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 69.76 cm, down from 69.97 cm in f666af2 and 73.32 cm in 3df65db. The path remains 1.18 cm longer than the published flat measurement of 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This checks a supplied dimension. A scan of the dressed hoodie was unavailable.
+The 400 g/m² French terry hoodie uses the sweater scan as a proxy. Its chest and back area ratios were 1.177 and 1.128 against the sweater references of 1.17 and 1.12. Both are excluded from the 12 ratios.
+
+The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 69.82 cm, compared with 69.97 cm in f666af2 and 73.32 cm in 3df65db. The path remains 1.24 cm longer than the published flat measurement of 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This checks a supplied dimension. A scan of the dressed hoodie was unavailable.
+
+The fitted view uses shaped guides for the dropped shoulder, sleeve fullness and gathers above the wrist and waistband. These shapes enter the cloth simulation before it measures the constraints. Smaller creases affect shading on the solved triangles. Their strength changes with local stretch, sleeve length and cuff width. The guide offsets and crease positions are artistic estimates. Run `node --test tests/terry-fit.test.mjs` to check shoulder continuity through size changes and the response to a wider cuff.
 
 ### Reproduction
 

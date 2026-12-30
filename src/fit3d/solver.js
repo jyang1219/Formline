@@ -104,6 +104,46 @@ function panelContacts(n) {
   }
 }
 
+function edgeGoals(next,fabric,target,edges,density,measured){
+  const n=target.length/3
+  const [stretch,shear,bend]=materials[fabric.mat]||materials[0]
+  const alpha=[stretch*density,shear*density,bend*density*measured.compliance,.0018]
+  const metric=panelMetric(next,fabric),edge={}
+  for(let q=0;q<next.links.length;q++){
+    const link=next.links[q],i=link[0],j=link[1],kind=KIND[link[2]]
+    if(!(i>=0&&i<n&&j>=0&&j<n&&Number.isInteger(i)&&Number.isInteger(j)&&Number.isInteger(kind)))
+      throw new RangeError('Invalid cloth link')
+    const a=i*3,b=j*3
+    let length=link[3]??distance(target,a,b)
+    if(!Number.isFinite(length)||length<0)throw new RangeError('Invalid rest length')
+    let value=alpha[kind]
+    if(metric&&link[3]==null&&kind!==KIND.seam&&length>1e-5&&metric(i,j,edge)){
+      length=panelResponse(edge,link[2],length,fabric.mat,measured.grain)
+      value*=edge.compliance
+    }else if(kind===KIND.bend&&measured.grain!==1&&length>1e-5){
+      // Use the rest-space grain; this direction is never taken from a
+      // rotated or folded frame. Bias the two axes with reciprocal gains.
+      const vertical=min(1,((target[a+1]-target[b+1])/length)**2)
+      value*=measured.grain**(.5-vertical)
+    }
+    edges.goal[q]=length
+    edges.compliance[q]=value
+  }
+}
+
+const metricKey=d=>JSON.stringify([d.kind,d.mat,d.weight,d.dims])
+// Intrinsic edge lengths and compliance depend only on the immutable cut
+// and material. Precompute these for the live editor's bounded fit cache.
+// Simulation positions, evolving lengths and contact state remain private.
+export function prepareFitMetric(next,fabric){
+  const {links,rest}=next
+  const metric={links,rest,key:metricKey(fabric),goal:new Float32Array(links.length),compliance:new Float32Array(links.length)}
+  const density=clamp(Number(fabric.weight)||360,125,600)/360
+  const target=rest instanceof Float32Array?rest:new Float32Array(rest)
+  edgeGoals(next,fabric,target,metric,density,fabricResponse(fabric))
+  return metric
+}
+
 export function createSolver(spec,profile,fabric={}) {
   const n=spec.rest.length/3
   check(spec,n)
@@ -123,9 +163,8 @@ export function createSolver(spec,profile,fabric={}) {
   function configure(next,first) {
     const mat=materials[fabric.mat]||materials[0]
     const density=clamp(Number(fabric.weight)||360,125,600)/360
-    const [stretch,shear,bend,shape,air,mu,offset]=mat
+    const [,,,shape,air,mu,offset]=mat
     const measured=fabricResponse(fabric)
-    const alpha=[stretch*density,shear*density,bend*density*measured.compliance,.0018]
     gap=offset+.14*(density-1)+measured.skin
     drag=air/sqrt(density)
     friction=mu
@@ -145,29 +184,19 @@ export function createSolver(spec,profile,fabric={}) {
       edges=buffers(next.links.length)
       savedLengths=edges.current.slice()
     }
-    const metric=panelMetric(next,fabric),edge={}
-    for(let q=0;q<next.links.length;q++){
-      const link=next.links[q],i=link[0],j=link[1],kind=KIND[link[2]]
-      if(!(i>=0&&i<n&&j>=0&&j<n&&Number.isInteger(i)&&Number.isInteger(j)&&Number.isInteger(kind)))
-        throw new RangeError('Invalid cloth link')
-      const a=i*3,b=j*3
-      let length=link[3]??distance(target,a,b)
-      if(!Number.isFinite(length)||length<0)throw new RangeError('Invalid rest length')
-      let value=alpha[kind]
-      if(metric&&link[3]==null&&kind!==KIND.seam&&length>1e-5&&metric(i,j,edge)){
-        length=panelResponse(edge,link[2],length,fabric.mat,measured.grain)
-        value*=edge.compliance
-      }else if(kind===KIND.bend&&measured.grain!==1&&length>1e-5){
-        // Use the rest-space grain; this direction is never taken from a
-        // rotated or folded frame. Bias the two axes with reciprocal gains.
-        const vertical=min(1,((target[a+1]-target[b+1])/length)**2)
-        value*=measured.grain**(.5-vertical)
-      }
-      if(first)edges.current[q]=length
+    const cache=next.fitMetric
+    const cached=cache&&cache.rest===next.rest&&cache.links===next.links&&cache.key===metricKey(fabric)
+    if(cached){
+      edges.goal.set(cache.goal)
+      edges.compliance.set(cache.compliance)
+    }else{
+      edgeGoals(next,fabric,target,edges,density,measured)
+    }
+    if(first||!cached||changed||spec.links!==next.links)for(let q=0;q<next.links.length;q++){
+      const link=next.links[q],a=3*link[0],b=3*link[1]
+      if(first)edges.current[q]=edges.goal[q]
       else if(changed||edges.start[q]!==a||edges.end[q]!==b)edges.current[q]=distance(guide,a,b)
       edges.start[q]=a;edges.end[q]=b
-      edges.goal[q]=length
-      edges.compliance[q]=value
     }
     morphing=!first
   }

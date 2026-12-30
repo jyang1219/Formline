@@ -2,7 +2,7 @@
 // so changing view, print size or mesh tessellation never moves the yarn.
 // Columns: repeat, nap, knit loop, bias twill, fibre and mottled yarn.
 const swatches=[
- [6.4,.017,.111,0,.228,.051],  // French terry
+ [6.4,.019,.135,0,.248,.066],  // French terry
  [5.1,.012,.114,0,.130,.019],  // double knit
  [7.2,.022,.069,0,.197,.062],  // brushed fleece
  [9.0,.019,.050,0,.227,.184],  // heather
@@ -72,7 +72,7 @@ export function textilePass(g,mat){
  // Dark dyed yarn catches a broad, low-intensity reflection from the pile.
  // Tint this scattered light at the source to retain the dye hue.
  const scattering=1+.16*max(0,1-max(rgb.r,rgb.g,rgb.b)*4)
- return {sizes,nap,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
+ return {sizes,nap,terry:id===0,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
   red:rgb.r*scattering,green:rgb.g*scattering,blue:rgb.b*scattering,grid:sizes[0],coarse:sizes[0],blend:0,ribFilter:0}
 }
 
@@ -129,6 +129,10 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
   if(abs(wx)>.12)yarn+=(sample(grid,z,y)-yarn)*wx*wx
   if(abs(wy)>.12)yarn+=(sample(grid,x,z)-yarn)*wy*wy
  }
+ // Yarn thickness varies along the course. Use a longer repeat for
+ // these small differences so there is detail even when individual loops
+ // disappear at screen resolution. Coordinates are in the cloth, not pixels.
+ if(pass.terry)yarn+=.29*sample(pass.sizes[1],.287*x+.014*y,.41*y-.002*x)
  if(pass.ribFilter>0){
   const i=4*a,j=4*b,k=4*c
   const mask=ribs[i]*w+ribs[j]*u+ribs[k]*v
@@ -149,7 +153,8 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
  const graze=1-min(1,abs(nz))
  const facing=max(0,-.39*nx+.412*ny+.822*nz)
  const lobe=facing*facing*facing
- const nap=pass.nap*(.06+1.2*graze*graze+.33*lobe*lobe)*(.25+.75*diffuse)*(1-.57*shadow)
+ const pile=pass.terry?.038+1.36*graze*graze+.47*lobe*lobe*(1+.4*yarn):.06+1.2*graze*graze+.33*lobe*lobe
+ const nap=pass.nap*pile*(.25+.75*diffuse)*(1-.57*shadow)
  if(pass.sewing){
   const s=pass.sewing,dist=w*s[a]+u*s[b]+v*s[c]
   if(dist<.65){

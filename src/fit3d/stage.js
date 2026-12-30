@@ -1,6 +1,7 @@
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
+import {fitKey} from './fit-targets.js'
 import {stream} from './stream.js'
 import {garmentSurface} from './surface.js'
 import {fitGestures,transformView,frameCamera} from './navigation.js'
@@ -17,8 +18,8 @@ function release(group){
  for(const m of mats)m.dispose()
  group.removeFromParent()
 }
-function lighting(scene,y){
- scene.add(new T.HemisphereLight(0xfffcfa,0xe1dcdf,1.29))
+function lighting(scene,y,hoodie){
+ scene.add(new T.HemisphereLight(0xfffcfa,0xe1dcdf,hoodie?1.05:1.29))
  const offset=y+25
  const light=(x,y,z,color,strength)=>{
   const sun=new T.DirectionalLight(color,strength)
@@ -27,7 +28,7 @@ function lighting(scene,y){
   scene.add(sun,sun.target)
   return sun
  }
- const key=light(-75,79,87,0xfff8ee,2.5)
+ const key=hoodie?light(-89,72,74,0xfffaf5,3.23):light(-75,79,87,0xfff8ee,2.5)
  key.castShadow=true
  key.shadow.mapSize.set(1024,1024)
  Object.assign(key.shadow.camera,{left:-82,right:82,top:78,bottom:-84,near:20,far:320})
@@ -35,14 +36,13 @@ function lighting(scene,y){
  key.shadow.bias=-.00035
  key.shadow.radius=3
  light(95,15,45,0xe2edff,.73)
- light(52,44,-92,0xfff6e8,1.76)
+ light(52,44,-92,0xfff6e8,hoodie?2.23:1.76)
  return key
 }
 const defaultView={zoom:1,x:0,y:0}
-const fitKey=d=>[d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,...Object.values(d.dims)].join('/')
 export function mountStage(host,d,respond){
  const scene=new T.Scene(), camera=new T.OrthographicCamera(-50,50,65,-65,1,700)
- const lower=d.kind==='pants',key=lighting(scene,lower?-93:-25)
+ const lower=d.kind==='pants',key=lighting(scene,lower?-93:-25,d.kind==='hoodie')
  let canvas=document.createElement('canvas'), renderer, gpu=false,dead=false
  try{
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:false})
@@ -51,6 +51,8 @@ export function mountStage(host,d,respond){
    renderer.setClearColor(0,0)
    renderer.shadowMap.enabled=true
    renderer.shadowMap.type=T.PCFSoftShadowMap
+   // Fixed studio lights see the same shape during a camera-only orbit.
+   renderer.shadowMap.autoUpdate=false
    renderer.setPixelRatio(min(2,window.devicePixelRatio||1))
    gpu=true
   }
@@ -62,7 +64,7 @@ export function mountStage(host,d,respond){
  const cloth=stream(spec,profile,d,frame), outfit=garmentSurface(spec,d)
  scene.add(group,outfit.group)
  let width=1,height=1,yaw=.14,pitch=.043,view=defaultView,reportedZoom=1
- let nextFrame=0,quiet=0,steps=0,awake=true,visible=true,dirty=true,last=0
+ let nextFrame=0,quiet=0,steps=0,awake=true,visible=true,dirty=true,viewDirty=true,last=0
  let lastReport=0,info=false,intervals=[],solveTimes=[],sampleReady=false,lowerResolution=false
  function report(){
   if(!info)return
@@ -106,13 +108,14 @@ export function mountStage(host,d,respond){
   camera.lookAt(0,targetY,0)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
- function request(){
+ function request(viewChanged=true){
+  if(viewChanged)viewDirty=true
   if(dead||!visible||nextFrame||document.hidden)return
   nextFrame=requestAnimationFrame(tick)
  }
- function wake(){
+ function wake(redraw=true){
   if(!awake)last=0
-  quiet=0;steps=0;awake=true;dirty=true;request()
+  quiet=0;steps=0;awake=true;dirty=dirty||redraw;request(false)
  }
  function frame(peak,ms,rest){
   if(Number.isFinite(peak))formPending=false
@@ -121,8 +124,8 @@ export function mountStage(host,d,respond){
   sampleReady=true
   steps++
   quiet=peak<.009?quiet+1:0
-  awake=(quiet<10&&steps<180)||pulling
-  dirty=true;request()
+  awake=!Number.isFinite(peak)||(quiet<10&&steps<180)||pulling
+  dirty=true;request(false)
  }
  function tick(now){
   nextFrame=0
@@ -132,6 +135,7 @@ export function mountStage(host,d,respond){
   }
   if(awake)cloth.step()
   if(!cloth.ready||formPending)return
+  if(!dirty&&!viewDirty)return
   if(sampleReady){
    if(last&&now>last&&now-last<500){
     intervals.push(now-last)
@@ -146,10 +150,15 @@ export function mountStage(host,d,respond){
    if(gpu)renderer.setPixelRatio(min(lowerResolution?1.1:2,window.devicePixelRatio||1))
    else renderer.setSize(width,height,lowerResolution)
   }
-  if(dirty){outfit.update(cloth.positions,profile,!awake);framingOverflow();dirty=false}
+  if(dirty){
+   outfit.update(cloth.positions,profile,!awake)
+   if(gpu)renderer.shadowMap.needsUpdate=true
+   framingOverflow();dirty=false
+  }
   cameraPose()
   renderer.render(scene,camera)
   anchor()
+  viewDirty=false
 
  }
  function resize(){
@@ -165,9 +174,10 @@ export function mountStage(host,d,respond){
   }
  }
  function refresh(next){
-  const key=fitKey(next)
+  const key=fitKey(next),previous=d
+  d=next
   if(key!==record){
-   if(next.body!==d.body||next.bodyHip!==d.bodyHip||next.bodyWaist!==d.bodyWaist){
+   if(next.body!==previous.body||next.bodyHip!==previous.bodyHip||next.bodyWaist!==previous.bodyWaist){
     gestures.cancel()
     formPending=true
     release(group)
@@ -176,14 +186,19 @@ export function mountStage(host,d,respond){
    }
    record=key
    const rest=cloth.retarget(profile,next)
-   if(rest)spec.rest=rest
+   // Threaded fits update material coordinates once with the solved
+   // target. Updating them against the previous rest map creates a flash.
+   if(rest){spec.rest=rest;outfit.style(next,spec)}
+   wake(!!rest)
+  }else if(previous.dims.pocket!==next.dims.pocket){
+   // Reshape the appliqué on the settled shell in one render. A pocket
+   // width edit should never restart gravity on the whole sweatshirt.
    outfit.style(next,spec)
-   wake()
-  }else if(d.color!==next.color||d.embroidery!==next.embroidery||d.pocket!==next.pocket){
+   dirty=true;request()
+  }else if(previous.color!==next.color||previous.embroidery!==next.embroidery||previous.pocket!==next.pocket){
    outfit.style(next)
    dirty=true;request()
   }
-  d=next
  }
  const ray=new T.Raycaster()
  function cast(e,grab){
@@ -297,6 +312,7 @@ export function mountStage(host,d,respond){
  window.addEventListener('blur',gestures.cancel)
  document.addEventListener('visibilitychange',visibility)
  resize();cameraPose();wake()
+ if(cloth.threaded&&!document.hidden)cloth.step()
  return {refresh,control,gpu,dispose(){
   dead=true;gestures.cancel();cloth.dispose()
   window.removeEventListener('blur',gestures.cancel)

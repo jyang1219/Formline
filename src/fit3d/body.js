@@ -64,12 +64,12 @@ function dimensions(cm,bodyWaist,bodyHip,kind){
     [-31,.035,.04,0],[-30.75,1.94,2.36,0],[-30,3.95,4.78,.08],
     [-28.5,5.82,7.16,.13],[-26.4,7.02,8.78,.12],[-24.1,7.65,9.6,.12],
     [-21.2,7.85,9.92,.19],[-18.6,7.74,9.92,.41],[-16.4,7.44,9.77,.70],
-    [-14.2,7.04,9.29,1.05],[-12.2,6.49,8.62,1.56],[-10,5.95,8.05,1.87],
-    [-8.75,5.67,7.69,2.04],[-8,5.59,7.41,1.8],[-7.5,5.58,6.87,1.15]
+    [-14.2,7.03,9.26,1.03],[-12,6.45,8.78,1.41],[-10.6,6.02,8.39,1.65],
+    [-9.65,5.78,8.03,1.74],[-8.95,5.64,7.59,1.61],[-8.2,5.55,6.98,1.12]
   ].map(([h,w,d,z])=>[h,w*skull,d*skull,z])
   const body=[
     ...head,
-    [-7,5.52*neck,5.96*neck,.03],[-5.75,5.49*neck,5.72*neck,-.42],
+    [-7,5.51*neck,6.23*neck,.26],[-5.35,5.49*neck,5.77*neck,-.36],
     [-2.5,5.7*neck,5.86*neck,-.48],[-.6,6.18*neck,6.17*neck,-.22],
     [0,6.7*neck,6.46*neck,-.2],[.75,9.56*neck,6.88*neck,-.25],
     [2.2,shoulder*.79,7.75*neck,-.51],
@@ -298,7 +298,7 @@ function makeHands(skin,side,wrist,s){
 function mannequin({profile,body,arms,data,wrist,wristSize,lower}){
   const skin=shell()
   const breaks=body.filter(([h])=>h<=(lower?hipLevel:48))
-  const head=levels(breaks,1.46)
+  const head=[...levels(breaks.filter(([h])=>h<=0),.56).slice(0,-1),...levels(breaks.filter(([h])=>h>=0),1.46)]
   skin.loft(head,48,(h,j)=>{
     const [rx,rz,z0]=profile.section(-h)
     const a=j*PI*2, c=cos(a), s=sin(a)
@@ -306,7 +306,10 @@ function mannequin({profile,body,arms,data,wrist,wristSize,lower}){
     const jaw=smooth((h+18)/9)*smooth((-h-6)/2)
     const temple=smooth((h+27)/6)*smooth((-h-10)/6)
     const x=rx*s*(1-.245*jaw*c*c*max(0,c))
-    const z=z0+rz*c*(1+.077*temple*s*s*max(0,c))
+    // Draw the jaw up towards the ears. Keep the chin on the central
+    // section and within the ellipse used for hood contact.
+    const hollow=jaw*max(0,c)*s*s
+    const z=z0+rz*c*(1+.048*temple*s*s*max(0,c))-3.25*hollow
     const occlusion=smooth((h+8.2)/2.6)*smooth((2.5-h)/3)
     const tone=1-occlusion*(.12+.16*max(0,c))-.08*smooth((h+2)/5)
     return [x,-h,z,tone]
@@ -334,7 +337,7 @@ function trousers(profile){
   const pants=shell()
   const layers=[44,44.23,44.55,45,46.5,47,47.21,47.46,48,50,52,54,56,59,61,63,65,67,68.5,70,72,74,76,77.5,78.5,79,79.5,80.5,82,84,87,91,95,99,102,106,110,114,117,120,123,127,132,137,141,143,145,147,148,148.45]
   for(const side of [-1,1]){
-    pants.loft(layers,32,(h,j)=>{
+    pants.loft(layers,48,(h,j)=>{
       const [rx,rz,z0]=profile.section(-h)
       // Open half-ellipses meet at the fly. Their inner angle progressively
       // closes at the crotch and continues as two separate trouser legs.
@@ -349,8 +352,11 @@ function trousers(profile){
       const crease=(.137*sin(7*a+side*.19*sin(j*PI)+h*.022)+.088*cos(12*a-h*.065)+
         .068*cos(16*a+sin(h*.16)))*edge
       const sideSeam=Math.exp(-a*a*24)
-      const x=rx+r*(c-1)+c*(waistband+crease)
-      const z=z0-(rz+waistband+crease)*s
+      // Suppress ripples at the two open boundaries so the fly remains
+      // closed on the centre line while the legs separate below it.
+      const ripple=crease*smooth((1-abs(2*j-1))/.2)
+      const x=rx+r*(c-1)+c*(waistband+ripple)
+      const z=z0-(rz+waistband+ripple)*s
       const inner=1-smooth((abs(x)-.2)/5)
       const shade=(1-.12*sideSeam-.27*inner*lower-.24*(h===47.46?1:0))*(.87+.13*smooth((h-59)/16))
       return [x,-h,z,shade]

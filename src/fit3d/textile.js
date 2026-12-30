@@ -34,7 +34,7 @@ function fibreTile(){
 // Tile width in cm, nap sheen, and contrast of each channel. Material
 // selection changes these values without recompiling the WebGL program.
 const swatches=[
- [6.4,.015,.085,0,.125,.022], // French terry
+ [6.4,.016,.135,0,.217,.066], // French terry
  [5.1,.011,.080,0,.080,.012], // combed double knit
  [7.2,.021,.046,0,.132,.034], // brushed fleece
  [9.0,.019,.035,0,.150,.134], // heather fleece
@@ -53,6 +53,11 @@ const weave=`
               + texture2D(fibreMap,fibreP.xz)*fibreW.y
               + texture2D(fibreMap,fibreP.xy)*fibreW.z;
  float yarnTone = dot(threads*2.0-1.0, fibreContrast);
+ #ifdef HOODIE_FACE
+   vec2 course = vec2(.287*fibreP.x + .014*fibreP.y,.41*fibreP.y - .002*fibreP.x);
+   float slub = texture2D(fibreMap,course).a;
+   yarnTone += .058*(slub*2.-1.);
+ #endif
 
  // Estimate pixels per rib from the unit circle, never by taking a
  // derivative of atan across its branch cut. Suppress subpixel ribs.
@@ -62,7 +67,13 @@ const weave=`
  float ribSpan = length(ribArc)*ribData.w/(6.283185*max(dot(ribDir,ribDir),.01));
  float ribTone = cos(atan(ribDir.y,ribDir.x+1e-7)*ribData.w);
  float ribMask = smoothstep(.25,.88,ribData.x);
- float ribDetail = .193*ribTone*(1.-smoothstep(.23,.54,ribSpan));
+ float ribDetail = (.25*ribTone-.044*(2.*ribTone*ribTone-1.))*(1.-smoothstep(.23,.54,ribSpan));
+ #ifdef HOODIE_FACE
+   // Cloth-space relief, attenuated before a loop reaches the pixel limit.
+   float relief = mix(yarnTone,ribDetail+.24*yarnTone,ribMask);
+   vec2 slope = vec2(dFdx(relief),dFdy(relief));
+   normal = normalize(normal - vec3(slope,0.)*.21);
+ #endif
  diffuseColor.rgb *= 1.0 + mix(yarnTone,ribDetail+.22*yarnTone,ribMask);
  float footprint = max(.045, .62*fwidth(seamDistance));
  float ridge = abs(seamDistance-.34);
@@ -78,11 +89,20 @@ const nap=`
  float graze = 1.0 - clamp(abs(dot(normal,geometryViewDir)),0.0,1.0);
  vec3 incident = min(vec3(1.45),totalDiffuse/max(diffuseColor.rgb,vec3(.012)));
  vec3 lint = incident * fibreParams.y;
- outgoingLight += lint * (graze*graze*(.9+.3*sqrt(diffuseColor.rgb))+.18);
+ #ifdef HOODIE_FACE
+   // Broad reflection from the pile on faces turned towards the key.
+   // Keep the grazing response subtler in unlit recesses and under the hood.
+   float facing = max(0.,dot(normal,normalize(vec3(-.39,.412,.822))));
+   float lobe = facing*facing*facing;
+   outgoingLight += lint*(.044+1.19*graze*graze+.39*lobe*lobe)*(1.+.6*yarnTone);
+ #else
+   outgoingLight += lint * (graze*graze*(.9+.3*sqrt(diffuseColor.rgb))+.18);
+ #endif
 `
 
 export function textile(material,kind){
  const params=new Vector2(),contrast=new Vector4()
+ if(kind==='hoodie')material.defines={...material.defines,HOODIE_FACE:1}
  const fallback={tee:4,sweater:5,pants:6}[kind]??0
  material.userData.setTextile=mat=>{
   const row=swatches[mat]||swatches[fallback]

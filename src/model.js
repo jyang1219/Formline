@@ -22,7 +22,7 @@ export const recommendPants=(waist,hip)=>{
  return w&&h?allSizes[Math.max(allSizes.indexOf(w),allSizes.indexOf(h))]:undefined
 }
 const defaultNames=[
- ['Relaxed drop-shoulder hoodie','宽松落肩连帽卫衣'],
+ ['Oversized Hoodie','宽松落肩连帽卫衣','Relaxed drop-shoulder hoodie'],
  ['Classic straight hoodie','极简直身连帽卫衣'],
  ['Boxy cropped hoodie','短款廓形连帽卫衣']
 ]
@@ -32,11 +32,12 @@ export const stylesFor=kind=>variantBlocks(kind,variations)
 let sets
 export const measuresFor=d=>sets[d?.kind||d]||sets.hoodie
 const samples=[
- ['A relaxed black drop-shoulder hoodie in 400 gsm cotton French terry, with a kangaroo pocket and subtle tonal embroidery on the left chest.','一件炭黑色宽松落肩连帽卫衣，400 克纯棉毛圈布，袋鼠兜，左胸加一枚低调的同色刺绣。'],
+ ['A black oversized drop-shoulder hoodie in 400 GSM cotton French terry, with a double-layer hood, drawcord, kangaroo pocket and tonal left-chest embroidery.','一件黑色宽松落肩连帽卫衣，400 克纯棉毛圈布，双层帽、抽绳、袋鼠兜和左胸同色刺绣。'],
  ['An ivory straight-fit hoodie in 320 gsm combed double knit. No pocket or embroidery.','米白色连帽卫衣，直身微宽松，320 克精梳双面布，无口袋，不要刺绣。'],
  ['A boxy cropped navy hoodie in 360 gsm brushed cotton blend with drop shoulders, a kangaroo pocket and no embroidery.','藏蓝色短款连帽卫衣，宽身落肩，360 克棉混纺拉绒，前身袋鼠兜，无刺绣。']
 ]
-export const localizedBrief=str=>{const pair=samples.find(a=>a.includes(str))||Object.values(blocks).flat().find(row=>row[2]===str||row[3]===str)?.slice(2,4);return pair?t(...pair):str}
+const priorSample=['A relaxed black drop-shoulder hoodie in 400 gsm cotton French terry, with a kangaroo pocket and subtle tonal embroidery on the left chest.','一件炭黑色宽松落肩连帽卫衣，400 克纯棉毛圈布，袋鼠兜，左胸加一枚低调的同色刺绣。']
+export const localizedBrief=str=>{const pair=[...samples,priorSample].find(a=>a.includes(str))||Object.values(blocks).flat().find(row=>row[2]===str||row[3]===str)?.slice(2,4);return pair?t(...pair):str}
 export const fabricBrief=i=>{const f=fabrics[i],color=colors[i%3];if(i>=4)return stylesFor(['tee','sweater','pants'][i-4])[0].text;return t('A relaxed '+color.toLowerCase()+' hoodie in '+f.weight+' gsm '+f.name.toLowerCase()+'.','使用'+f.weight+' 克'+f.name+'制作一件'+color+'色宽松连帽卫衣。')}
 export const localizedProject=d=>({...d,kind:d.kind||'hoodie',name:namePair(d.variant,d.kind)?.includes(d.name)?styleName(d.variant,d.kind):d.name,brief:d.fabricTemplate!=null?fabricBrief(d.fabricTemplate):localizedBrief(d.brief)})
 export let colors,fabrics,measures,variations,sample
@@ -62,7 +63,7 @@ function localize(){
  }
  sets=measurementSets(measures)
  variations=[
- {title:t('Relaxed drop shoulder','宽松落肩'),desc:t('Heavy terry · Structured hood','重磅毛圈 · 立体帽型'),text:t(...samples[0]),dims:{length:70,chest:124,hem:124,shoulder:58,sleeve:58,cuff:10,hood:38,pocket:35,band:6}},
+ {title:t('Oversized drop shoulder','宽松落肩'),desc:t('400 GSM terry · Double hood','400 克毛圈布 · 双层帽'),text:t(...samples[0]),dims:{length:70,chest:124,hem:124,shoulder:58,sleeve:58,cuff:10,hood:38,pocket:35,band:6}},
  {title:t('Classic straight','极简直身'),desc:t('Combed cotton · Straight fit','精梳棉 · 轻盈直身'),text:t(...samples[1]),dims:{length:68,chest:116,hem:116,shoulder:53,sleeve:60,cuff:10,hood:36,pocket:33,band:5.5}},
  {title:t('Boxy crop','短款廓形'),desc:t('Brushed inside · Cropped fit','拉绒内里 · 宽身短款'),text:t(...samples[2]),dims:{length:62,chest:128,hem:128,shoulder:60,sleeve:57,cuff:11,hood:38,pocket:36,band:7}}
  ]
@@ -206,12 +207,13 @@ export function bomRows(d){
  [t('Main fabric','主布'),colors[d.color]+' '+f.name+' '+d.weight+'g/m²',kg,'kg',f.price],
  pants?[t('Elastic','松紧带'),t('Waist, relaxed length','自然腰围参考长度'),+(m.waist/100).toFixed(3),'m',4.6]:
  [t('Rib knit','罗纹'),colors[d.color]+t(' stretch rib',' 弹力罗纹'),+(rib*.000105).toFixed(3),'kg',62],
+ ...(d.kind==='hoodie'?[[t('Drawcord kit','帽绳套件'),t('6 mm cotton cord, two 15 mm tips, two 7 mm ID gunmetal eyelets','6 mm 纯棉绳，15 mm 绳头 ×2，内径 7 mm 枪色鸡眼 ×2'),1,t('set','套'),null]]:[]),
  [t('Thread','缝纫线'),t('Matching 40s/2','同色 40s/2'),1,t('set','套'),1.2],
  ...(d.embroidery?[[t('Embroidery','胸前绣花'),t('Tonal mark, artwork pending','同色小标 · 图稿待确认'),1,t('pc','处'),3.5]]:[]),
  [t('Labels','标识'),d.kind==='pants'?t('Main and care labels','主标、洗标'):t('Neck and care labels','领标、洗标'),1,t('set','套'),1.4],
  [t('Packaging','包装'),t('Bag and size sticker','防尘袋、尺码贴'),1,t('set','套'),1.5],
  [t('Labor','车缝整烫'),t('Sewing and pressing estimate','按基础工序估算'),1,t('pc','件'),d.qty>=100?22:26]]
- return [[t('Item','物料'),t('Specification','规格'),t('Usage','用量'),t('Rate ¥','单价 ¥'),t('Total ¥','金额 ¥')],...items.map(([label,spec,n,u,price])=>[label,spec,n+' '+u,price.toFixed(2),(n*price).toFixed(2)])]
+ return [[t('Item','物料'),t('Specification','规格'),t('Usage','用量'),t('Rate ¥','单价 ¥'),t('Total ¥','金额 ¥')],...items.map(([label,spec,n,u,price])=>[label,spec,n+' '+u,price==null?t('Get quote','另询价'):price.toFixed(2),price==null?'':(n*price).toFixed(2)])]
 }
 export const cost=d=>+bomRows(d).slice(1).reduce((sum,r)=>sum+Number(r[4]),0).toFixed(2)
 const topOperations=d=>[
@@ -222,6 +224,7 @@ const topOperations=d=>[
  t(['Shoulder & sleeve','Four-thread overlock with '+fmt(d.seam)+' '+unit()+' seam allowance.','Align sleeve cap'],['拼肩上袖','四线包缝，主体缝份 '+fmt(d.seam)+' '+unit(),'对齐肩点和袖山']),
  t(['Side seams','Overlock from sleeve to hem on both sides.','Match underarm seams'],['合侧缝','袖底至下摆连续包缝，左右对称','检查腋下十字缝']),
  ...(d.kind==='tee'||d.kind==='sweater'?[t(['Neckband','Join rib ends, quarter-mark and attach at neck.','Check neck stretch'],['领口','拼合罗纹，四等分对位后绱领。','检查领口回弹'])]:[t(['Hood','Join both layers. Match center back to neckline.','Check front overlap'],['装帽','双层帽合缝，后中点对准后领中','前中搭位待确认'])]),
+ ...(d.kind==='hoodie'?[t(['Drawcord','Reinforce eyelets. Thread cord and crimp both tips.','Fit to channel + 42 cm exposed'],['帽绳','加固鸡眼位，穿绳，压紧两端绳头','绳长按帽口通道加外露共 42 cm'])]:[]),
  d.kind==='tee'?t(['Hems','Turn and coverstitch both sleeves and the lower edge.','Even hem depth'],['下摆袖口','袖口与下摆折边绷缝。','核对折边宽度']):t(['Ribbing','Quarter-mark cuffs and hem, stretch evenly to sew.','Stretch and recovery'],['绱罗纹','袖口与下摆四等分，均匀拉伸车缝','确认弹性和回缩']),
  t(['Finishing','Press, verify measurements and bag by size.','Trim threads, check labels'],['整烫包装','复测成衣尺寸，按尺码折叠装袋','清理线头，核对标识'])]
 

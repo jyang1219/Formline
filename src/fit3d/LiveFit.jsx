@@ -79,7 +79,7 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
     }}/>
   <div className="sim-mark" ref={marker} aria-hidden="true"><i/><b>{measures[field][0]}<em>{fmt(d.dims[field])} {unit()}</em></b></div>
   <div className="sim-header">
-   <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{compare?t('Original','初始版型'):t('Live 3D','实时 3D')} <span>US {d.size}</span><IconChevronDown size={12}/></button>
+   <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{compare?t('Original','初始版型'):t('Live 3D','实时 3D')} <span>US {d.size}</span>{!changeLayout&&<span className="fit-weight">· {d.weight} GSM</span>}<IconChevronDown size={12}/></button>
    {stats&&<div className="fit-stats">
     <strong>{stats.working?t('Simulating','仿真中'):t('At rest','已静置')}</strong>
     <div>{t('Last motion','最近动态')}<b>{stats.fps??'–'} fps</b></div>

@@ -78,3 +78,5 @@
 .fit-reference a{color:#8b3817;text-underline-offset:2px}
 .fit-stats small{padding-top:2px;line-height:1.5;color:#716e6b;font-size:11.5px}
 @container(max-width:320px){.sim-label svg{display:none}}
+
+@container(max-width:545px){.sim-label .fit-weight{display:none}}

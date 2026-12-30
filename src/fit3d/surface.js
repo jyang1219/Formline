@@ -1,3 +1,5 @@
+import {clothDye} from './dye.js'
+import {drawcords} from './drawcord.js'
 import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
 import {wrinkleSurface} from './wrinkles.js'
 import {textile} from './textile.js'
@@ -5,7 +7,6 @@ import * as T from '../native/three.module.js'
 
 const {floor,sin,cos,PI,min,max,hypot}=Math
 const tau=PI*2
-const clothColors=['#303038','#e9e2d6','#26344d']
 const indices=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const mesh=(geometry,material,name)=>{
  const o=new T.Mesh(geometry,material)
@@ -123,6 +124,9 @@ export function garmentSurface(spec,d){
  }
  const emblem=mesh(buffer(logo.count,logo.ids),trim,'Embroidery')
  group.add(main,cloth,seams,pocket,emblem)
+ // The hit surface has identical triangles before lighting subdivision.
+ const cords=kind==='hoodie'?drawcords([2,spec.hood.length-3].map(i=>[g,spec.hood[i][7]]),[g,pocket]):null
+ if(cords)group.add(cords.mesh)
  let measurements=d.dims
  const fields=spec.fields
  const p=g.attributes.position.array
@@ -131,11 +135,12 @@ export function garmentSurface(spec,d){
   adj[a].push(b*3);adj[b].push(a*3)
  }
  function style(data,next){
-   const c=clothColors[data.color]
+   const c=clothDye(data)
    detail.g.userData.fabricIndex=data.mat
    pocket.geometry.userData.fabricIndex=data.mat
    fabric.userData.setTextile(data.mat)
    fabric.color.set(c)
+   cords?.style(fabric.color)
    border.color.set(c).multiplyScalar(.88)
    trim.color.set(c).multiplyScalar(data.color===1?.75:1.85)
    pocket.visible=kind==='hoodie'&&!!data.pocket
@@ -232,6 +237,7 @@ export function garmentSurface(spec,d){
    logo.render(emblem.geometry.attributes.position.array,decal)
    refresh(emblem.geometry)
   }
+  cords?.update()
  }
  return {group,main,cloth,pocket,fields,style,update}
 }

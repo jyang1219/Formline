@@ -1,19 +1,31 @@
 import {bodyProfile} from './body.js'
-import {garmentSpec} from './garment.js'
+import {fitTargets} from './fit-targets.js'
 import {createSolver} from './solver.js'
-let solver
-self.onmessage=({data:{d,grab,revision,buffer}})=>{
+const fit=fitTargets()
+let solver,warm,idle=0
+self.onmessage=({data:{d,grab,revision,buffer,sizes}})=>{
  const start=performance.now()
  let rest
  if(d){
   const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
-  const spec=garmentSpec(d,profile)
-  if(solver){solver.retarget(spec,profile,d);rest=spec.rest.slice()}
+  const spec=fit(d,profile,!!sizes)
+  warm=sizes?{d,profile,sizes}:null
+  if(solver)solver.retarget(spec,profile,d)
   else solver=createSolver(spec,profile,d)
+  // A user can change size while the worker is starting. The display
+  // already owns the original rest frame, but not any subsequent one.
+  if(revision)rest=spec.rest.slice()
  }
  if(grab)solver.grab(...grab)
  const peak=solver.step(1/60)
  const positions=buffer?new Float32Array(buffer):new Float32Array(solver.positions.length)
  positions.set(solver.positions)
  self.postMessage({positions,peak,revision,rest,ms:performance.now()-start},rest?[positions.buffer,rest.buffer]:[positions.buffer])
+ // Prepare one neighbouring size between unedited frames, after handing
+ // the current frame back to the UI. Stop on first interaction.
+ if(grab)warm=null
+ if(warm&&!d&&++idle%4===0){
+  fit({...warm.d,dims:warm.sizes.shift()},warm.profile,true)
+  if(!warm.sizes.length)warm=null
+ }
 }

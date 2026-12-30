@@ -11,6 +11,12 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 *Size M examples rendered by Formline from the built-in garment templates.*
 
+### [Black oversized hoodie · 400 GSM](https://jyang1219.github.io/Formline/#try/hoodie/M)
+
+Start on the US M form with a 124 cm garment chest. Use **Chest**, **Shoulder**, **Sleeve**, **Length** or **Hem** to adjust the cut. Switch sizes on the same form and return to see your edits. The measurement menu also controls the hood, cuff, pocket and ribbing.
+
+The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses sewn panels from the graded pattern. Fitting uses a body-constrained cloth simulation with shaped guides for the hood, sleeves and hems. The 400 g/m² cotton terry setting uses a [comparable measured swatch](docs/calibration.md). Confirm drape, fit and trim placement with a sewn sample. The drawcord kit needs a separate quote.
+
 ## Workflow
 
 1. **Design** — describe a garment in English or Chinese. The brief parser selects from three templates per garment and reads supported measurements.
