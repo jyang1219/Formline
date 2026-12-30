@@ -44,7 +44,10 @@ export function hoodieSpec(d,profile){
  }
  const ease=m.chest-profile.chest
  const looseness=sat((ease+4)/31)
- const sideTension=looseness*(1-smooth((ease-28)/22))
+ // Tapered cuts still pull diagonally toward a close hem. Lose that
+ // tension only when both ends of the panel have ample clearance.
+ const slackAtBothEnds=min(m.chest,m.hem)-profile.chest
+ const sideTension=looseness*(1-smooth((slackAtBothEnds-35)/22))
  const supple=[.82,1.07,.86,.98,1.12,.99,.74][d.mat]??1
  const soft=supple*min(1.24,max(.72,1-(d.weight-345)/680))
  const chestZ=max(13.9,m.chest*.133,profile.section(-19)[1]+1.68)
