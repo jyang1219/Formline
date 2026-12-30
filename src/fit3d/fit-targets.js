@@ -15,12 +15,15 @@ export function fitKey(d){
 export function fitTargets(){
  const recent=new Map(),sizes=new Map()
  let template
- return (d,profile,graded=false)=>{
+ return (d,profile,graded=false,prepared)=>{
   const key=fitKey(d)
   const cache=graded||sizes.has(key)?sizes:recent
   let shape=sizes.get(key)||recent.get(key)
   if(shape)recent.delete(key)
-  else{
+  else if(prepared&&template){
+   const {rest,pins,regions,key:metricKey,goal,compliance}=prepared
+   shape={rest,pins,regions,fitMetric:{rest,links:template.links,key:metricKey,goal,compliance}}
+  }else{
    const next=garmentSpec(d,profile)
    if(!template)template=next
    else if(!sharedLayout(template,next)){
@@ -37,6 +40,14 @@ export function fitTargets(){
   return {...template,...shape}
  }
 }
+
+// Only changed arrays cross the worker boundary. Transfer copies, leaving
+// the bounded cut cache intact if a slider reverses direction.
+export function packFit(spec){
+ const {rest,pins,regions,fitMetric:{goal,compliance,key}}=spec
+ return {rest:rest.slice(),pins:pins.slice(),regions:regions.slice(),goal:goal.slice(),compliance:compliance.slice(),key}
+}
+export const fitBuffers=({rest,pins,regions,goal,compliance})=>[rest.buffer,pins.buffer,regions.buffer,goal.buffer,compliance.buffer]
 
 function sharedLayout(a,b){
  if(a.kind!==b.kind||a.tri.length!==b.tri.length||a.links.length!==b.links.length)return false

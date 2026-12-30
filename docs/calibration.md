@@ -49,11 +49,36 @@ The [Mert et al. trouser study](https://proc.3dbody.tech/papers/2015/15114_20mer
 
 ### Hoodie
 
-The 400 g/m² French terry hoodie uses the sweater scan as a proxy. Its chest and back area ratios were 1.177 and 1.128 against the sweater references of 1.17 and 1.12. Both are excluded from the 12 ratios.
+The 400 g/m² French terry hoodie uses the sweater scan as a proxy. Its chest and back area ratios were 1.175 and 1.127 against the sweater references of 1.17 and 1.12. Both are excluded from the 12 ratios.
 
-The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 69.82 cm, compared with 69.97 cm in f666af2 and 73.32 cm in 3df65db. The path remains 1.24 cm longer than the published flat measurement of 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This checks a supplied dimension. A scan of the dressed hoodie was unavailable.
+The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 68.88 cm, compared with 69.82 cm in 85468b4 and 73.32 cm in 3df65db. The path remains 0.30 cm longer than the published flat measurement of 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This checks a supplied dimension. A scan of the dressed hoodie was unavailable.
 
 The fitted view uses shaped guides for the dropped shoulder, sleeve fullness and gathers above the wrist and waistband. These shapes enter the cloth simulation before it measures the constraints. Smaller creases affect shading on the solved triangles. Their strength changes with local stretch, sleeve length and cuff width. The guide offsets and crease positions are artistic estimates. Run `node --test tests/terry-fit.test.mjs` to check shoulder continuity through size changes and the response to a wider cuff.
+
+### FT-400 stretch and fit inputs
+
+[Nature’s Fabrics](https://naturesfabrics.com/products/black-heavy-organic-cotton-french-terry-fabric) lists black 100% organic cotton French terry at 400 g/m² with approximately 30% stretch across the width and 25% along the length. The supplier does not report a load, recovery cycle or measured bending and shear curves. Formline uses 30/25 as an estimate of relative extensibility. The live solver uses reciprocal square-root gains across and along the grain to preserve mean log compliance. Product panels use the same ratio in their material coordinates. Bias links and ribbing retain separate estimates. The 389 g/m² K-30 reference still supplies the drape and thickness terms. No lab measurements for a particular 400 g/m² production lot are implied.
+
+Open **Live 3D** in Fitting to compare your current cut with the [Stanley/Stella Cooper Dry STSU797 spec sheet](https://lynka.eu/media/fitsize/en/sa_stsu797.pdf). Its half chest is measured 2.5 cm below the armhole. Formline doubles this width and subtracts the result from the project circumference. The comparison uses the printed size labels without converting grading systems. It leaves all project values unchanged. The same sheet informed the 2×1 rib appearance and parallel stitching. A second comparison uses a published 107 cm body chest to show how much room the edited garment would have on that chest.
+
+#### Checks on published examples
+
+Run `node scripts/check-terry.mjs` to reproduce the following diagnostics. Dimensions are in cm. The first three numbers are flat input dimensions. The next three are lengths measured along the settled mesh after 68 steps. The paths follow the first torso ring below the underarm, centre back including the rib, and the mean outer sleeve line from each cap to the cuff.
+
+| Example | Chest input | Length input | Sleeve input | Chest path | Back path | Sleeve path |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formline M | 124 | 70 | 58 | 123.21 | 70.30 | 57.88 |
+| Ninepine S inputs | 123 | 68 | 61.5 | 118.98 | 68.95 | 59.26 |
+| Konna L inputs | 124 | 74 | 56 | 126.82 | 74.85 | 57.61 |
+| Formline L at 107 cm body chest | 132.30 | 72 | 59 | 131.93 | 72.59 | 59.47 |
+
+* [Ninepine Relaxed Serif](https://www.ninepine.com/collections/b2b/products/relaxed-serif-hoodie-black) lists a 172 cm model wearing S. The S dimensions come from the flat chart. The model’s chest is unavailable, so the simulation uses Formline’s S form.
+* [Konna Minimal](https://konnaclothing.com/product/minimal-hoodie/) lists a 175 cm, 85 kg model wearing L. We also applied its 55 cm shoulder width. The fabric is brushed. Formline uses its own L form and loop-back fabric. This is a separate check of dimensions.
+* [UNIT Central at THE ICONIC](https://www.theiconic.co.nz/unit-central-mens-hooded-pullover-hoodie-2602555.html) lists a 185 cm model with a 107 cm chest wearing L. Only the chest is applied to the simulator. The L cut is Formline’s. Height, waist, hips and pose do not specify this mannequin.
+
+Before the supported hem correction, the Ninepine and Konna back paths exceeded the supplied lengths by 1.67 and 1.73 cm. The fitted guide takes up 60% of this mean, at most 1.02 cm, where there is enough ease and length for the band to support the shell. Different neck and length landmarks account for part of the difference. These two inputs were used for tuning. They cannot independently validate it. The table compares dimensions and cannot establish fit accuracy on a person, individual wrinkle positions or parity with a commercial renderer.
+
+The hood folds towards the front and rear yoke in garment coordinates. Both side profiles of the default M are rendered over transparency at 1 mm per pixel in `tests/hood-profile.test.mjs`. Very loose sizes or an adjusted neckline can still show local separation, including between the cord and shell. The drawcord follows the cloth and has no independent pendulum dynamics.
 
 ### Reproduction
 

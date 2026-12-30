@@ -1,3 +1,4 @@
+import {isFT400,terryRatio} from './terry.js'
 import {fabricResponse} from './calibration.js'
 
 const {abs,min,max,sqrt,floor}=Math
@@ -68,6 +69,7 @@ function build(panels,maps,count,material){
  for(let panel=0;panel<panels.length;panel++){
   const {cols,rows,xy,xyz,pins}=panels[panel],ids=maps[panel]
   const triangles=triangulate(cols,rows)
+  const directional=material.terry&&!panels[panel].rib
   const area=new Float32Array(ids.length)
   const twice=(a,b,c)=>(xy[2*b]-xy[2*a])*(xy[2*c+1]-xy[2*a+1])
                        -(xy[2*b+1]-xy[2*a+1])*(xy[2*c]-xy[2*a])
@@ -92,7 +94,10 @@ function build(panels,maps,count,material){
    if(ids[a]===ids[b])return
    const x=xy[2*a]-xy[2*b],y=xy[2*a+1]-xy[2*b+1],length=sqrt(x*x+y*y)
    if(!(length>.0001))return
-   bars.push(ids[a],ids[b],length,(shear?1.48:.067)*material.compliance)
+   // Use the same course/wale ratio as the worn shell, in each
+   // piece's flat chart. The bias links and rib trim are separate.
+   const gain=directional&&!shear?terryRatio**(.5-y*y/(length*length)):1
+   bars.push(ids[a],ids[b],length,(shear?1.48:.067)*material.compliance*gain)
   }
   // Quadratic bending energy at edge AB. The two opposite vertices C,D
   // intersect the edge at the same barycentric point when unfolded. Their
@@ -219,7 +224,7 @@ function bend(p,inv,h){
 // an arranged, supported product shot. Attachments provide distributed
 // support against gravity, with extra restraint at the shoulder or belt.
 export function sew(d,panels,seams=[],options={}){
- const material=fabricResponse(d),{maps,count}=stitch(panels,seams)
+ const material={...fabricResponse(d),terry:isFT400(d)},{maps,count}=stitch(panels,seams)
  const {rest,inv,pin,bars,hinges}=build(panels,maps,count,material)
  const {layers,anchors}=attachments(panels,maps,inv,options)
  const p=rest.slice(),previous=rest.slice(),lambda=new Float32Array(bars.length/4)

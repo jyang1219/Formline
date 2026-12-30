@@ -31,10 +31,36 @@ function yoke(xyz,tri,side,slope){
 // The double-layer hood sweeps a non-crossing section around the collar.
 // The underside returns above the yoke, outside the upper back. Both ends
 // of the sweep share the same indices; the inner edge is the actual neck.
-export function buildHood({d,m,profile,xyz,tri,xyzAt,paths,torso,point,grid,neckX,neckZ,chestZ}){
+export function buildHood({d,m,profile,xyz,pins,tri,xyzAt,paths,torso,point,grid,neckX,neckZ,chestZ}){
  const {min,max,PI,sin,cos}=Math,n=torso[0].length,hood=[]
  const sat=x=>min(1,max(0,x))
  const smooth=x=>(x=sat(x),x*x*(3-2*x))
+ // Bias the shared neckline toward the actual shoulder support. The
+ // body projection otherwise lengthens its first link and pulls the
+ // front yoke down, away from the lining.
+ const ease=m.chest-profile.chest
+ const reach=1-smooth((ease-70)/20)
+ const extra=smooth((ease-24)/9)*reach*smooth((m.hood-32)/5)*(1-smooth((m.hood-41)/9))
+ const seat=reach*(.35+.65*smooth((m.chest-106)/10))*smooth((m.hood-27)/8)*(1-smooth((m.hood-44)/10))
+ const neckSupport=c=>smooth((c-.982)/.018)*seat
+ for(let i=0;i<n;i++){
+  const w=neckSupport(cos(i*2*PI/n))
+  if(!w)continue
+  const a=3*torso[0][i],b=torso[1][i],e=torso[2][i]
+  xyz[a+1]+=.98*w
+  xyz[a+2]+=2*w
+  xyz[3*b+2]+=1.24*w
+  xyz[3*e+2]+=(1.03+.36*smooth((124-m.chest)/8))*w
+  pins[b]+=(.9-pins[b])*w*.98
+  pins[e]+=(.84-pins[e])*w*.98
+ }
+ // Additional upper-back support beneath the folded lining. Transition
+ // smoothly to the free cloth toward the sides and lower back.
+ if(extra)for(let r=3;r<=12;r++)for(let j=-3;j<=3;j++){
+  const id=torso[r][n/2+j]
+  const weight=extra*smooth((r-2)/4)*smooth((13-r)/4)*smooth((4-Math.abs(j))/3)
+  pins[id]+=(.55-pins[id])*weight
+ }
  const shade=[.46,.55,.72,1,.98,.92,.81,.96,1,.91,.8,.67,.51,.48]
  const bell=x=>Math.exp(-x*x)
  const frontSlope=2.95,backSlope=.29
@@ -55,16 +81,19 @@ export function buildHood({d,m,profile,xyz,tri,xyzAt,paths,torso,point,grid,neck
  const short=smooth((33-m.hood)/11)
  // Extra room between the neckline and chest lets the centre of the
  // folded lining sit directly on the yoke. Preserve clearance at the sides.
- const ease=m.chest-profile.chest
  const contactRoom=room*smooth((ease-13)/10)*(1-smooth((profile.chest-109)/18))
  const supportRoom=room*(1-.42*smooth((4-ease)/21))*(1-.55*short)*(1-.4*smooth((profile.chest-119)/25))
+ const scale=smooth((m.hood-24)/10)*(1-smooth((m.hood-41)/9))*reach
  const span=max(chestZ,profile.section(-19)[1]+1)
  // On a broad form or a short hood the lining has less space to turn
  // under. Progressively retain the open section to clear the collarbone.
  const slack=(1-short)*(1-smooth((profile.chest-114)/25))
  for(let i=0;i<n;i++){
   const a=i*2*PI/n-PI,s=sin(a),c=cos(a)
-  const id=torso[0][(n-i)%n],[x,h,z]=xyzAt(id)
+  const id=torso[0][(n-i)%n],[x,baseY,baseZ]=xyzAt(id)
+  // Shape the free hood against the original neckline dimensions.
+  const move=neckSupport(-c)
+  const h=baseY-.98*move,z=baseZ-2*move
   const shoulder=smooth((.93-Math.abs(c))/.64)
   const front=max(0,-c),back=smooth((c-.48)/.52),apron=smooth((c-.27)/.53)
   // Leave room for the inner turn at the throat while allowing the
@@ -141,19 +170,41 @@ export function buildHood({d,m,profile,xyz,tri,xyzAt,paths,torso,point,grid,neck
           -lower+lift+.28*rollOver-.27*creaseLine+channel*(wing-.23*gatherLine)
    const sz=z-c*depth+lie+crease*ridge
    const frontDrop=room*smooth((front-.84)/.12)*front**2*slack*smooth((k-2)/5)*smooth((13-k)/3)*.84
-   const fallAtFront=frontDrop?frontDrop*min(1.24,max(0,chestGap(sx,sy,sz)-.17))*(1+.22*contactRoom*bell((k-9.1)/1.74)):0
+   const fallAtFront=frontDrop?frontDrop*(1-.26*smooth((123-m.chest)/8))*min(1.0,max(0,chestGap(sx,sy,sz)-.17))*(1+.07*contactRoom*bell((k-9.1)/1.74)):0
    const rearDrop=supportRoom*smooth((c-.61)/.34)*smooth((6-sy)/10)
    const creaseBack=bell((k-6.7+2.1*s)/1.07)*bell((s-.3)/.42)
                    +.87*bell((k-7.1-3.1*s)/1.2)*bell((s+.46)/.35)
    const thickness=.39-.53*contactRoom*smooth((c-.91)/.08)*bell((k-10)/1.6)+.69*smooth((k-10)/2)+.48*smooth((19-m.chest+profile.chest)/13)+.41*smooth((10-k)/3)+.59*creaseBack
    const fallAtBack=rearDrop?rearDrop*(.66+.29*smooth((c-.876)/.106))*settle*(1-.51*smooth((m.hood-39)/12))*max(0,backGap(sx,sy,sz)-thickness):0
    const light=shade[k]*(1-.48*creaseLine-.22*channel*indent+.08*creaseBack)
-   return point(sx,sy-frontSlope*fallAtFront-backSlope*fallAtBack,sz-fallAtFront+fallAtBack,
-     k===1||k>=12?.91:k<4?.54:.27,2,light)
+
+   // Ease the folded back around the flanks of the yoke. The centre
+   // back already lies against the spine. Only the free return follows
+   // the slope below each shoulder, with room for both fabric layers.
+   const shoulderRoll=.63*smooth((profile.chest-100)/7)*front*smooth((k-9)/2)*smooth((13-k)/2)
+   const x0=sx,y0=sy+shoulderRoll-frontSlope*fallAtFront-backSlope*fallAtBack,z0=sz-fallAtFront+fallAtBack
+   const shoulderWeight=(smooth((c-.579)/.17)+.12*bell((c-.606)/.028))*smooth((1.03-c)/.135)*scale
+   const shoulderSpace=.56+.32*smooth((m.shoulder-64)/14)+.28*bell((k-11.5)/1.13)+.69*smooth((128-m.chest)/24)
+   const napeFall=shoulderWeight&&k>8&&k<13?shoulderWeight*smooth((k-8)/2)*smooth((13-k)/2)*min(1.77+.6*bell((c-.605)/.061),max(0,backGap(x0,y0,z0)-shoulderSpace)):0
+   // Spread the facing at the throat and lower it against the actual
+   // chest. Keep the inner lip clear of the collarbone on broad forms.
+   const wingDrop=smooth((front-.6)/.23)*smooth((1-front)/.10)*scale*slack
+   const fullness=wingDrop*smooth((k-4)/5)*smooth((13-k)/3)
+   const tail=extra*smooth((c-.82)/.12)*bell((k-9.92)/1.82)
+   const xx=x0+Math.sign(s)*fullness*1.14
+   const yy=y0+fullness*.21
+   const zz=z0+fullness*.19
+   const jawDrop=wingDrop&&k>6&&k<12?wingDrop*(1-.39*smooth(k-10))*smooth((k-6)/2)*smooth((12-k)/2)*max(0,chestGap(xx,yy,zz)-.27):0
+   return point(xx,yy-backSlope*napeFall-frontSlope*jawDrop,zz+napeFall-jawDrop,
+     k===1||k>=12?.91:k<4?.54:.27-.26*tail,2,light)
   }))
  }
  hood.push(hood[0])
  grid(hood,2,()=> 'hood')
- paths.push({ids:hood.slice(0,-1).map(row=>row[3]),type:'edge',closed:true},{ids:hood[n/2],type:'seam',closed:true})
+ paths.push({ids:hood.slice(0,-1).map(row=>row[3]),type:'edge',closed:true},{ids:hood[n/2],type:'edge',closed:true})
+ // Turn the lower edge through the fold and finish the centre facing.
+ // All seam paths are indexed into the solved hood and move with it.
+ paths.push({ids:hood.slice(0,-1).map(row=>row[10]),type:'edge',closed:true})
+ for(const i of [n/2-2,n/2+2])paths.push({ids:hood[i].slice(10),type:'edge',closed:false})
  return hood
 }

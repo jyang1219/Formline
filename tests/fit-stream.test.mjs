@@ -62,7 +62,7 @@ test('Fitting runs immediately, coalesces rapid edits and presents only the late
  // Exercise the actual worker and solver. Control completion order while
  // using structuredClone transfers, including real buffer detachment.
  let worker
- const messages=[],frames=[]
+ const messages=[],frames=[],workers=[]
  const prev=Object.getOwnPropertyDescriptor(globalThis,'self')
  globalThis.self={
   postMessage(data,transfer){worker.onmessage({data:structuredClone(data,{transfer})})}
@@ -70,8 +70,8 @@ test('Fitting runs immediately, coalesces rapid edits and presents only the late
  t.after(()=>{if(prev)Object.defineProperty(globalThis,'self',prev);else delete globalThis.self})
  await import('../src/fit3d/fit.worker.js')
  globalThis.FormlineTestWorker=class{
-  constructor(){worker=this}
-  postMessage(data,transfer){messages.push(structuredClone(data,{transfer}))}
+  constructor(){worker=this;workers.push(this)}
+  postMessage(data,transfer=[]){messages.push({...structuredClone(data,{transfer}),sender:this})}
   terminate(){this.stopped=true}
  }
  t.after(()=>{delete globalThis.FormlineTestWorker})
@@ -119,4 +119,62 @@ test('Fitting runs immediately, coalesces rapid edits and presents only the late
  deliver()
  assert.equal(worker.stopped,true)
  assert.equal(frames.length,draws)
+
+ // Exercise the multicore path with independent worker module instances.
+ // Force both possible completion orders and interrupt a cut with a grade.
+ const prevWindow=Object.getOwnPropertyDescriptor(globalThis,'window')
+ globalThis.window={navigator:{hardwareConcurrency:4}}
+ t.after(()=>{if(prevWindow)Object.defineProperty(globalThis,'window',prevWindow);else delete globalThis.window})
+ await import('../src/fit3d/fit.worker.js?primary')
+ const primary=self.onmessage
+ await import('../src/fit3d/fit.worker.js?tailor')
+ const helper=self.onmessage
+ const parallel=stream(spec,body,d,(peak,ms,rest)=>frames.push({peak,rest}))
+ parallel.step()
+ const [main,tailor]=workers.slice(1)
+ function finish(sender){
+  const i=messages.findIndex(m=>m.sender===sender)
+  assert.notEqual(i,-1)
+  const data=messages.splice(i,1)[0]
+  worker=sender
+  if(sender===main)primary({data})
+  else helper({data})
+  return data
+ }
+ finish(main);finish(tailor)
+ const edit=i=>adjustSize(d,'chest',d.dims.chest+i)
+ parallel.retarget(body,edit(1))
+ parallel.retarget(body,edit(2))
+ parallel.retarget(body,edit(3))
+ assert.equal(messages.length,2)
+ finish(tailor);finish(main)
+ assert.equal(messages.length,2)
+ const second=finish(main)
+ assert.ok(second.prepared)
+ assert.deepEqual(second.prepared.rest,garmentSpec(edit(2),body).rest)
+ assert.equal(messages.length,1)
+ finish(tailor);finish(main)
+ assert.deepEqual(frames.at(-1).rest,garmentSpec(edit(3),body).rest)
+ const reference=createSolver(spec,body,d)
+ reference.step()
+ for(let i=1;i<=3;i++){
+  reference.retarget(garmentSpec(edit(i),body),body,edit(i))
+  reference.step()
+ }
+ assert.deepEqual(parallel.positions,reference.positions)
+ parallel.retarget(body,edit(4))
+ parallel.retarget(body,edit(5))
+ parallel.retarget(body,first)
+ finish(main);finish(main);finish(tailor)
+ assert.equal(messages.length,0)
+ assert.deepEqual(frames.at(-1).rest,garmentSpec(first,body).rest)
+ parallel.retarget(body,d)
+ parallel.retarget(body,edit(1))
+ finish(main)
+ tailor.onerror({preventDefault(){}})
+ assert.equal(tailor.stopped,true)
+ finish(main)
+ assert.deepEqual(frames.at(-1).rest,garmentSpec(edit(1),body).rest)
+ parallel.dispose()
+ assert.equal(main.stopped,true)
 })

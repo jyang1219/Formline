@@ -39,8 +39,11 @@ function bodice(kind,u,v,fabric){
     +.42*crease((x+2.38+.22*(v-16)-.19*front)/(.8*spacing))*bell((v-16)/3.65)
     +.58*crease((v-23.4+.29*x+.021*x*x+.57*front)/(.91*spacing))*bell((x+4.65)/3.67)
     +.56*crease((d-6.75-.34*(v-23)+.47*side)/.64)*bell((v-23)/2.65)
-    +.97*crease((v-23.8-.6*side+.37*x+.054*x*x-.27*front)/.78)*bell((x+6.8)/2.5)
+    +.73*crease((v-23.8-.6*side+.37*x+.054*x*x-.27*front)/.78)*bell((x+6.8)/2.5)
     +.79*crease((v-24.7+.83*side+.03*(x-5)**2-.41*front)/.69)*bell((x-6)/2.6)
+    +.61*crease((v-19.1-.52*x-.63*side+.53*front)/.74)*bell((x-6.65)/2.2)
+    +.31*crease((x-.98-.195*v-.011*(v-15)**2+.41*front)/.96)*bell((v-12.4)/4.82)
+    +.31*crease((v-16.2-.73*x-.018*x*x+.35*front)/.79)*bell((x+4.22)/3.2)
     +.45*crease((v-24.3-.08*x+.39*front+.24*sin(.71*x))/.72)*bell((x-3.8)/4.2))
  return smooth((v-5)/3)*smooth(((tee?29:26)-v)/2.6)*
    ((shoulder+(.38+.078*side)*axilla+(.39-.098*side)*pull+(tee?.70:.64)*fall+.62*waist+tuck+loop)*smooth((12-d)/4.8)+.35*sideFold)
@@ -62,8 +65,12 @@ function arm(kind,u,v,side,fabric){
  // and surplus length forms a rolling pair of tucks at the cuff.
  const loop=fabric.terry&&fabric.terry*(
      .44*crease((v-10.4+1.35*c-.25*s+.6*side)/(.76*width))*smooth((s+.51)/1.39)
-    +.81*crease((c+.21-.046*v+.14*side)/.26)*bell((v-5.5)/3.1)*s*s
-    +.61*crease((v-14.2-1.44*c+.36*s+.4*side)/(.81*width))*smooth((.69-c)/1.03)
+    +.46*crease((c+.24-.046*v+.15*side)/.23)*bell((v-5.1)/3.2)*s*s
+    +.39*crease((v-4.6+1.1*c-.37*side+.82*s)/.73)*smooth((.67-c)/1.31)
+    +.47*crease((c-.27+.16*side+.06*(v-6))/.19)*bell((v-5)/2.6)*s*s
+    +.57*crease((v-7.7+.25*side+(2.4+.92*side)*c+.8*s)/.82)*bell((c+.32)/.54)*s*s
+    +.74*crease((v-13.7-(1.73-.35*side)*c+.36*s+.74*side)/(.72*width))*smooth((.95-c)/1.03)
+    +.47*crease((v-15+1.47*c+.3*s-.54*side)/.74)*smooth((c+.4)/.67)*s*s
     +.85*crease((v-16.8+2.08*c+.67*s-.42*side)/(.67*width))*smooth((c+.7)/.97)
     +.61*crease((c-.34+.11*(v-16)-.11*side)/.21)*bell((v-16.6)/1.42)*s*s
     +.87*crease((c+.43-.09*(v-15)+.08*side)/.22)*bell((v-16.6)/1.8)*s*s)
@@ -155,6 +162,7 @@ export function wrinkleSurface(spec,source){
  const panels=[],uv=[],deriv=new Float32Array(3*count)
  const neighbors=new Int32Array(size*4),directions=new Float32Array(6*size)
  const strengths=new Float32Array(count),weights=new Float32Array(count)
+ const cavity=kind==='hoodie'?new Float32Array(size):null
  function register(rows,shape,start=0){
   const n=rows[0].length,panel=panels.length
   panels.push({shape,n})
@@ -188,8 +196,10 @@ export function wrinkleSurface(spec,source){
    deriv[k]=(shape(u+step,v)-shape(u-step,v))/(2*step)
    deriv[k+1]=(shape(u,v+step)-shape(u,v-step))/(2*step)
    deriv[k+2]=min(0,shape(u,v))
+   // Cuffs and trouser openings use positive weights. Use the opposite
+   // sign for the waistband so the two regions respond independently.
    weights[id]=pants&&a.panel&&v>20?smooth((v-20)/3):
-               fabric.terry&&a.panel?fabric.terry*smooth((v-11)/4):0
+               fabric.terry*(a.panel?smooth((v-11)/4):-smooth((v-17)/6))
   }
  }
  interpolate('ribs')
@@ -209,7 +219,7 @@ export function wrinkleSurface(spec,source){
   }
   const m=d.dims
   const fabric=fabricResponse(d)
-  fabric.terry=heavyTerry(d)
+  fabric.terry=cavity?heavyTerry(d):0
   sample(fabric)
   const ease=pants?m.hip-d.bodyHip:m.chest-d.body
   const slack=.42+.68*smooth((ease+4)/(pants?16:25))
@@ -218,7 +228,12 @@ export function wrinkleSurface(spec,source){
   // wrist. Change only amplitudes while dragging a measurement handle.
   const stack=pants?smooth((m.inseam-73)/6):fabric.terry?
    .39+.94*smooth((m.sleeve-43)/16)*(1-smooth((m.cuff-10)/7)):0
-  for(let i=0;i<count;i++)strengths[i]=amplitude*(1-weights[i]*(1-stack))
+  // A taut or cropped shell has less cloth to gather at the waist.
+  const waist=fabric.terry?.44+.56*smooth((m.hem-d.body+2)/25)*smooth((m.length-m.band-41)/22):1
+  for(let i=0;i<count;i++){
+   const w=weights[i]
+   strengths[i]=amplitude*(1-abs(w)*(1-(w<0?waist:stack)))
+  }
  }
  // Transform pattern gradients by the live cloth tangents. Stretch irons
  // out relief along that axis, compression deepens it. Suppress the detail
@@ -226,8 +241,22 @@ export function wrinkleSurface(spec,source){
  function update(){
   interpolate('position');interpolate('normal')
   const p=source.attributes.position.array,n=g.attributes.normal.array,c=g.attributes.color.array
+  const terry=response.terry
+  const normals=source.attributes.normal.array
   for(let i=0;i<rest.length;i++){
    const a=neighbors[i*2],b=neighbors[i*2+1],len=span(p,a,b)
+   if(terry){
+    // A valley in the solved cloth sees less light as neighbouring
+    // points rise above its tangent plane. Normalise by the local
+    // span to avoid changes in brightness when grading.
+    const k=3*(i>>1)
+    const bend=normals[k]*(p[a]+p[b]-2*p[k])+
+               normals[k+1]*(p[a+1]+p[b+1]-2*p[k+1])+
+               normals[k+2]*(p[a+2]+p[b+2]-2*p[k+2])
+    const recess=a===b||a===k||b===k?0:bend/max(1,len)
+    if(i%2===0)cavity[i>>1]=recess
+    else cavity[i>>1]=terry*min(.15,max(-.038,.62*(cavity[i>>1]+recess)))
+   }
    const ratio=len/max(.001,rest[i])
    const factor=smooth((ratio-.28)/.5)*max(.08,min(1.55,1+4*(1-ratio)))
    if(i%2===0)compression[i/2]=.5*factor
@@ -249,8 +278,9 @@ export function wrinkleSurface(spec,source){
    x-=(dx-x*projected)*limit;y-=(dy-y*projected)*limit;z-=(dz-z*projected)*limit
    const inv=1/sqrt(x*x+y*y+z*z+1e-16)
    n[k]=x*inv;n[k+1]=y*inv;n[k+2]=z*inv
-   const shadow=(.19+.04*response.terry)*(compression[l]+compression[r])*strengths[i]*deriv[k+2]*limit
-   c[k]=c[k+1]=c[k+2]=tone[k]*max(.56,1+shadow)
+   const shadow=(.19+.04*terry)*(compression[l]+compression[r])*strengths[i]*deriv[k+2]*limit
+   const occlusion=terry?.5*(cavity[l]+cavity[r]):0
+   c[k]=c[k+1]=c[k+2]=tone[k]*max(.56,1+shadow-occlusion)
   }
   g.attributes.color.needsUpdate=true
   g.boundingSphere=source.boundingSphere

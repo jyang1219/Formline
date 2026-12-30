@@ -1,3 +1,4 @@
+import {isFT400} from './terry.js'
 import {layout} from '../geometry.js'
 import {fabricResponse} from './calibration.js'
 import {cutTrousers} from './trouser-cut.js'
@@ -59,7 +60,7 @@ function cutTop(d,pieces,kit){
  const neck=pieces.front.coords[2][0],width=m.chest/4
  const under=pieces.front.coords[4][1],length=pieces.front.coords[5][1]
  const shoulder=m.shoulder/2,reach=length-under
- const gap=tee?.16:.32
+ const gap=tee?.16:.32,terry=isFT400(d)
  const body=faces.map(f=>{
   const shape=f>0?pieces.front:pieces.back,e=shape.edges
   const p=panel(shape.id,2*C,B,(u,v,j,r)=>{
@@ -122,7 +123,17 @@ function cutTop(d,pieces,kit){
     +.32*roll((fy-38+1.7*s-.43*dx)/2.68)*bell((dx-7)/8.8)
     +.54*roll((x-.17*fy+16.7+sin(v*6))/4.21)*bell((fy-37)/14)
     -.3*roll((x+.16*fy-6.5)/3.16)*bell((fy-45)/17)):0
-   const base=lerp(z0+weight+drape,tee?1:1.08,taper**3)*smooth((1-l)*13)
+   // Resolve the drag between the armhole, the end of the pocket
+   // opening and the contracted hem. Soften it on a very tapered cut.
+   const allowance=Math.min(1,m.hem/m.chest)
+   const lift=terry?depth*allowance*(
+    .45*roll((hem-6.2-.54*dx+.014*dx*dx+.67*s)/2.25)*bell((dx-8.1)/7)
+    +.49*roll((fy-under-4.6-.45*dx-.84*s)/2.6)*bell((dx-8.1)/8.2)
+    +.54*roll((dx-8.6+.138*hem+1.5*s+.69*sin(hem*.21))/2.35)*bell((hem-16)/12)
+    +.31*roll((fy-under-13.7+.29*x-.012*x*x)/3.24)*bell((x+11.2)/10)
+    -.37*roll((fan-.78*s)/3.1)*underarm
+    +.22*roll((fan-5.6+.19*dx)/2.9)*underarm):0
+   const base=lerp(z0+weight+drape+lift,tee?1:1.08,taper**3)*smooth((1-l)*13)
    const z=f*(.8*high*l**5+max(.34*smooth((1-l)*24),base)*(.4+.6*smooth(t*2.7))+f*1.05*bell(k/10)*bell(r/9))
    const ao=1-.28*bell((C-k)/.88)-.13*bell((B-r)/1.05)-.15*bell((r-A)/5)*l**4
    const collar=.86*bell((k-N)/4.6)*bell(r/5)
@@ -135,6 +146,7 @@ function cutTop(d,pieces,kit){
   })
   for(const j of [0,2*C]){
    p.trim.push([0,j,A,j,'seam'],[0,j?j-.44:.44,A,j?j-.44:.44,'stitch'])
+   if(isFT400(d))p.trim.push([0,j?j-.84:.84,A,j?j-.84:.84,'stitch'])
    p.trim.push([0,j,0,j?C+N:C-N,'seam'])
   }
   if(tee)p.trim.push([B-1.48,0,B-1.48,2*C,'stitch'],[B-1.18,0,B-1.18,2*C,'stitch'],[B,0,B,2*C,'edge'])
@@ -154,6 +166,7 @@ function cutTop(d,pieces,kit){
    })
    for(let j=0;j<=2*C;j++)join(b,B,j,p,0,j)
    p.rib=Math.round(w*2.5)
+   if(isFT400(d))p.trim.push([1.04,0,1.04,2*C,'stitch'])
    p.trim.push([0,0,0,2*C,'seam'],[.55,0,.55,2*C,'stitch'],[7,0,7,2*C,'edge'])
    return p
   })
@@ -170,7 +183,7 @@ function cutTop(d,pieces,kit){
 function cutArm(d,pieces,{panel,join,layers},body,s){
  const tee=d.kind==='tee',heavy=d.kind==='hoodie',m=d.dims,R=tee?15:42,side=s<0?0:2*C
  const {depth,spacing,softness}=fabricResponse(d),cap=pieces.sleeve
- const L=cap.coords[2][1]
+ const L=cap.coords[2][1],terry=isFT400(d)
  const reach=tee?.82*L:max(13,L*(heavy?.275:.31)+.64*s),drop=sqrt(max(1,L*L-reach*reach))
  const angle=tee?.9:heavy?.107+.028*s:.162+.052*s,dx=cos(angle),dy=sin(angle)
  const arms=body.map((b,i)=>{
@@ -215,7 +228,14 @@ function cutArm(d,pieces,{panel,join,layers},body,s){
     .82*roll((dist-4.3+2.6*u-.73*s)/2.66)+
     .66*roll((dist-9.4-4.1*u-1.28*s)/2.69)*bell((u-.43)/.42)+
     .7*roll((dist-17+8.3*u+1.23*s)/3.23)) :folds+compression
-   const z=lerp(az,f*(sqrt(w)*(1.48+.94*h+(heavy?.57*h+.47*gather:0))+w*contour*softness),smooth(v*3.9))
+   // Long ridges follow the cap, then fan around the narrower rib.
+   const turn=terry?depth*(
+    .68*roll((u-.24-.16*v+.07*sin(v*7+s))/.137)*bell((v-.48)/.27)
+    -.49*roll((u-.71+.08*v-.042*s)/.138)*bell((v-.46)/.29)
+    +.61*roll((dist-9.3+7.8*u+.7*s)/1.76)*bell((u-.53)/.34)
+    -.52*roll((dist-13.1+2.5*u+.96*s)/2.24)*bell((u-.41)/.4)
+    +.49*roll((bend+4.9*u+.65*s-3.1)/2.8)*bell((u-.34)/.37)):0
+   const z=lerp(az,f*(sqrt(w)*(1.48+.94*h+(heavy?.57*h+.47*gather:0))+w*(contour+turn)*softness),smooth(v*3.9))
    return [...flat,x,y,z,max(.73,.985*bell((j-A)/5.85),min(1,1.28*bell(r/8)*bell((j-A)/8))),1-.28*bell(r/1.13)-.18*bell((R-r)/1.21)-.19*u**6]
   })
   for(let j=0;j<=A;j++)join(b,j,side,p,0,j)
@@ -236,6 +256,7 @@ function cutArm(d,pieces,{panel,join,layers},body,s){
     z*(1-.61*v)+.17*faces[i]*sin(PI*v),.31,.87-.21*bell(v*6)]
   })
   p.rib=Math.round(2.55*m.cuff)
+  if(isFT400(d))p.trim.push([1.11,0,1.11,A,'stitch'])
   for(let j=0;j<=A;j++)join(b,R,j,p,0,j)
   p.trim.push([0,0,0,A,'seam'],[.62,0,.62,A,'stitch'],[7,0,7,A,'edge'])
   return p

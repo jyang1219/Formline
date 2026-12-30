@@ -15,7 +15,7 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 Start on the US M form with a 124 cm garment chest. Use **Chest**, **Shoulder**, **Sleeve**, **Length** or **Hem** to adjust the cut. Switch sizes on the same form and return to see your edits. The measurement menu also controls the hood, cuff, pocket and ribbing.
 
-The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses sewn panels from the graded pattern. Fitting uses a body-constrained cloth simulation with shaped guides for the hood, sleeves and hems. The 400 g/m² cotton terry setting uses a [comparable measured swatch](docs/calibration.md). Confirm drape, fit and trim placement with a sewn sample. The drawcord kit needs a separate quote.
+The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses sewn panels from the graded pattern. Fitting uses a body-constrained cloth simulation with shaped guides for the hood, sleeves and hems. Open **Live 3D** for the [fabric and fit references](docs/calibration.md). The 400 g/m² cotton terry uses supplier stretch figures and drape measurements from a similar 389 g/m² swatch. Confirm drape, fit and trim placement with a sewn sample. The drawcord kit needs a separate quote.
 
 ## Workflow
 

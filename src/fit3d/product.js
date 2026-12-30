@@ -1,3 +1,4 @@
+import {isFT400} from './terry.js'
 import {clothDye} from './dye.js'
 import {drawcords} from './drawcord.js'
 import * as T from '../native/three.module.js'
@@ -129,6 +130,7 @@ export function productPose(d){
  for(const p of parts.panels){
   const {g,point}=refine(p,positions[p.id])
   g.userData.fabricIndex=d.mat
+  g.userData.terryTrim=isFT400(d)
   g.userData.flatPanel=true
   add(p.name,new T.Mesh(g,mat))
   for(const line of p.trim)trim.line(point,line)

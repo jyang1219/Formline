@@ -1,3 +1,4 @@
+import {isFT400,terryRatio} from './terry.js'
 import {layout} from '../geometry.js'
 
 // Pattern space is in centimetres on the stitch line. A sewn vertex can
@@ -117,6 +118,7 @@ function trousers(chart,s,p){
 export function panelMetric(spec,d){
   if(!d.dims||!spec.torso||!spec.kind||spec.kind!==d.kind)return null
   const {pieces}=layout({kind:d.kind,dims:d.dims,seam:0})
+  const ft400=isFT400(d)
   const uv=new Array(spec.rest.length/3)
   function chart(folded=false){
     function put(i,column,u,v,side,band,weight){
@@ -137,6 +139,7 @@ export function panelMetric(spec,d){
       out.weight=min(a.weight,b.weight)
       out.seam=(a.side&&b.side&&a.column===b.column)||(a.band&&b.band&&a.column!==b.column)
       out.folded=a.folded
+      out.terry=ft400&&!a.folded&&!out.seam
       return true
     }
     return false
@@ -150,7 +153,8 @@ const crossStretch=[1.43,1.57,1.38,1.48,1.73,1.82,1.32]
 const crossBend=[1.14,1.18,1.12,1.18,1.26,1,1.24]
 export function panelResponse(edge,kind,length,mat,grain){
   const bias=4*edge.warp*(1-edge.warp)
-  const ratio=kind==='bend'?(crossBend[mat]||1)*grain:(crossStretch[mat]||1)
+  const ratio=kind==='bend'?(crossBend[mat]||1)*grain
+    :kind==='stretch'&&edge.terry?terryRatio:(crossStretch[mat]||1)
   const gain=ratio**(.5-edge.warp)
   edge.compliance=(kind==='shear'?gain*(.81+.34*bias):gain)
                    *(edge.seam?.72:1)*(edge.folded?.85:1)

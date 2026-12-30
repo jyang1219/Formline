@@ -3,10 +3,44 @@ import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,I
 import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
 import {swatch} from './calibration.js'
 import {mountStage} from './stage.js'
-import {t,fmt,unit} from '../i18n.js'
+import {blackTerry,isFT400,compareTerry,cooperTerry,centralTerry} from './terry.js'
+import {t,fmt,unit,signed} from '../i18n.js'
 import {measuresFor} from '../model.js'
 import {IB,Tabs} from '../kit.jsx'
 import './live.css'
+
+function TerryReference({d}){
+ const rows=compareTerry(d),labels=measuresFor(d)
+ const worn=centralTerry.wearer
+ return <section className="fit-reference">
+  <strong>{t('Cotton French terry','纯棉毛圈布')} · 400 GSM</strong>
+  <div>{t('Widthwise stretch','横向伸长')}<b>≈ {blackTerry.widthStretch}%</b></div>
+  <div>{t('Lengthwise stretch','纵向伸长')}<b>≈ {blackTerry.lengthStretch}%</b></div>
+  <small><a href={blackTerry.source} target="_blank" rel="noopener noreferrer">Nature’s Fabrics ↗</a>
+   {' '}{t('Supplier estimates inform stretch direction.','供应商参考值，用于估算伸长方向差异。')}</small>
+  {rows&&<details className="fit-compare">
+   <summary>{t('Compare flat measurements','成衣平量对比')} · {d.size}</summary>
+   <table>
+    <thead><tr><th>{unit()}</th><th>Cooper</th><th>{t('Change','差值')}</th></tr></thead>
+    <tbody>{rows.map(({field,reference,delta})=><tr key={field}>
+     <th>{labels[field][0]}</th><td>{fmt(reference)}</td><td>{signed(delta)}</td>
+    </tr>)}</tbody>
+   </table>
+   <small>{t('Your cut minus the same label size of the ','当前版型减去同标签码的 ')}
+    <a href={cooperTerry.source} target="_blank" rel="noopener noreferrer">Stanley/Stella Cooper Dry ↗</a>
+    {t('. Brand grading and chest measurement points differ.','。品牌放码与胸围测量位置有差别。')}</small>
+  </details>}
+  <details className="fit-compare">
+   <summary>{t('Published fit example','实穿参考')}</summary>
+   <small><a href={centralTerry.source} target="_blank" rel="noopener noreferrer">UNIT Central ↗</a>
+    {t(' · 400 GSM, size ',' · 400 克，尺码 ')}{worn.size}</small>
+   <div>{t('Height','身高')}<b>{fmt(worn.height)} {unit()}</b></div>
+   <div>{t('Body chest','人体胸围')}<b>{fmt(worn.chest)} {unit()}</b></div>
+   <div>{t('Ease on that chest','按该胸围的松量')}<b>{signed(d.dims.chest-worn.chest)} {unit()}</b></div>
+   <small>{t('Uses your garment chest. The dress form stays unchanged.','以当前成衣胸围计算，不改变人台。')}</small>
+  </details>
+ </section>
+}
 
 function FabricReference({d}){
  const s=swatch(d.mat,d.weight)
@@ -86,6 +120,7 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
     <div>{t('Physics per step','每步物理计算')}<b>{stats.ms.toFixed(1)} ms</b></div>
     <div>{t('Simulation','仿真计算')}<b>{stats.threaded?t('Background','后台'):t('Main thread','主线程')}</b></div>
     <div>{t('Renderer','渲染')}<b>{stats.gpu?'WebGL':'CPU'}</b></div>
+    {isFT400(d)&&<TerryReference d={d}/>}
     <FabricReference d={d}/>
    </div>}
    <div className="sim-actions">

@@ -9,6 +9,7 @@ export function pocketPattern() {
  const cols=45,rows=31,n=rows*cols
  const distance=new Float32Array(n),present=new Uint8Array(n)
  const edges=new Int32Array(3*n).fill(-1)
+ const bell=k=>Math.exp(-k*k)
  const start=[],end=[]
  let count=n
  function cut(a,b,slot){
@@ -41,10 +42,10 @@ export function pocketPattern() {
   ids.push(positive[0],positive[1],positive[2])
   if(positive.length===4)ids.push(positive[0],positive[2],positive[3])
  }
- let prevWidth,prevSpan,prevCM
- function resize(width,span,cm=35){
-  if(width===prevWidth&&span===prevSpan&&cm===prevCM)return false
-  prevWidth=width;prevSpan=span;prevCM=cm
+ let prevWidth,prevSpan,prevCM,prevHeavy
+ function resize(width,span,cm=35,heavy=false){
+  if(width===prevWidth&&span===prevSpan&&cm===prevCM&&heavy===prevHeavy)return false
+  prevWidth=width;prevSpan=span;prevCM=cm;prevHeavy=heavy
   ids.length=0
   for(let i=0;i<n;i++){
    const y=uv[2*i+1],x=uv[2*i],t=max(0,min(1,1-(24.94-y)/span))
@@ -61,7 +62,18 @@ export function pocketPattern() {
    // Fade the folded edge into the pocket continuously. A hard colour
    // threshold leaves a row of spots where the cut crosses the lattice.
    const shade=.79+.21*min(1,max(0,dist/.38))
-   colors.fill(shade,3*i,3*i+3)
+   if(!heavy){colors.fill(shade,3*i,3*i+3);continue}
+   // The turned-in facing runs only between the two bartacks. Its lip
+   // stands off the front, then settles towards the top and side joins.
+   // In the flat chart these distances stay fixed while the cloth moves.
+   const edge=max(0,(half-abs(x))*cm/(2*width)),mouth=sin(PI*f)
+   const lip=bell((edge-.66)/.91)*mouth
+   const returnFold=bell((edge-2.1)/1.18)*mouth
+   const strain=bell((t-.65+.047*edge-.023*h)/.084)*bell((edge-2)/3.6)
+   const bag=sin(PI*t)*(.45+.21*min(1,edge/5))
+   lift[i]=max(.31,.33+bag+.41*lip-.21*returnFold+.17*strain)
+   const bartack=bell(edge/1.8)*(bell((t-.69)/.046)+bell(t/.052))
+   colors.fill(.62+.39*min(1,max(0,dist/.49))+.15*lip-.16*returnFold-.18*bartack,3*i,3*i+3)
   }
   for(let i=0;i<start.length;i++){
    const a=start[i],b=end[i],d=distance[a],e=distance[b]
@@ -69,7 +81,7 @@ export function pocketPattern() {
    // avoid collapsing a triangle into a zero-area sliver.
    ratio[i]=present[a]===present[b]?.5:max(.003,min(.997,d/(d-e)))
    for(let k=0;k<2;k++)flat[(n+i)*3+k]=flat[3*a+k]*(1-ratio[i])+flat[3*b+k]*ratio[i]
-   colors.fill(.79,(n+i)*3,(n+i+1)*3)
+   colors.fill(heavy?.62:.79,(n+i)*3,(n+i+1)*3)
   }
   for(let r=0;r+1<rows;r++)for(let j=0;j+1<cols;j++){
    const a=r*cols+j,b=a+1,c=a+cols

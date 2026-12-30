@@ -42,9 +42,9 @@ test('Changing the cuff releases local gathers without changing the upper sleeve
  const view=garmentSurface(spec,d)
  const normal=view.cloth.geometry.attributes.normal.array
  const base=view.main.geometry.attributes.normal.array
- function relief(first,last){
+ function relief(first,last,panels=spec.sleeves){
   let sum=0
-  for(const arm of spec.sleeves)for(const row of arm.slice(first,last))for(const id of row){
+  for(const panel of panels)for(const row of panel.slice(first,last))for(const id of row){
    for(let k=3*id;k<3*id+3;k++)sum+=(normal[k]-base[k])**2
   }
   return Math.sqrt(sum)
@@ -53,10 +53,41 @@ test('Changing the cuff releases local gathers without changing the upper sleeve
  function sample(data){
   view.style(data,spec)
   view.update(spec.rest,body,true)
-  return [relief(14,18),relief(4,7)]
+  return [relief(14,18),relief(4,7),relief(22,26,[spec.torso])]
  }
  const initial=sample(d),open=sample(adjustSize(d,'cuff',16))
  assert.ok(open[0]<initial[0]*.65)
  assert.equal(open[1],initial[1])
+ assert.equal(open[2],initial[2])
+ const snug=sample(adjustSize(d,'hem',d.body))
+ assert.equal(snug[0],initial[0])
+ assert.ok(snug[2]<initial[2]*.65)
  assert.deepEqual(sample({...d,color:1}),initial)
+})
+
+test('The elbow stays near the joint as the cut length changes and the ribs turn in smoothly',()=>{
+ const solver=createSolver(spec,body,d)
+ const pos=id=>new Vector3().fromArray(solver.positions,3*id)
+ function peakTurn(line){
+  const pts=line.map(pos)
+  const spans=pts.slice(1).map((p,i)=>p.clone().sub(pts[i]))
+  return Math.max(...spans.slice(1).map((p,i)=>p.angleTo(spans[i])*180/Math.PI))
+ }
+ for(const change of [-4,0,4]){
+  const next=adjustSize(d,'sleeve',d.dims.sleeve+change)
+  solver.retarget(garmentSpec(next,body),body,next)
+  for(let i=0;i<68;i++)solver.step()
+  for(const [i,arm] of spec.sleeves.entries()){
+   // Find the actual hollow on the front of the settled sleeve.
+   // The row carrying that hollow may change when fabric is added.
+   const front=arm.slice(7,16).map(row=>pos(row[29]))
+   const hinge=front.reduce((a,b)=>a.z<b.z?a:b)
+   assert.ok(hinge.y< -35&&hinge.y> -42,'elbow at '+hinge.y+' cm')
+   assert.ok(front[0].z-hinge.z>1.5)
+   const sleeve=peakTurn(arm.slice(3,20).map(row=>row[5]))
+   const waist=peakTurn(spec.torso.slice(19,29).map(row=>row[i?12:36]))
+   assert.ok(sleeve<18,'sleeve turn '+sleeve)
+   assert.ok(waist<25,'waist turn '+waist)
+  }
+ }
 })

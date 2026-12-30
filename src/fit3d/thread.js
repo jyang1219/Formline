@@ -72,7 +72,7 @@ export function textilePass(g,mat){
  // Dark dyed yarn catches a broad, low-intensity reflection from the pile.
  // Tint this scattered light at the source to retain the dye hue.
  const scattering=1+.16*max(0,1-max(rgb.r,rgb.g,rgb.b)*4)
- return {sizes,nap,terry:id===0,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
+ return {sizes,nap,terry:id===0,trim:g.userData.terryTrim,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
   red:rgb.r*scattering,green:rgb.g*scattering,blue:rgb.b*scattering,grid:sizes[0],coarse:sizes[0],blend:0,ribFilter:0}
 }
 
@@ -92,7 +92,7 @@ export function filterThreads(pass,a,b,c,ux,vx,uy,vy){
  pass.grid=sizes[level]
  pass.coarse=sizes[min(sizes.length-1,level+1)]
  pass.blend=mip-level
- pass.ribFilter=0
+ pass.ribFilter=pass.pairFilter=0
  if(!ribs)return
  a*=4;b*=4;c*=4
  const mask=max(ribs[a],ribs[b],ribs[c])
@@ -104,6 +104,7 @@ export function filterThreads(pass,a,b,c,ux,vx,uy,vy){
  const count=max(ribs[a+3],ribs[b+3],ribs[c+3])
  const rate=sqrt(dx*dx+dy*dy)*count*3/(tau*max(.01,x*x+y*y))
  pass.ribFilter=min(1,max(0,(.31-rate)*6))
+ pass.pairFilter=min(1,max(0,(.19-rate)*12))
 }
 
 // Compress the shoulder gently so that a fold on cream cloth still has
@@ -141,7 +142,8 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
    const si=ribs[i+2]*w+ribs[j+2]*u+ribs[k+2]*v
    const frequency=max(ribs[i+3],ribs[j+3],ribs[k+3])
    const t=cos(atan2(si,co)*frequency-.4)
-   yarn+=pass.ribFilter*min(1,(mask-.22)*1.55)*(.305*t-.072*(2*t*t-1)-.44*yarn)
+   const wale=pass.trim?.238*t-.164*(2*t*t-1)*pass.pairFilter:.305*t-.072*(2*t*t-1)
+   yarn+=pass.ribFilter*min(1,(mask-.22)*1.55)*(wale-.44*yarn)
   }
  }
  const inv=1/sqrt(max(.0001,nx*nx+ny*ny+nz*nz))
@@ -157,6 +159,9 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
  const nap=pass.nap*pile*(.25+.75*diffuse)*(1-.57*shadow)
  if(pass.sewing){
   const s=pass.sewing,dist=w*s[a]+u*s[b]+v*s[c]
+  if(pass.trim&&dist<1.11){
+   yarn+=.41*max(0,1-abs(dist-.77)/.123)-.27*max(0,1-abs(dist-.88)/.18)
+  }
   if(dist<.65){
    const ridge=max(0,1-abs(dist-.34)/.124)
    const groove=max(0,1-abs(dist-.42)/.18)

@@ -35,6 +35,7 @@ function lighting(scene,y,hoodie){
  key.shadow.normalBias=.32
  key.shadow.bias=-.00035
  key.shadow.radius=3
+ if(hoodie)key.shadow.intensity=.77
  light(95,15,45,0xe2edff,.73)
  light(52,44,-92,0xfff6e8,hoodie?2.23:1.76)
  return key
@@ -72,6 +73,7 @@ export function mountStage(host,d,respond){
   respond('stats',{fps:intervals.length?Math.round(1000/mean(intervals)):null,ms:mean(solveTimes),working:awake,threaded:cloth.threaded,gpu})
  }
  let formPending=false,pulling=false,tool='rotate',tag=null
+ let edited=false,continuation=0
  const tip=new T.Vector3()
  // Maintain one scale across the normal size range, expanding only for
  // extra-long or very wide styles that would otherwise leave the frame.
@@ -119,7 +121,7 @@ export function mountStage(host,d,respond){
  }
  function frame(peak,ms,rest){
   if(Number.isFinite(peak))formPending=false
-  if(rest){spec.rest=rest;outfit.style(d,spec)}
+  if(rest){spec.rest=rest;outfit.style(d,spec);edited=true}
   if(ms){solveTimes.push(ms);if(solveTimes.length>30)solveTimes.shift()}
   sampleReady=true
   steps++
@@ -133,7 +135,16 @@ export function mountStage(host,d,respond){
   if(reportedZoom!==view.zoom){
    reportedZoom=view.zoom;respond('zoom',reportedZoom)
   }
-  if(awake)cloth.step()
+  if(awake&&cloth.threaded&&edited){
+   // Slider events also run on the animation clock. Give the latest
+   // measurement the rest of this frame to start its own solve before
+   // issuing another gravity step for the previous cut.
+   edited=false
+   continuation=setTimeout(()=>{
+    continuation=0
+    if(!dead&&visible&&!document.hidden&&awake)cloth.step()
+   },0)
+  }else if(awake&&!continuation)cloth.step()
   if(!cloth.ready||formPending)return
   if(!dirty&&!viewDirty)return
   if(sampleReady){
@@ -177,6 +188,8 @@ export function mountStage(host,d,respond){
   const key=fitKey(next),previous=d
   d=next
   if(key!==record){
+   if(continuation){clearTimeout(continuation);continuation=0}
+   edited=false
    if(next.body!==previous.body||next.bodyHip!==previous.bodyHip||next.bodyWaist!==previous.bodyWaist){
     gestures.cancel()
     formPending=true
@@ -317,6 +330,7 @@ export function mountStage(host,d,respond){
   dead=true;gestures.cancel();cloth.dispose()
   window.removeEventListener('blur',gestures.cancel)
   if(nextFrame)cancelAnimationFrame(nextFrame)
+  if(continuation)clearTimeout(continuation)
   ro.disconnect();io.disconnect()
   document.removeEventListener('visibilitychange',visibility)
   release(group);release(outfit.group)

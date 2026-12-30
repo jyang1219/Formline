@@ -90,7 +90,7 @@ function candidateList(size){
 // reserve on each side so small subsequent steps can reuse the list.
 function broadPhase(spec,n){
  const {tiles,points,edges,faces:f,group}=topology(spec,n)
- const vb=new Float64Array(6*n),eb=new Float64Array(3*edges.length)
+ const vb=new Float64Array(6*n),eb=new Float64Array(3*edges.length),fb=new Float64Array(2*f.length)
  const boxes=new Float64Array(tiles.length),tree=boxTree(boxes,tiles.length/6)
  const base=[candidateList(4*n),candidateList(16*n)]
  const extra=[candidateList(2*n),candidateList(8*n)]
@@ -102,13 +102,11 @@ function broadPhase(spec,n){
    const i=points[o],v=6*i,gi=group[i]
    const lx=vb[v]-pad,ly=vb[v+1]-pad,lz=vb[v+2]-pad
    const hx=vb[v+3]+pad,hy=vb[v+4]+pad,hz=vb[v+5]+pad
-   for(let k=tiles[b];k<tiles[b+1];k+=3){
+   for(let k=tiles[b],end=tiles[b+1];k<end;k+=3){
+    const p=2*k
+    if(hx<fb[p]||lx>fb[p+3]||hy<fb[p+1]||ly>fb[p+4]||hz<fb[p+2]||lz>fb[p+5])continue
     const j=f[k],l=f[k+1],m=f[k+2]
     if(gi===group[j]||gi===group[l]||gi===group[m])continue
-    const p=6*j,q=6*l,r=6*m
-    if(hx<min(vb[p],vb[q],vb[r])||lx>max(vb[p+3],vb[q+3],vb[r+3])||
-       hy<min(vb[p+1],vb[q+1],vb[r+1])||ly>max(vb[p+4],vb[q+4],vb[r+4])||
-       hz<min(vb[p+2],vb[q+2],vb[r+2])||lz>max(vb[p+5],vb[q+5],vb[r+5]))continue
     vf.add(i,j,l,m)
    }
   }
@@ -122,7 +120,7 @@ function broadPhase(spec,n){
    const i=edges[k],j=edges[k+1],p=3*k,gi=group[i],gj=group[j]
    const lx=eb[p]-pad,ly=eb[p+1]-pad,lz=eb[p+2]-pad
    const hx=eb[p+3]+pad,hy=eb[p+4]+pad,hz=eb[p+5]+pad
-   for(let t=tiles[b+4];t<(a===b?k:tiles[b+5]);t+=2){
+   for(let t=tiles[b+4],end=a===b?k:tiles[b+5];t<end;t+=2){
     const q=3*t
     if(eb[q]>hx||eb[q+3]<lx||eb[q+1]>hy||eb[q+4]<ly||eb[q+2]>hz||eb[q+5]<lz)continue
     const l=edges[t],m=edges[t+1]
@@ -168,6 +166,15 @@ function broadPhase(spec,n){
    vb[off]=min(x[k],old[k]);vb[off+3]=max(x[k],old[k])
   }
   if(!partial)anchor.set(vb)
+  // Each swept triangle is tested against many vertices. Compute its
+  // bounds once per refit with the same precision and inclusive tests.
+  for(let k=0;k<f.length;k+=3){
+   const a=6*f[k],b=6*f[k+1],c=6*f[k+2],o=2*k
+   for(let d=0;d<3;d++){
+    fb[o+d]=min(vb[a+d],vb[b+d],vb[c+d])
+    fb[o+d+3]=max(vb[a+d+3],vb[b+d+3],vb[c+d+3])
+   }
+  }
   for(let e=0;e<edges.length;e+=2){
    const a=6*edges[e],b=6*edges[e+1],o=3*e
    for(let d=0;d<3;d++){
@@ -184,9 +191,9 @@ function broadPhase(spec,n){
    }
    for(let d=0;d<3;d++){
     let lo=Infinity,hi=-Infinity
-    for(let k=a;k<end;k++){
-     const t=6*f[k]+d
-     lo=min(lo,vb[t]);hi=max(hi,vb[t+3])
+    for(let k=a;k<end;k+=3){
+     const t=2*k+d
+     lo=min(lo,fb[t]);hi=max(hi,fb[t+3])
     }
     if(a===end){const p=6*points[tiles[i+2]]+d;lo=vb[p];hi=vb[p+3]}
     boxes[i+d]=lo
@@ -312,8 +319,8 @@ export function createContact(spec,inv){
    zones.clear()
    worst=0
    for(let type=0;type<2;type++)for(let local=0;local<=+partial;local++){
-    const list=(local?extra:base)[type],ids=list.ids
-    for(let q=0;q<list.size;q+=4){
+    const list=(local?extra:base)[type],ids=list.ids,size=list.size
+    for(let q=0;q<size;q+=4){
      const i=ids[q],j=ids[q+1],k=ids[q+2],l=ids[q+3]
      if(pass&&!(last[i]|last[j]|last[k]|last[l]))continue
      if(partial&&local!==(moved[i]|moved[j]|moved[k]|moved[l]))continue

@@ -69,6 +69,11 @@ const weave=`
  float ribMask = smoothstep(.25,.88,ribData.x);
  float ribDetail = (.25*ribTone-.044*(2.*ribTone*ribTone-1.))*(1.-smoothstep(.23,.54,ribSpan));
  #ifdef HOODIE_FACE
+   // Two face wales and one recessed return. Suppress the narrower
+   // pair first so the rib cannot shimmer when zooming or grading.
+   float doubleRib = .225*ribTone*(1.-smoothstep(.23,.54,ribSpan))
+     -.154*(2.*ribTone*ribTone-1.)*(1.-smoothstep(.12,.27,ribSpan));
+   ribDetail = mix(ribDetail,doubleRib,terryTrim);
    // Cloth-space relief, attenuated before a loop reaches the pixel limit.
    float relief = mix(yarnTone,ribDetail+.24*yarnTone,ribMask);
    vec2 slope = vec2(dFdx(relief),dFdy(relief));
@@ -80,7 +85,9 @@ const weave=`
  float purl = 1.0-smoothstep(.0,footprint+.047,ridge);
  float groove = 1.0-smoothstep(.0,footprint+.11,abs(seamDistance-.42));
  float cord = 1.0-smoothstep(.0,footprint+.13,seamDistance);
- diffuseColor.rgb *= 1.0 + min(1.,.092/footprint)*(.51*purl-.36*groove-.41*cord);
+ float twin = 1.-smoothstep(.0,footprint+.052,abs(seamDistance-.77));
+ float indent = 1.-smoothstep(.0,footprint+.115,abs(seamDistance-.88));
+ diffuseColor.rgb *= 1.0 + min(1.,.092/footprint)*(.51*purl-.36*groove-.41*cord+terryTrim*(.41*twin-.27*indent));
 `
 
 const nap=`
@@ -101,10 +108,11 @@ const nap=`
 `
 
 export function textile(material,kind){
- const params=new Vector2(),contrast=new Vector4()
+ const params=new Vector2(),contrast=new Vector4(),trim={value:0}
  if(kind==='hoodie')material.defines={...material.defines,HOODIE_FACE:1}
  const fallback={tee:4,sweater:5,pants:6}[kind]??0
- material.userData.setTextile=mat=>{
+ material.userData.setTextile=(mat,heavy=false)=>{
+  trim.value=heavy?1:0
   const row=swatches[mat]||swatches[fallback]
   params.fromArray(row)
   contrast.fromArray(row,2)
@@ -116,12 +124,13 @@ export function textile(material,kind){
  material.onBeforeCompile=shader=>{
   texture??=fibreTile()
   shader.uniforms.fibreMap={value:texture}
+  shader.uniforms.terryTrim=trim
   shader.uniforms.fibreParams={value:params}
   shader.uniforms.fibreContrast={value:contrast}
   const varying='varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
   shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
    +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;seamDistance=sewing;')
-  shader.fragmentShader='uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; '+varying
+  shader.fragmentShader='uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; '+varying
    +shader.fragmentShader.replace('#include <lights_physical_fragment>',weave+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')
  }

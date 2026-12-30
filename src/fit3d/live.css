@@ -80,3 +80,14 @@
 @container(max-width:320px){.sim-label svg{display:none}}
 
 @container(max-width:545px){.sim-label .fit-weight{display:none}}
+
+.fit-compare{border-top:1px solid #0001;padding-top:6px}
+.fit-compare summary{font-weight:570;cursor:pointer;line-height:1.5}
+.fit-compare summary:hover{color:var(--hot)}
+.fit-compare small{display:block}
+.fit-compare div{margin-top:4px}
+.fit-compare table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:4px;font-size:11px}
+.fit-compare :is(td,th){padding:4px 0;text-align:right}
+.fit-compare th{font-weight:520}
+.fit-compare tr>:first-child{text-align:left}
+.fit-compare thead{color:#696561}

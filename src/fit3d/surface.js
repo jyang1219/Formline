@@ -1,3 +1,4 @@
+import {isFT400} from './terry.js'
 import {clothDye} from './dye.js'
 import {drawcords} from './drawcord.js'
 import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
@@ -127,7 +128,7 @@ export function garmentSurface(spec,d){
  // The hit surface has identical triangles before lighting subdivision.
  const cords=kind==='hoodie'?drawcords([2,spec.hood.length-3].map(i=>[g,spec.hood[i][7]]),[g,pocket]):null
  if(cords)group.add(cords.mesh)
- let measurements=d.dims
+ let measurements=d.dims,heavy=isFT400(d)
  const fields=spec.fields
  const p=g.attributes.position.array
  const adj=indices(spec.pins.length,()=>[])
@@ -136,9 +137,11 @@ export function garmentSurface(spec,d){
  }
  function style(data,next){
    const c=clothDye(data)
+   heavy=isFT400(data)
    detail.g.userData.fabricIndex=data.mat
    pocket.geometry.userData.fabricIndex=data.mat
-   fabric.userData.setTextile(data.mat)
+   fabric.userData.setTextile(data.mat,heavy)
+   detail.g.userData.terryTrim=pocket.geometry.userData.terryTrim=heavy
    fabric.color.set(c)
    cords?.style(fabric.color)
    border.color.set(c).multiplyScalar(.88)
@@ -217,7 +220,7 @@ export function garmentSurface(spec,d){
    const width=min(1.35,shownWidth/(shownHem*.326))*48/tau
    const span=min(14.8,16*.57*shownWidth/max(13,shownHeight-m.band-24))
    const pg=pocket.geometry
-   if(pattern.resize(width,span,shownWidth)){
+   if(pattern.resize(width,span,shownWidth,heavy)){
     pg.attributes.flatPos.needsUpdate=pg.attributes.sewing.needsUpdate=true
     if(pg.index.count===pattern.ids.length){
      pg.index.array.set(pattern.ids)

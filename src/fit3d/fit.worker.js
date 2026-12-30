@@ -1,14 +1,32 @@
 import {bodyProfile} from './body.js'
-import {fitTargets} from './fit-targets.js'
+import {fitTargets,packFit,fitBuffers} from './fit-targets.js'
 import {createSolver} from './solver.js'
 const fit=fitTargets()
-let solver,warm,idle=0
-self.onmessage=({data:{d,grab,revision,buffer,sizes}})=>{
+let solver,warm,idle=0,baseline,mannequin
+// Garment grading leaves the mannequin unchanged. Avoid rebuilding its
+// sampled contact profile for every slider event on both threads.
+function body(d){
+ const {body,bodyWaist,bodyHip,kind}=d
+ if(!mannequin||mannequin.body!==body||mannequin.bodyWaist!==bodyWaist||mannequin.bodyHip!==bodyHip||mannequin.kind!==kind)
+  mannequin={body,bodyWaist,bodyHip,kind,profile:bodyProfile(body,bodyWaist,bodyHip,kind)}
+ return mannequin.profile
+}
+self.onmessage=({data:{d,grab,revision,buffer,sizes,prepare,prepared}})=>{
  const start=performance.now()
  let rest
  if(d){
-  const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
-  const spec=fit(d,profile,!!sizes)
+  const profile=body(d)
+  const spec=fit(d,profile,!!sizes,prepared)
+  if(prepare){
+   if(prepare==='prime'){
+    baseline=spec.links
+    self.postMessage({primed:true})
+   }else if(baseline===spec.links){
+    const target=packFit(spec)
+    self.postMessage({revision,target},fitBuffers(target))
+   }else self.postMessage({revision})
+   return
+  }
   warm=sizes?{d,profile,sizes}:null
   if(solver)solver.retarget(spec,profile,d)
   else solver=createSolver(spec,profile,d)
