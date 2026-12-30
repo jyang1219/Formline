@@ -1,11 +1,27 @@
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown} from '@tabler/icons-react'
 import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
+import {swatch} from './calibration.js'
 import {mountStage} from './stage.js'
 import {t,fmt,unit} from '../i18n.js'
 import {measuresFor} from '../model.js'
 import {IB,Tabs} from '../kit.jsx'
 import './live.css'
+
+function FabricReference({d}){
+ const s=swatch(d.mat,d.weight)
+ return <section className="fit-reference">
+  <strong>{t('Drape reference','垂坠参考')}</strong>
+  <div>{t('Sample','样布编号')}<b>{s.ids.join(' / ')}</b></div>
+  <div>{t('Reference weight','参考克重')}<b>{Math.round(s.gsm)} g/m²</b></div>
+  <div>{t('Thickness','参考厚度')}<b>{s.mm.toFixed(2)} mm</b></div>
+  <div>{t('Drape coefficient','垂坠系数')}<b>{s.dc.toFixed(1)}%</b></div>
+  <small>{s.ids.length>1?t('Interpolated between two tested swatches.','按两块实测样布插值。'):t('Based on a similar tested swatch.','参考相近样布的测试数据。')}
+   {' '}{t('Check fit with a sewn sample.','合体度需实物打样确认。')}
+   {' '}<a href="https://github.com/jyang1219/Formline/blob/main/docs/calibration.md" target="_blank" rel="noopener noreferrer">{t('Sources','数据来源')} ↗</a>
+  </small>
+ </section>
+}
 
 export function LiveFit({d,field,selectField,layout,changeLayout,compare=false}){
  const measures=measuresFor(d)
@@ -70,7 +86,7 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
     <div>{t('Physics per step','每步物理计算')}<b>{stats.ms.toFixed(1)} ms</b></div>
     <div>{t('Simulation','仿真计算')}<b>{stats.threaded?t('Background','后台'):t('Main thread','主线程')}</b></div>
     <div>{t('Renderer','渲染')}<b>{stats.gpu?'WebGL':'CPU'}</b></div>
-    <small>{t('Fabric properties are estimates. Verify the fit on a physical sample.','面料物性为估算值，合体度需实物打样确认。')}</small>
+    <FabricReference d={d}/>
    </div>}
    <div className="sim-actions">
     <IB icon={IconMinus} size={16} label={t('Zoom out 3D','缩小 3D')} disabled={zoom<=MIN_ZOOM} onClick={()=>control('zoom',-.12)}/>

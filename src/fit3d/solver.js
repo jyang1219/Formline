@@ -1,3 +1,4 @@
+import {fabricResponse} from './calibration.js'
 import {createContact,contactStats,sameTopology} from "./contact.js"
 // Fitted garments, world cm, +Y up. The fitted shape provides the material
 // metric and soft attachments. Positions, velocities and constraints live
@@ -122,8 +123,9 @@ export function createSolver(spec,profile,fabric={}) {
     const mat=materials[fabric.mat]||materials[0]
     const density=clamp(Number(fabric.weight)||360,125,600)/360
     const [stretch,shear,bend,shape,air,mu,offset]=mat
-    const alpha=[stretch*density,shear*density,bend*density,.0018]
-    gap=offset+.14*(density-1)
+    const measured=fabricResponse(fabric)
+    const alpha=[stretch*density,shear*density,bend*density*measured.compliance,.0018]
+    gap=offset+.14*(density-1)+measured.skin
     drag=air/sqrt(density)
     friction=mu
     shaping=shape/sqrt(density)
@@ -153,7 +155,14 @@ export function createSolver(spec,profile,fabric={}) {
       else if(changed||edges.start[q]!==a||edges.end[q]!==b)edges.current[q]=distance(guide,a,b)
       edges.start[q]=a;edges.end[q]=b
       edges.goal[q]=length
-      edges.compliance[q]=alpha[kind]
+      let value=alpha[kind]
+      if(kind===KIND.bend&&measured.grain!==1&&length>1e-5){
+        // Use the rest-space grain; this direction is never taken from a
+        // rotated or folded frame. Bias the two axes with reciprocal gains.
+        const vertical=min(1,((target[a+1]-target[b+1])/length)**2)
+        value*=measured.grain**(.5-vertical)
+      }
+      edges.compliance[q]=value
     }
     morphing=!first
   }

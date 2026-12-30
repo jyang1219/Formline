@@ -1,3 +1,4 @@
+import {fabricResponse} from './calibration.js'
 import {BufferGeometry,BufferAttribute,DynamicDrawUsage} from '../native/three.module.js'
 
 const {abs,min,max,sqrt,cos,sin,PI,exp}=Math
@@ -7,36 +8,46 @@ const smooth=x=>(x=max(0,min(1,x)),x*x*(3-2*x))
 // Each relief is anchored in the cloth so it follows a pull or a resize.
 const crease=x=>.54*bell(x+1.24)-bell(x)
 
-function bodice(kind,u,v){
+function bodice(kind,u,v,fabric){
  const tee=kind==='tee',knit=kind==='sweater'
  const a=u*PI/24,side=sin(a),front=cos(a)
  const x=Math.asin(side)*24/PI,d=abs(x)
  // Fan from the armhole, then hang from the chest into the free hem.
  const axilla=crease((v-15.6+.93*d+.16*x*front-.05*(d-5)**2)/1.12)*bell((d-5.8)/2.42)
  const pull=crease((v-19.2+.92*d-.88*side)/1.16)*bell((d-6.7)/3)
- const drift=.59*sin(.31*v+front)+.44*front
- const fall=crease((x-3.44-drift-.103*(v-17))/.86)*bell((v-20.5)/7.4)
-           +.91*crease((x+4.65+.17*(v-19)-.74*front)/1.04)*bell((v-19.6)/6.8)
+ // The sample spacing sets the width of a free fold and measured
+ // angular variation breaks the symmetry at left and right tension points.
+ const {spacing,skew}=fabric
+ const drift=(.32+skew)*sin(.31*v+front)+.44*front
+ const fall=crease((x-3.44-drift-.103*(v-17))/(.86*spacing))*bell((v-20.5)/7.4)
+           +.91*crease((x+4.65+.17*(v-19)-.74*front)/(1.04*spacing))*bell((v-19.6)/6.8)
  const waist=tee?
      .65*crease((x+1.1-.24*(v-21))/.85)*bell((v-25)/5)
    : crease((v-23.7+.30*x+.053*x*x-.67*front)/(knit?1.08:1.38))*bell((x-2.6)/4.8)
     +.87*crease((v-23.8-.17*x-.66*front)/.96)*bell((x+5.7)/3.7)
+ const tuck=tee?
+    .36*crease((x-1.03+.14*(v-18)+.3*front)/.77)*bell((v-20.3)/5.7)
+   : .4*crease((v-21.6-.38*x+.09*x*x+skew*front)/(.86*spacing))*bell((x+2)/3.35)
+ const shoulder=.27*crease((v-10.35+.6*d-.77*side)/(spacing*.92))*bell((d-4.7)/2.2)
  const sideFold=crease((v-19.6+1.26*front+.64*side)/1.34)*bell((d-9)/3)
  return smooth((v-5)/3)*smooth(((tee?29:26)-v)/2.6)*
-   (((.38+.078*side)*axilla+(.39-.098*side)*pull+(tee?.74:.67)*fall+.62*waist)*smooth((12-d)/4.8)+.35*sideFold)
+   ((shoulder+(.38+.078*side)*axilla+(.39-.098*side)*pull+(tee?.70:.64)*fall+.62*waist+tuck)*smooth((12-d)/4.8)+.35*sideFold)
 }
-function arm(kind,u,v,side){
+function arm(kind,u,v,side,fabric){
  const a=(u-5)*PI/16,c=cos(a),s=-sin(a)
  if(kind==='tee'){
   const fold=crease((v-4.65+2.64*c+.36*side+.4*s)/1.12)
-  return .24*s*s*fold*smooth(v/3)*smooth((9-v)/2.5)
+  const hang=crease((c-.41+.079*v+.13*side)/.28)*bell((v-5.3)/3.5)
+  return (.29*fold+.21*hang)*s*s*smooth(v/3)*smooth((9-v)/2.5)
  }
- const elbow=crease((v-9.85+1.84*c-.52*s+.48*side)/1.01)
-            +.69*crease((v-11.9-.92*c+.55*s+.27*side)/.93)
- const wrist=crease((v-15.42-1.15*c+.61*s-.49*side)/.93)
+ const width=fabric.spacing
+ const elbow=crease((v-9.85+1.84*c-.52*s+.48*side)/(1.01*width))
+            +.69*crease((v-11.9-.92*c+.55*s+.27*side)/(.93*width))
+ const wrist=crease((v-15.42-1.15*c+.61*s-.49*side)/(.93*width))
+ const pinch=crease((v-13.6+1.49*c-.38*side)/(.87*width))*bell((c-.16)/.8)
  const fall=crease((c+.15-.074*v+.11*side)/.39)*bell((v-5.8)/3.5)
  return smooth((v-1)/3)*smooth((18-v)/1.9)*
-   ((.29+.145*s)*elbow+.45*wrist+.32*fall*s*s)
+   ((.31+.15*s)*elbow+.51*wrist+.24*pinch+.32*fall*s*s)
 }
 function seat(u,v){
  const a=u*PI/24,c=cos(a),x=sin(a)
@@ -53,7 +64,7 @@ function leg(u,v,side){
  const ankle=crease((v-25.7+1.89*c-.31*side)/1.13)
             +.68*crease((v-23.4-1.54*c-.53*s)/1.34)
  return smooth(v/2.7)*smooth((29-v)/2.6)*
-   (.36*seat+.38*line+(.37-.17*s)*knee+(.42+.14*s)*ankle)
+   (.36*seat+.47*line+(.41-.18*s)*knee+(.56+.15*s)*ankle)
 }
 
 // Split each triangle for lighting only. All new samples are shared edge
@@ -135,22 +146,29 @@ export function wrinkleSurface(spec,source){
    store(2,rows[r-1]?.[j]);store(3,rows[r+1]?.[j])
   }
  }
+ let response
  if(pants)register(spec.seat,seat)
- else register(spec.torso,(u,v)=>bodice(kind,u,v))
+ else register(spec.torso,(u,v)=>bodice(kind,u,v,response))
  for(const [idx,rows] of (pants?spec.legs:spec.sleeves).entries()){
   const side=idx*2-1
-  register(rows,(u,v)=>pants?leg(u,v,side):arm(kind,u,v,side),1)
+  register(rows,(u,v)=>pants?leg(u,v,side):arm(kind,u,v,side,response),1)
  }
- for(let id=0;id<count;id++){
-  const i=2*(id-size),a=uv[i<0?id:edges[i]],b=uv[i<0?id:edges[i+1]]
-  if(!a||!b||a.panel!==b.panel)continue
-  const {shape,n}=panels[a.panel]
-  const u=(a.u+b.u+(abs(a.u-b.u)>n/2?n:0))/2,v=(a.v+b.v)/2
-  const k=3*id,step=.18
-  deriv[k]=(shape(u+step,v)-shape(u-step,v))/(2*step)
-  deriv[k+1]=(shape(u,v+step)-shape(u,v-step))/(2*step)
-  deriv[k+2]=min(0,shape(u,v))
-  weights[id]=pants&&a.panel&&v>20?smooth((v-20)/3):0
+ // Sample derivatives in cloth coordinates. Reuse across every pose,
+ // including size edits. Only a change to the swatch requires resampling.
+ function sample(fabric){
+  if(response?.spacing===fabric.spacing&&response?.skew===fabric.skew)return
+  response=fabric
+  for(let id=0;id<count;id++){
+   const i=2*(id-size),a=uv[i<0?id:edges[i]],b=uv[i<0?id:edges[i+1]]
+   if(!a||!b||a.panel!==b.panel)continue
+   const {shape,n}=panels[a.panel]
+   const u=(a.u+b.u+(abs(a.u-b.u)>n/2?n:0))/2,v=(a.v+b.v)/2
+   const k=3*id,step=.18
+   deriv[k]=(shape(u+step,v)-shape(u-step,v))/(2*step)
+   deriv[k+1]=(shape(u,v+step)-shape(u,v-step))/(2*step)
+   deriv[k+2]=min(0,shape(u,v))
+   weights[id]=pants&&a.panel&&v>20?smooth((v-20)/3):0
+  }
  }
  interpolate('ribs')
  const tone=new Float32Array(3*count)
@@ -167,10 +185,11 @@ export function wrinkleSurface(spec,source){
    for(let i=0;i<rest.length;i++)rest[i]=span(next.rest,neighbors[i*2],neighbors[i*2+1])
   }
   const m=d.dims
-  const fabric=[.89,1.01,.81,.95,1.09,1.04,.94][d.mat]??1
+  const fabric=fabricResponse(d)
+  sample(fabric)
   const ease=pants?m.hip-d.bodyHip:m.chest-d.body
   const slack=.42+.68*smooth((ease+4)/(pants?16:25))
-  const amplitude=slack*fabric*max(.69,min(1.2,1+(310-d.weight)/810))
+  const amplitude=slack*fabric.depth
   const stack=pants?smooth((m.inseam-73)/6):0
   for(let i=0;i<count;i++)strengths[i]=amplitude*(1-weights[i]*(1-stack))
  }

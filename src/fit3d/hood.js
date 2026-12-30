@@ -1,3 +1,4 @@
+import {fabricResponse} from './calibration.js'
 // The double-layer hood sweeps a non-crossing section around the collar.
 // The underside returns above the yoke, outside the upper back. Both ends
 // of the sweep share the same indices; the inner edge is the actual neck.
@@ -7,8 +8,8 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
  const smooth=x=>(x=sat(x),x*x*(3-2*x))
  const shade=[.52,.67,.92,1,.97,.94,.9,.94,1,.94,.86,.74,.64,.56]
  // Two sewn layers bend less than the single shell of the sleeves.
- const supple=[.82,1.07,.86,.98,1.12,.99,.74][d?.mat]??1
- const softness=min(1.11,max(.85,1+(supple-1)*.4+(345-(d?.weight??345))/1460))
+ const fabric=fabricResponse(d)
+ const softness=min(1.11,max(.85,1+(fabric.softness-1)*.62))
  // Inward offset in cm per cross-section sample. The two vertices
  // turning around the lower fold share a displacement to preserve the gap.
  const inward=[0,0,0,0,.12,1.32,2.58,3.95,4.18,3.1,3.1,3.55,3.11,0]
@@ -63,7 +64,9 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
    const ridge=1.01*cos(trace)+.38*cos(14*a+.071*y-.82)
    const tuck=.126*apron*smooth((k-3)/3)+.19*back*smooth((k-6)/3)
    const sx=x+s*r*(1-settle*tuck*smooth((13-k)/2))
-   const sy=h+y+offset+.45*smooth((k-1)/2)-.2*sin(k*.45)*back-sink+.86*short*front*smooth((k-3)/4)*smooth((14-k)/2)
+   // Reserve room for both plies on the return at the throat.
+   const lining=4*max(0,fabric.skin)*front*smooth((k-9)/3)
+   const sy=h+y+offset+lining+.45*smooth((k-1)/2)-.2*sin(k*.45)*back-sink+.86*short*front*smooth((k-3)/4)*smooth((14-k)/2)
    const sz=z-c*r+lie+crease*ridge
    return point(sx,sy,sz,k===1||k>=12?.91:k<4?.54:.27,2,shade[k])
   }))

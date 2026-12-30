@@ -66,9 +66,11 @@ See [the solver](src/fit3d/solver.js), [continuous contact detection](src/fit3d/
 
 ## Accuracy and scope
 
+The [drape and fit report](docs/calibration.md) lists the physical samples, scan studies, model assumptions and remaining differences. Run `node scripts/check-wear.mjs` to reproduce the area and length comparisons.
+
 The browser solver uses measured dimensions to construct a pre-arranged mesh and steps it with position constraints and continuous collision checks. When several folds meet it constrains their relative motion and retries unresolved steps at half duration. Contact can temporarily limit movement. A Web Worker handles the simulation when available. WebGL2 and a CPU renderer are supported.
 
-Fabric coefficients are estimates. Pockets and embroidery follow the front panel. Sweaters use cut knit panels. The tests cover selected configurations and motions. Extreme folds can still intersect. Validate material properties, grading, seam allowances and fit on a physical sample before cutting production fabric.
+Formline estimates its fabric response from published swatch measurements. Pockets and embroidery follow the front panel. Sweaters use cut knit panels. The tests cover selected configurations and motions. Extreme folds can still intersect. Validate material properties, grading, seam allowances and fit on a physical sample before cutting production fabric.
 
 ## Source availability
 
