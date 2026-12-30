@@ -10,19 +10,20 @@ import './cloud.css'
 const title=()=>t('Cloud sync','云同步')
 function status(cloud){
  if(cloud.busy||cloud.state==='working')return ['working',IconLoader2,t('Syncing…','正在同步…')]
+ if(!cloud.active)return ['off',IconCloud,title()]
  if(cloud.state==='offline')return ['offline',IconCloudOff,t('Offline','已离线')]
  if(cloud.error||cloud.state==='error')return ['error',IconCloudExclamation,t('Sync paused','同步暂停')]
- if(!cloud.active)return ['off',IconCloud,title()]
+ if(cloud.state==='synced'&&cloud.conflicts>0)return ['review',IconCloudExclamation,t('Review copies','核对副本')]
  if(cloud.state==='synced')return ['synced',IconCloudCheck,t('Synced','已同步')]
  return ['pending',IconCloudUp,t('Changes pending','等待同步')]
 }
 
 function errorText(key){
  return ({
-  wrong:t('Check the private code on your other device and try again.','请核对另一台设备上的私密同步码，再重试。'),
+  wrong:t('Paste the entire private code, including FL1. at the start.','请粘贴完整的私密同步码，包括开头的 FL1.。'),
   missing:t('No cloud library was found for this code. Check it on a connected device.','未找到此同步码对应的云端项目库。请在已连接的设备上核对。'),
   revoked:t('This code has been revoked. Local copies are still available.','此同步码已作废。本机副本仍可使用。'),
-  full:t('The project library is too large to sync. Back up large projects before removing them.','项目库过大，暂时无法同步。请先备份较大的项目，再移除它们。'),
+  full:t('This library exceeds the sync limit of about 4.5 MiB before encryption. Back up large projects before removing them.','此项目库超过了加密前约 4.5 MiB 的同步上限。请先备份较大的项目，再移除它们。'),
   storage:t('This browser could not save your data. Download your projects and check your storage settings.','此浏览器无法保存数据。请下载项目备份并检查存储设置。'),
   invalid:t('The project data could not be verified. Check your saved copies before retrying.','项目数据未通过验证。请检查已保存的副本后再重试。'),
   network:t('Could not reach the cloud. Check your connection and try again.','无法连接云端。请检查网络后重试。'),
@@ -50,11 +51,13 @@ export function CloudButton({cloud,open,compact=false}){
 
 export function CloudLibrary({cloud,open,count}){
  const [state,Icon,text]=status(cloud)
+ const hint=cloud.error?errorText(cloud.error):state==='review'?
+  t('Conflicting edits were saved as separate projects. Compare the copies below.','有冲突的修改已分别保存。请在下方核对各版本。'):detail(cloud)
  const total=t(count+' project'+(count===1?'':'s'),count+' 个项目')
  return <div className={'cloud-library cloud-'+state}>
   <Icon size={23} aria-hidden="true"/>
   <div><strong>{total} · {cloud.active?text:t('On this device','保存在本机')}</strong>
-   <p>{cloud.active?(cloud.error?errorText(cloud.error):detail(cloud)):
+   <p>{cloud.active?hint:
     t('Keep projects in sync across devices or download individual .formline files.','开启云同步可在多台设备上继续设计，也可以单独下载 .formline 项目文件。')}</p>
   </div>
   <button type="button" className="btn" aria-haspopup="dialog" onClick={open}>
@@ -64,9 +67,11 @@ export function CloudLibrary({cloud,open,count}){
 }
 
 function PrivateCode({code}){
- const [visible,show]=useState(false),[feedback,notify]=useState('')
+ const [revealed,show]=useState(null),[feedback,notify]=useState('')
+ const visible=revealed===code
+ useEffect(()=>{show(null);notify('')},[code])
  useEffect(()=>{
-  const hide=()=>{if(document.hidden){show(false);notify('')}}
+  const hide=()=>{if(document.hidden){show(null);notify('')}}
   document.addEventListener('visibilitychange',hide)
   return ()=>document.removeEventListener('visibilitychange',hide)
  },[])
@@ -84,10 +89,10 @@ function PrivateCode({code}){
  return <section className="cloud-secret">
   <h3>{label}</h3>
   <p>{t('Save this code in a safe place to connect another device. Anyone with it can read, change or delete all synced projects.','请妥善保存此码，用于连接其他设备。持码人可查看、修改或删除所有已同步项目。')}</p>
-  {visible?<textarea autoFocus aria-label={label} className="field" readOnly value={code} dir="ltr" rows={3}
+  {visible?<textarea autoFocus aria-label={label} className="field" readOnly value={code} dir="ltr" rows={2}
     spellCheck={false} onFocus={e=>e.currentTarget.select()}/>:<div className="cloud-mask" aria-hidden="true">•••• •••• •••• ••••</div>}
   <div className="cloud-controls">
-   <button type="button" className="btn" aria-pressed={visible} onClick={()=>show(!visible)}>
+   <button type="button" className="btn" aria-pressed={visible} onClick={()=>show(visible?null:code)}>
     <Toggle size={16}/>{visible?t('Hide code','隐藏同步码'):t('Show code','查看同步码')}
    </button>
    <button type="button" className="btn dark" onClick={copy} aria-live="polite">

@@ -26,8 +26,33 @@ function within(ux,uy,uz,vx,vy,vz,wx,wy,wz,nx,ny,nz,isEdge,weights){
  }
  return true
 }
-export function sweepTest(){
+export function sweepTest(initialSide){
  const links=new Int32Array(4),weights=new Float64Array(4),breaks=new Float64Array(4)
+ function impulse(x,mass,i,j,k,l,gap,nx,ny,nz,sign){
+  links[0]=i;links[1]=j;links[2]=k;links[3]=l
+  const side=sign/sqrt(nx*nx+ny*ny+nz*nz)
+  nx*=side;ny*=side;nz*=side
+  let den=0,distance=0
+  for(let v=0;v<4;v++){
+   const id=links[v],o=3*id,w=weights[v]
+   den+=w*w*mass[id]
+   distance+=w*(x[o]*nx+x[o+1]*ny+x[o+2]*nz)
+  }
+  if(den<1e-10||distance>=gap)return false
+  // A near-pinned impact may have almost no mobile support. Bound
+  // amplification at a grazing barycentric weight to avoid launching
+  // the opposite tip hundreds of centimetres through the garment.
+  let gain=0
+  for(let v=0;v<4;v++)gain=max(gain,abs(weights[v])*mass[links[v]])
+  if(gain>4*den)den=gain/4
+  // An inelastic normal impulse cancels inward velocity at impact.
+  // Keep the tangential component, even for a glancing edge hit.
+  for(let v=0;v<4;v++){
+   const id=links[v],o=3*id,d=mass[id]*weights[v]*(gap-distance)/den
+   x[o]+=nx*d;x[o+1]+=ny*d;x[o+2]+=nz*d
+  }
+  return true
+ }
  function hit(x,old,mass,i,j,k,l,isEdge,gap,query=false){
   hit.initial=false
   const p=3*i,q=3*j,r=3*k,s=3*l
@@ -50,12 +75,20 @@ export function sweepTest(){
   const origin=max(extent,abs(old[p]),abs(old[p+1]),abs(old[p+2]),abs(x[p]),abs(x[p+1]),abs(x[p+2]))
   const tolerance=max(1e-17,96*Number.EPSILON*origin*extent*extent)
   if(abs(v0)>abs(v1)+abs(v2)+abs(v3)+tolerance)return false
-  // A zero root alone does not distinguish opening from closing. The
-  // trajectory guard examines the two incident surfaces in that case.
-  if(query&&abs(v0)<=tolerance){
+  // The t=0 root alone cannot tell closing from opening. Recover the
+  // incoming side from the incident panels when they provide one.
+  if((query||initialSide)&&abs(v0)<=tolerance){
    const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
    if(abs(v0)<=max(abs(nx),abs(ny),abs(nz))*32*Number.EPSILON*origin)
     hit.initial=within(ax,ay,az,bx,by,bz,cx,cy,cz,nx,ny,nz,isEdge,weights)
+   if(hit.initial&&initialSide){
+    const sign=initialSide(old,i,j,k,l,nx,ny,nz,isEdge)
+    const outgoing=abs(v1)>tolerance?v1:abs(v2)>tolerance?v2:v3
+    if(sign*outgoing<0){
+     if(query)return 0
+     if(impulse(x,mass,i,j,k,l,gap,nx,ny,nz,sign))return true
+    }
+   }
   }
   // A nearly planar slide can pass through the face interior *before*
   // reaching an edge. Use the earlier of both tests, even for tiny cubics.
@@ -124,29 +157,7 @@ export function sweepTest(){
     if(offset>1.000001*sqrt(len2)+128*Number.EPSILON*origin*sqrt(vx*vx+vy*vy+vz*vz))continue
    }
    if(query)return t
-   links[0]=i;links[1]=j;links[2]=k;links[3]=l
-   const side=(start<0?-1:1)/sqrt(len2)
-   nx*=side;ny*=side;nz*=side
-   let den=0,distance=0
-   for(let v=0;v<4;v++){
-    const id=links[v],o=3*id,w=weights[v]
-    den+=w*w*mass[id]
-    distance+=w*(x[o]*nx+x[o+1]*ny+x[o+2]*nz)
-   }
-   if(den<1e-10||distance>=gap)continue
-   // A near-pinned impact may have almost no mobile support. Bound
-   // amplification at a grazing barycentric weight to avoid launching
-   // the opposite tip hundreds of centimetres through the garment.
-   let gain=0
-   for(let v=0;v<4;v++)gain=max(gain,abs(weights[v])*mass[links[v]])
-   if(gain>4*den)den=gain/4
-   // An inelastic normal impulse cancels inward velocity at impact.
-   // Keep the tangential component, even for a glancing edge hit.
-   for(let v=0;v<4;v++){
-    const id=links[v],o=3*id,d=mass[id]*weights[v]*(gap-distance)/den
-    x[o]+=nx*d;x[o+1]+=ny*d;x[o+2]+=nz*d
-   }
-   return true
+   if(impulse(x,mass,i,j,k,l,gap,nx,ny,nz,start<0?-1:1))return true
   }
   if(planar>1)return false
   if(query)return planar

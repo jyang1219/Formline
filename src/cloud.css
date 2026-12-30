@@ -3,7 +3,7 @@
 .cloud-button.is-compact span{display:none}
 .cloud-button.is-compact{width:32px}
 .cloud-synced>svg{color:#227354}
-.cloud-error>svg,.cloud-offline>svg,.cloud-pending>svg{color:#ad4d26}
+.cloud-review>svg,.cloud-error>svg,.cloud-offline>svg,.cloud-pending>svg{color:#ad4d26}
 .cloud-working>svg,.cloud-progress>svg{animation:cloud-rotate 1.2s linear infinite}
 @keyframes cloud-rotate{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.cloud-working>svg,.cloud-progress>svg{animation:none}}
@@ -47,6 +47,7 @@
 .cloud-actions button+button{color:#a43325}
 .cloud-dialog .cloud-danger.btn{color:white;background:#b43624;border-color:#b43624}
 .cloud-dialog .cloud-danger.btn:hover:not(:disabled){background:#942613;border-color:#942613}
+@media(min-width:601px){.cloud-secret textarea.field{height:47px}}
 @media(max-width:600px){
  .cloud-library{display:grid;grid-template-columns:auto 1fr;gap:9px 11px;align-items:start;padding:14px}
  .cloud-library .btn{grid-column:1/-1;height:40px}

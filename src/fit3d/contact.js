@@ -3,6 +3,7 @@
 // undirected edge has one owner, regardless of the shape of the mesh.
 import {boxTree} from './contact-tree.js'
 import {sweepTest} from './contact-sweep.js'
+import {incidentSides,collapseTime,impactZones} from './contact-fold.js'
 
 const {min,max,sqrt,abs}=Math
 
@@ -202,17 +203,17 @@ function broadPhase(spec,n){
 }
 
 export function contactStats(){
- return {candidatePairs:0,faceContacts:0,edgeContacts:0,swept:0,refits:0,limited:0}
+ return {candidatePairs:0,faceContacts:0,edgeContacts:0,swept:0,refits:0,limited:0,rejected:0}
 }
 
 export function createContact(spec,inv){
- const broad=broadPhase(spec,inv.length),sweep=sweepTest()
+ const broad=broadPhase(spec,inv.length),sweep=sweepTest(incidentSides(spec.tri,inv.length))
  const stats=contactStats()
  const affected=[new Uint8Array(inv.length),new Uint8Array(inv.length)]
- const fraction=new Float64Array(inv.length)
+ const zones=impactZones(inv)
  let marked=affected[0]
  function reset(){
-  stats.candidatePairs=stats.faceContacts=stats.edgeContacts=stats.swept=stats.refits=stats.limited=0
+  stats.candidatePairs=stats.faceContacts=stats.edgeContacts=stats.swept=stats.refits=stats.limited=stats.rejected=0
  }
  let worst=0
  function project(x,old,contact,gap,i,j,k,l,edge,guard){
@@ -233,9 +234,7 @@ export function createContact(spec,inv){
    if(!overlapping)return
    const t=sweep(x,old,inv,i,j,k,l,edge,gap,true)
    if(t===false||!(inv[i]||inv[j]||inv[k]||inv[l]))return
-   const limit=guard>3?0:t*.93
-   fraction[i]=min(limit,fraction[i]);fraction[j]=min(limit,fraction[j])
-   fraction[k]=min(limit,fraction[k]);fraction[l]=min(limit,fraction[l])
+   zones.limit(i,j,k,l,t)
    worst=max(worst,gap)
    stats.limited++
   }else if(overlapping&&sweep(x,old,inv,i,j,k,l,edge,gap)){
@@ -303,14 +302,14 @@ export function createContact(spec,inv){
  // possible. For persistent impacts reduce only the affected trajectories.
  function solve(x,old,contact,gap,body){
   let peak=0
-  for(let pass=0;pass<10;pass++){
+  for(let pass=0;pass<18;pass++){
    if(broad.update(x,old,gap))stats.refits++
    const {base,extra,moved,partial}=broad
    stats.candidatePairs=(base[0].size+base[1].size+(partial?extra[0].size+extra[1].size:0))/4
    const guard=pass>=2?pass:0,last=affected[1-(pass%2)]
    marked=affected[pass%2]
    marked.fill(0)
-   if(guard)fraction.fill(1)
+   zones.clear()
    worst=0
    for(let type=0;type<2;type++)for(let local=0;local<=+partial;local++){
     const list=(local?extra:base)[type],ids=list.ids
@@ -321,17 +320,32 @@ export function createContact(spec,inv){
      project(x,old,contact,gap,i,j,k,l,!!type,guard)
     }
    }
-   if(!worst)break
-   if(guard){
-    for(let i=0;i<inv.length;i++)if(inv[i]&&fraction[i]<1){
-     for(let a=3*i;a<3*i+3;a++)x[a]=old[a]+(x[a]-old[a])*fraction[i]
-    }
+   const f=spec.tri
+   let collapsed=false
+   for(let h=0;h<f.length;h+=3){
+    const i=f[h],j=f[h+1],k=f[h+2]
+    if(pass&&!(last[i]|last[j]|last[k]|marked[i]|marked[j]|marked[k]))continue
+    if(!(inv[i]||inv[j]||inv[k]))continue
+    const t=collapseTime(x,old,i,j,k)
+    if(t>1)continue
+    zones.limit(i,j,k,k,t)
+    marked[i]=marked[j]=marked[k]=1
+    contact[i]=contact[j]=contact[k]=1
+    stats.limited++
+    collapsed=true
+    worst=max(worst,gap)
    }
+   if(!worst)return peak
+   if(guard||collapsed)zones.apply(x,old,pass)
    if(body)body(marked)
    peak=max(peak,worst)
-   if(worst<gap*.002)break
   }
-  return peak
+  // Another contact might have appeared in the very last correction.
+  // Never publish an unchecked trajectory. Signal the integrator to
+  // subdivide this step, including the size and pattern transition.
+  stats.rejected++
+  x.set(old)
+  return false
  }
  return {solve,stats,reset}
 }

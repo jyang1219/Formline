@@ -113,6 +113,8 @@ export function createSolver(spec,profile,fabric={}) {
   const from=p.slice(),emptyStats=contactStats()
   let collision=spec.tri?.length?createContact(spec,inv):null
   let edges=buffers(spec.links.length),multiple=false
+  const savedGuide=guide.slice()
+  let savedLengths=edges.current.slice()
   let drag=0,friction=0,gap=0,shaping=0,morphing=false
   let picked=-1,brush=[],pointer=[0,0,0]
 
@@ -136,7 +138,10 @@ export function createSolver(spec,profile,fabric={}) {
       if(regions[i]!==regions[0])multiple=true
     }
     const changed=edges.start.length!==next.links.length
-    if(changed)edges=buffers(next.links.length)
+    if(changed){
+      edges=buffers(next.links.length)
+      savedLengths=edges.current.slice()
+    }
     for(let q=0;q<next.links.length;q++){
       const link=next.links[q],i=link[0],j=link[1],kind=KIND[link[2]]
       if(!(i>=0&&i<n&&j>=0&&j<n&&Number.isInteger(i)&&Number.isInteger(j)&&Number.isInteger(kind)))
@@ -184,7 +189,12 @@ export function createSolver(spec,profile,fabric={}) {
       // mannequin. Test the carried deformation relative to the new fit.
       if(collision){
         collision.reset()
-        collision.solve(p,target,contact,gap*.30,collide)
+        if(collision.solve(p,target,contact,gap*.30,collide)===false){
+          // The new body has no usable previous space. Fit its supports
+          // before resuming, without carrying the rejected momentum.
+          v.fill(0)
+          collide()
+        }
       }
     }
     if(picked>=0)brush=falloff(picked)
@@ -306,8 +316,13 @@ export function createSolver(spec,profile,fabric={}) {
     }
   }
 
-  function integrate(h){
+  function integrate(h,split=false){
     if(collision)from.set(p)
+    const transitioning=morphing&&collision
+    if(transitioning){
+      savedGuide.set(guide)
+      savedLengths.set(edges.current)
+    }
     if(morphing)advanceFit(h)
     previous.set(p)
     const hh=h*h,decay=exp(-drag*h),scale=1/(3600*hh)
@@ -339,7 +354,24 @@ export function createSolver(spec,profile,fabric={}) {
     if(collision){
       // Fabric-to-fabric separation is smaller than the extra clearance
       // reserved for the interpolated mannequin surface.
-      collision.solve(p,from,contact,gap*.30,collide)
+      if(collision.solve(p,from,contact,gap*.30,collide)===false){
+        // Contacts can cascade along a densely folded hem. Retry the
+        // actual XPBD forces and fit change at a finer time scale instead
+        // of interpolating a path whose body projection failed.
+        if(transitioning){
+          guide.set(savedGuide)
+          edges.current.set(savedLengths)
+          morphing=true
+        }
+        if(!split){
+          integrate(h*.5,true)
+          integrate(h*.5,true)
+        }else{
+          // Only a still-blocked substep loses its attempted travel.
+          for(let a=0;a<v.length;a++)if(contact[(a/3)|0])v[a]*=.25
+        }
+        return
+      }
     }
 
     for(let i=0,a=0;i<n;i++,a+=3){
