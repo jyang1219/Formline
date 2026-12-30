@@ -46,7 +46,9 @@ export function mountStage(host,d,respond){
  const lower=d.kind==='pants',key=lighting(scene,lower?-93:-25,d.kind==='hoodie')
  let canvas=document.createElement('canvas'), renderer, gpu=false,dead=false
  try{
-  const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:false})
+  // Fitting paints only on demand. Retain the last frame when the browser
+  // composites a changed overlay while the next cut is still being solved.
+  const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true})
   if(gl){
    renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
    renderer.setClearColor(0,0)
@@ -54,7 +56,6 @@ export function mountStage(host,d,respond){
    renderer.shadowMap.type=T.PCFSoftShadowMap
    // Fixed studio lights see the same shape during a camera-only orbit.
    renderer.shadowMap.autoUpdate=false
-   renderer.setPixelRatio(min(2,window.devicePixelRatio||1))
    gpu=true
   }
  }catch{/* A CPU z-buffer is available on devices without WebGL2. */}
@@ -67,6 +68,19 @@ export function mountStage(host,d,respond){
  let width=1,height=1,yaw=.14,pitch=.043,view=defaultView,reportedZoom=1
  let nextFrame=0,quiet=0,steps=0,awake=true,visible=true,dirty=true,viewDirty=true,last=0
  let lastReport=0,info=false,intervals=[],solveTimes=[],sampleReady=false,lowerResolution=false
+ let paintedWidth=0,paintedHeight=0,paintedScale=0
+ function prepareCanvas(){
+  // Resizing clears the pixels immediately, even if assigning the same
+  // dimensions. Wait until a complete replacement is about to be drawn.
+  const density=min(2,window.devicePixelRatio||1)
+  const scale=gpu
+   ? lowerResolution&&width*height*density*density>680000?min(1.1,density):density
+   : lowerResolution?1:2
+  if(width===paintedWidth&&height===paintedHeight&&scale===paintedScale)return
+  if(gpu)renderer.setDrawingBufferSize(width,height,scale)
+  else renderer.setSize(width,height,lowerResolution)
+  paintedWidth=width;paintedHeight=height;paintedScale=scale
+ }
  function report(){
   if(!info)return
   const mean=arr=>arr.reduce((sum,x)=>sum+x,0)/Math.max(1,arr.length)
@@ -156,17 +170,14 @@ export function mountStage(host,d,respond){
    if(now-lastReport>350||!awake){report();lastReport=now}
   }
   const economy=awake&&intervals.length>=5&&intervals.slice(-5).reduce((a,x)=>a+x,0)>112
-  if(!awake&&lowerResolution||economy&&!lowerResolution){
-   lowerResolution=!!awake
-   if(gpu)renderer.setPixelRatio(min(lowerResolution?1.1:2,window.devicePixelRatio||1))
-   else renderer.setSize(width,height,lowerResolution)
-  }
+  lowerResolution=awake&&(economy||lowerResolution)
   if(dirty){
    outfit.update(cloth.positions,profile,!awake)
    if(gpu)renderer.shadowMap.needsUpdate=true
    framingOverflow();dirty=false
   }
   cameraPose()
+  prepareCanvas()
   renderer.render(scene,camera)
   anchor()
   viewDirty=false
@@ -180,7 +191,6 @@ export function mountStage(host,d,respond){
    const ratio=h/height
    view=transformView({...view,x:view.x*ratio,y:view.y*ratio},view.zoom,w,h)
    width=w;height=h
-   renderer.setSize(width,height,gpu?false:lowerResolution)
    request()
   }
  }
@@ -309,7 +319,7 @@ export function mountStage(host,d,respond){
   canvas.replaceWith(newer)
   canvas=newer;gpu=false;renderer=softwareRenderer(canvas)
   canvas.classList.toggle('grabbable',tool==='pull')
-  renderer.setSize(width,height)
+  paintedWidth=paintedHeight=paintedScale=0
   bind();request()
  }
  function bind(){

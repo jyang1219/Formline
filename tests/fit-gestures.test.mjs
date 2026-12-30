@@ -149,7 +149,7 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
  t.after(()=>hooks.deregister())
  const {mountStage}=await import('../src/fit3d/stage.js')
  const {create,stylesFor}=await import('../src/model.js')
- let frame,now=0,canvas
+ let frame,now=0,canvas,resize
  const observer=class {observe(){}disconnect(){}}
  const listeners={addEventListener(){},removeEventListener(){}}
  class Canvas{
@@ -168,7 +168,7 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
  const globals={
   window:listeners,
   document:{...listeners,createElement:()=>new Canvas(),hidden:false},
-  ResizeObserver:observer,IntersectionObserver:observer,
+  ResizeObserver:class extends observer{constructor(fn){super();resize=fn}},IntersectionObserver:observer,
   requestAnimationFrame(fn){frame=fn;return 1},
   cancelAnimationFrame(){frame=null}
  }
@@ -199,6 +199,18 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
   })
   try{
    draw()
+   // Assigning canvas.width wipes the previous garment. Layout changes
+   // between animation frames must leave that frame intact.
+   const initialWidth=canvas.width
+   assert.ok(initialWidth>0)
+   host.clientWidth=width+24
+   resize()
+   assert.equal(canvas.width,initialWidth)
+   draw()
+   assert.ok(canvas.width>initialWidth)
+   host.clientWidth=width
+   resize();draw()
+   assert.equal(canvas.width,initialWidth)
    send('pointerdown',1,x,y);send('pointerup',1,x,y)
    assert.equal(selected.length,1,kind)
    const target=selected[0]
