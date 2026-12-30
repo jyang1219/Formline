@@ -25,8 +25,9 @@
 .assist-prompts button:hover{border-color:#e88963;background:#fff6ef;color:#a53c17}
 .assist-install{font-size:12px;border:0;color:#645f59;padding:4px 0}
 .assist-preview{background:#faf9f7;border-radius:15px;border:1px solid #e6e2dd;overflow:hidden}
-.assist-visual{gap:14px;padding:13px}
-.assist-visual .picture{width:91px;height:114px;flex:none;border-radius:10px}
+.assist-preview+.assist-turn{margin-top:16px}
+.assist-visual{gap:14px;padding:12px}
+.assist-visual .picture{width:80px;height:100px;flex:none;border-radius:10px}
 .assist-visual>div:last-child{min-width:0}
 .assist-visual h3{font-size:15px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .assist-visual p{font-size:12px;color:#636260;margin:2px 0 6px}
@@ -34,7 +35,7 @@
 .assist-visual button,.assist-undo button{font-size:13px;font-weight:560;gap:5px;min-height:26px;color:#464344}
 .assist-visual button:hover,.assist-undo button:hover{color:var(--hot)}
 .assist-preview dl{font-size:13px;margin:0 14px;border-top:1px solid var(--border);padding:8px 0}
-.assist-preview dl>div{display:flex;gap:9px;justify-content:space-between;align-items:baseline;padding:4px 0}
+.assist-preview dl>div{display:flex;gap:9px;justify-content:space-between;align-items:baseline;padding:3px 0}
 .assist-preview dt{color:#646360;min-width:25%}
 .assist-preview dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;font-weight:560;overflow-wrap:anywhere;max-width:72%}
 .assist-preview dd span{color:#73726f;font-weight:430}

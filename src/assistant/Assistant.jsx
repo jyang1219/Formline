@@ -17,7 +17,9 @@ const stale=()=>t('The design changed since this preview. Please send the reques
 function Preview({change,cancel,commit,staleDraft}){
  const [original,compare]=useState(false)
  const {next,base,created,all}=change
- const rows=describeChanges(created?null:base,next,all)
+ const details=describeChanges(created?null:base,next,all)
+ // New previews already show the garment, size and color beside the picture.
+ const rows=created?details.slice(2):details
  const before=!created&&base
  const visible=original&&before?before:next
  return <section className="assist-preview" aria-label={t('Design preview','设计预览')}>
@@ -59,6 +61,10 @@ export function Assistant({active,close,d,page,go,exportPack,stages,home}){
  const append=(patch,key=id)=>write(all=>({...all,[key]:{...(all[key]||empty),...patch}}))
  const propose=entries=>entries.slice(-40)
  const previous=s.log.at(-1)
+ // Anchor the preview to the edit that produced it so later replies stay
+ // below it, even if the user asks questions before accepting the change.
+ const cardIndex=pending?s.log.findLastIndex(m=>m.preview):-1
+ const card=pending&&!busy?<Preview change={pending} cancel={()=>discard()} commit={()=>apply()} staleDraft={invalid}/>:null
  const suggestions=previous?.suggestions?.length?previous.suggestions:s.log.length?[]:suggestionsFor(d,page)
  const context=d?kindName(d.kind)+' · US '+d.size+' · '+stages[page-1]:t('Design workspace','设计工作台')
  useEffect(()=>{
@@ -144,7 +150,10 @@ export function Assistant({active,close,d,page,go,exportPack,stages,home}){
     const created=!!res.created||(!invalid&&pending?.created)||!d
     const next={...res,base:d,next:res.next,created,all:res.all||(!invalid&&pending?.all)}
     if(!created&&unchanged(next.next,d))return result(t('That brings you back to the original design.','这样就回到了原来的设计。'),{pending:null,memory})
-    return result(res.reply,{pending:next,memory})
+    const refining=!invalid&&pending&&!res.created
+    const edits=refining?describeChanges(current,res.next,res.all):[]
+    const reply=edits.length?edits.map(r=>r.label+' '+(r.from?r.from+' → ':'')+r.to).join('\n'):res.reply
+    return append({draft:'',pending:next,memory,log:propose([...incoming,{...system(reply),preview:true}])})
    }
    if(res.reply)return result(res.reply,{memory},res.suggestions)
    let response=''
@@ -186,11 +195,14 @@ export function Assistant({active,close,d,page,go,exportPack,stages,home}){
    {!s.log.length&&<div className="assist-welcome"><h3>{d?t('What would you change?','这款想怎么改？'):t('What are we making?','想做一件什么衣服？')}</h3>
     <p>{d?t('Ask about the fit, compare sizes or tell me what to adjust. You can review each edit first.','问我上身效果、对比尺码，或者直接告诉我怎么改。每次改动都可以先预览。'):
     t('Describe a T-shirt, hoodie, sweater or pair of pants. I’ll prepare a design you can try on and refine.','说一说你想要的 T 恤、卫衣、毛衣或裤子。我会先做出样衣预览，你可以边试边调。')}</p></div>}
-   {s.log.map((m,i)=><div key={i} className={'assist-turn '+m.role}>{m.role==='assistant'&&<IconSparkles size={16}/>}<p>{m.text}</p></div>)}
+   {cardIndex===-1&&card}
+   {s.log.map((m,i)=><React.Fragment key={i}>
+    <div className={'assist-turn '+m.role}>{m.role==='assistant'&&<IconSparkles size={16}/>}<p>{m.text}</p></div>
+    {i===cardIndex&&card}
+   </React.Fragment>)}
    {busy&&<div className="assist-turn assistant" role="status"><IconLoader2 size={16}/>{t('Thinking…','思考中…')}</div>}
    {!busy&&suggestions.length>0&&<div className="assist-prompts">{suggestions.map(q=><button key={q} type="button" onClick={()=>send(q)}>{q}</button>)}</div>}
    {!s.log.length&&lang()==='en'&&['downloadable','downloading'].includes(native)&&<button className="assist-install" disabled={progress!==null} onClick={install}><IconDownload size={14}/>{progress===null?'Install optional on-device AI for design advice':Math.round(progress*100)+'%'}</button>}
-   {pending&&!busy&&<Preview key={s.log.length} change={pending} cancel={()=>discard()} commit={()=>apply()} staleDraft={invalid}/>}
   </div>
   <div className="assist-bottom">
    {(canUndo||canRedo)&&!pending&&<div className="assist-undo">
