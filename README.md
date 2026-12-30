@@ -1,0 +1,53 @@
+# Formline
+
+[中文说明](README.zh-CN.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+Formline is a browser-based garment design workspace. It takes a design brief through pattern editing, live 3D fitting and preparation of sample files for a patternmaker.
+
+| T-shirt | Hoodie | Pants | Sweater |
+| --- | --- | --- | --- |
+| ![T-shirt](docs/tee.jpg) | ![Hoodie](docs/hoodie.jpg) | ![Pants](docs/pants.jpg) | ![Sweater](docs/sweater.jpg) |
+
+*Size M examples rendered by Formline from the built-in garment templates.*
+
+## Workflow
+
+1. **Design** — describe a garment in English or Chinese. The brief parser selects from three templates per garment and reads supported measurements.
+2. **Pattern** — edit the 2D pieces and compare them with the dressed 3D form. Enter absolute measurements or adjustments such as `+1` or `-1/4`. Apply changes to one size or the whole size range.
+3. **Fabric** — select material, weight and color. Review estimated fabric use and cost.
+4. **Fitting** — switch between US XXS and XXXL on the same form. Adjust chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric.
+5. **Studio** — select an angle and aspect ratio. Hoodie studio images use reference photography-style illustrations. The other garments use the current 3D model.
+6. **Production** — export a ZIP with a five-page PDF tech pack, size and bill-of-materials CSV files, DXF patterns in millimeters and a JPG.
+
+The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
+
+## Local development
+
+Tested with Node.js 24 and npm 11. Run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. To build the static app, run `npm run build`. The browser entry point is `dist/client/index.html`. For a self-contained offline HTML file, run `npm run build:offline` and open `standalone/index.html`.
+
+## Verification
+
+| Command | Checks |
+| --- | --- |
+| `npm test` | Builds the app and runs the full automated test suite |
+| `npm run test:stress` | Runs the suite with extended cloth contact scenarios covering 1,300 frames |
+| `npm run check:fit` | Checks 306 initial configurations and 600 additional frames across the solver and the displayed garment mesh |
+
+See [the solver](src/fit3d/solver.js), [continuous contact detection](src/fit3d/contact.js), [the worker bridge](src/fit3d/stream.js), [the independent mesh checks](scripts/check-drape.mjs) and [the tech pack exporter](src/pack.js).
+
+## Accuracy and scope
+
+The browser solver uses measured dimensions to construct a pre-arranged mesh and steps it with position constraints and continuous collision checks. It can limit local movement under strong contact. A Web Worker handles the simulation when available. WebGL2 and a CPU renderer are supported.
+
+Fabric coefficients are estimates. Pockets and embroidery follow the front panel. Sweaters use cut knit panels. The tests cover selected configurations and motions. Extreme folds can still intersect. Validate material properties, grading, seam allowances and fit on a physical sample before cutting production fabric.
+
+## Source availability
+
+This repository is public for inspection. **No open-source license is granted for Formline's original code or assets.** Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).

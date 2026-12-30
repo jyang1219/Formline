@@ -1,0 +1,58 @@
+import * as T from '../native/three.module.js'
+import {createBody} from './body.js'
+import {garmentSpec} from './garment.js'
+import {createSolver} from './solver.js'
+import {garmentSurface} from './surface.js'
+import {softwareRenderer} from './software.js'
+
+const drapes=new Map(), photos=new Map()
+const later=()=>new Promise(done=>setTimeout(done,0))
+export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
+export const photoKey=(d,view,ratio)=>JSON.stringify([drapeKey(d),d.color,d.pocket,d.embroidery,view,ratio])
+function cached(map,key,count,create){
+ if(!map.has(key)){
+  if(map.size>=count)map.delete(map.keys().next().value)
+  map.set(key,create().catch(error=>{map.delete(key);throw error}))
+ }
+ return map.get(key)
+}
+async function settle(spec,profile,d){
+ const solver=createSolver(spec,profile,d)
+ let last=performance.now(),still=0
+ for(let i=0;i<68&&still<6;i++){
+  still=solver.step(1/60)<.009?still+1:0
+  if(performance.now()-last>10){await later();last=performance.now()}
+ }
+ return solver.positions
+}
+export function garmentPhoto(d,view=0,ratio='4:5'){
+ return cached(photos,photoKey(d,view,ratio),16,async()=>{
+  await later()
+  const {group,profile}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
+  const spec=garmentSpec(d,profile)
+  const p=await cached(drapes,drapeKey(d),8,()=>settle(spec,profile,d))
+  await later()
+  const scene=new T.Scene(),outfit=garmentSurface(spec,d)
+  outfit.update(p,profile,true)
+  scene.add(outfit.group)
+  if(view!==4)scene.add(group)
+  const [w,h]=ratio.split(':').map(Number),aspect=w/h
+  const camera=new T.OrthographicCamera(-50,50,65,-65,1,700)
+  const box=new T.Box3().setFromObject(outfit.main,true)
+  const center=box.getCenter(new T.Vector3()),extent=box.getSize(new T.Vector3())
+  const yaw=[0,.72,Math.PI,Math.PI/2,0][view]||0
+  const y=view===4?center.y:d.kind==='pants'?-93:Math.min(-25, (box.min.y+29)/2)
+  const height=Math.max((extent.x+5)*1.11/aspect,view===4?extent.y*1.16:d.kind==='pants'?Math.max(135,2*(y-box.min.y)+12):2*(33-y)+5)
+  camera.left=-height*aspect/2;camera.right=-camera.left
+  camera.top=height/2;camera.bottom=-camera.top
+  camera.position.set(Math.sin(yaw)*250,y+8,Math.cos(yaw)*250)
+  camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  const canvas=document.createElement('canvas'),renderer=softwareRenderer(canvas)
+  renderer.setSize(950*aspect,950);renderer.render(scene,camera)
+  const ctx=canvas.getContext('2d'),bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height)
+  bg.addColorStop(0,'#efedeb');bg.addColorStop(1,'#dfdddb')
+  ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.globalCompositeOperation='source-over'
+  return canvas
+ })
+}

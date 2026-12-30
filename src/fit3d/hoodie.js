@@ -1,0 +1,226 @@
+import {buildHood} from './hood.js'
+// Sewn, pre-arranged garment in cm. Vertex identities and seam connectivity
+// stay fixed while garment measurements change. +Y up, +Z front.
+const {PI,cos,sin,abs,max,min,hypot,pow}=Math
+const TAU=PI*2
+const lerp=(a,b,t)=>a+(b-a)*t
+const sat=t=>min(1,max(t,0))
+const smooth=t=>(t=sat(t),t*t*(3-2*t))
+const sequence=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
+const N=48,S=32
+
+export function hoodieSpec(d,profile){
+ const m=d.dims,tee=d.kind==='tee',crew=tee||d.kind==='sweater'
+ const trim=tee?2:m.band
+ const xyz=[],pins=[],regions=[],links=[],tri=[],fields=[],tone=[],rib=[],paths=[]
+ function point(x,y,z,fix,area,light=1,knit=0){
+  const i=pins.length
+  xyz.push(x,y,z)
+  pins.push(fix);regions.push(area);tone.push(light);rib.push(knit)
+  return i
+ }
+ const xyzAt=i=>xyz.slice(i*3,i*3+3)
+ const grid=(rows,reg,part)=>{
+  const n=rows[0].length
+  for(let r=0;r<rows.length;r++)for(let j=0;j<n;j++){
+   const i=rows[r][j],k=(j+1)%n,l=(j+2)%n
+   if(i<0)continue
+   const b=rows[r][k],c=rows[r+1]?.[j],e=rows[r+1]?.[k]
+   if(b>=0&&!(reg===2?r===rows.length-1:r===0&&reg))links.push([i,b,'stretch'])
+   if(c>=0)links.push([i,c,'stretch'])
+   if(b>=0&&c>=0&&e>=0){
+    links.push([i,e,'shear'],[b,c,'shear'])
+    if(reg===-1)tri.push(i,b,c,b,e,c)
+    // Follow the convex deltoid with mirror-symmetric diagonals. The
+    // opposite chord cuts across the arm on wide dropped shoulders.
+    else if(!reg&&r===top-1&&j%24>=8&&j%24<12)tri.push(i,c,e,i,e,b)
+    else tri.push(i,c,b,b,c,e)
+    const f=part(r,j)
+    fields.push(f,f)
+   }
+   if(b>=0&&rows[r][l]>=0)links.push([i,rows[r][l],'bend'])
+   if(c>=0&&rows[r+2]?.[j]>=0)links.push([i,rows[r+2][j],'bend'])
+  }
+ }
+ const ease=m.chest-profile.chest
+ const looseness=sat((ease+4)/31)
+ const supple=[.82,1.07,.86,.98,1.12,.99,.74][d.mat]??1
+ const soft=supple*min(1.24,max(.72,1-(d.weight-345)/680))
+ const chestZ=max(13.9,m.chest*.133,profile.section(-19)[1]+1.68)
+ const shoulderEnd=max(profile.shoulder+2.6,min(m.shoulder*.5,profile.shoulder+10))
+ const extra=max(0,m.shoulder*.5-shoulderEnd)
+ const drop=3.9+max(-1.5,(m.shoulder*.5-profile.shoulder-4)*.38)+.22*extra
+ const under=max(drop+8,24.4,min(m.length*.43,24+(m.chest-120)*.106,tee?drop+m.sleeve*.82:Infinity))
+ const armZ=max(profile.arm(.17,1)[3]+.7,min(chestZ*.72,14.2))
+ const pit=profile.arm(sat((under-5)/57),1)
+ const inner=pit[0]-pit[3]-.88
+ const clearance=y=>{
+  const a=profile.arm(sat((-y-5)/57),1)
+  return a[0]-a[3]-.95-1.6*smooth((-y-25)/12)
+ }
+ const ribHeight=tee?m.band:2.45
+ const neckX=crew?max(7.2,.5*m.neck)+ribHeight*.72:max(8.75,profile.section(0)[0]+1.25)
+ const neckZ=crew?max(8,.43*m.neck)+ribHeight*.57:max(8.4,profile.section(0)[1]+1.1)
+ // The rib tape lies almost flat over each shoulder and stands up
+ // progressively around the front. Fit the first frame as well as the
+ // settled one, before the asynchronous solver delivers its first pose.
+ function supportNeck(p){
+  const [x,z,o]=profile.section(p[1]-.38)
+  const f=hypot(p[0]/(x+.61),(p[2]-o)/(z+.61))
+  if(f<1){
+   p[0]/=f
+   p[2]=o+(p[2]-o)/f
+  }
+  return p
+ }
+ const top=4,bottom=10,waist=26,last=29
+ // Both armholes have 32 vertices. Each sleeve starts with these actual
+ // indices, so a moving shoulder cannot split away from the body panel.
+ function rim(a,side){
+  const c=cos(a),s=sin(a)
+  const x=lerp(inner,shoulderEnd,(c+1)*.5)-s*s*2.35
+  return [side*x,lerp(-under,-drop,(c+1)*.5),-armZ*s+.15]
+ }
+ const torso=sequence(last+1,r=>sequence(N,j=>{
+  const th=TAU*j/N,st=sin(th),ct=cos(th)
+  const nearSide=j<=24?j-12:36-j,off=abs(nearSide),sgn=j<=24?1:-1
+  if(r>top&&r<bottom&&off<5)return -1
+  const neckY=crew?.37-5.95*max(0,ct)**1.5-1.7*min(0,ct)**2:1.15-max(0,ct)*6.1+min(ct,0)*.22
+  const collar=[st*neckX,neckY,ct*neckZ-.15]
+  if(crew)supportNeck(collar)
+  let p,fix=.01,ao=1,knit=0
+  function chestRow(row){
+   const t=(row-top)/(bottom-top)
+   if(off<=5){
+    const k=off===5?Math.sign(nearSide)*(5+row-top):row===top?nearSide:(nearSide>=0?16-nearSide:-16-nearSide)
+    return rim(k*TAU/S,sgn)
+   }
+   const [ex,ey,ez]=rim(Math.sign(nearSide)*(5+row-top)*TAU/S,sgn)
+   const f=(12-off)/7
+   const depth=chestZ*(.84+.16*smooth(t))+.4
+   return [ex*sin(f*1.11)/sin(1.11),lerp(lerp(-10.4,-under,t),ey,f*f),lerp(ct>0?depth:-depth+.9,ez,f*f)]
+  }
+  if(r<=top){
+   const t=r/top,v=chestRow(top)
+   p=collar.map((z,i)=>lerp(z,v[i],t))
+   p[1]+=sin(t*PI)*(crew?.79+.23*abs(st):1.25+abs(st)*.6)
+   p[2]+=sin(t*PI)*ct*2.0
+   // Follow the slope above the shoulder cap, including clearance
+   // for chordal interpolation between contact particles.
+   if(r>0){
+    const u=abs(p[0])/profile.shoulder
+    const bridge=.89-1.80*max(0,u-.48)-.087*p[2]**2-12.0*max(0,u-1.09)
+    p[1]=max(p[1],bridge)
+   }
+   fix=r===0?1:r===1?.58:r===2?.24:r===3?.14:.07
+   ao=.76+.24*t
+  }else if(r<=bottom){
+   p=chestRow(r)
+   fix=.035
+   ao=1-.21*pow(abs(st),5)
+  }else{
+   const t=min(1,(r-bottom)/(waist-bottom)), rb=max(0,(r-waist)/(last-waist))
+   const circ=lerp(m.chest,m.hem,smooth((t-.1)/.86))
+   const shape=1-.035*sin(t*PI)+.021*sin(t*PI*3)
+   const gather=smooth((t-.85)/.17)
+   const scale=tee?shape+.006*rb:shape*(1-.09*gather-.05*min(1,rb*3))
+   const rx=circ*.182*scale,rz=circ*.133*scale
+   const flare=(.17+.95*looseness)*soft
+   const crease=flare*(.5*sin(7*th+1.3*t)+.46*cos(10*th-.5+2.8*t)+.24*sin(14*th+3.9*t))
+   const ripple=sin(th*3+t*22+1.2*sin(th*5))*.52+sin(th*2-t*28)*.45
+   const fold=(crease*(1.18-t*.4)+ripple*(.35+.94*t*t)*soft)*(1-rb*.8)
+   const h=lerp(-under,-m.length+trim,t)-rb*trim
+   const fall=(.15*cos(2*th)+.42*sin(3*th+.8)+.23*sin(6*th+t*4))*(1-.63*rb)
+   const [bodyX,bodyZ]=profile.section(h)
+   const confined=min(max(bodyX+.37,rx+fold),clearance(h)+.13*fold)
+   const excess=max(0,rx+fold-confined)
+   const pt=[confined*st,h+fall,.32+(max(bodyZ+.37,rz+fold)+excess*(.18+.2*sin(th*2)**2))*ct]
+   const a=chestRow(bottom)
+   p=pt.map((z,i)=>lerp(a[i],z,i===1?min(1,t*5):smooth(t*4.5)))
+   fix=.009+rb*.026
+   ao=1-.17*pow(abs(st),4)*(1-t)+.02*cos(4*th)
+   if(r>=waist){ao=r===waist?(tee?.87:.70):(tee?.97:.87);knit=tee?0:1}
+  }
+  return point(...p,fix,0,ao,knit)
+ }))
+ grid(torso,0,(r,j)=>r<4?'shoulder':r<13?'chest':r>=waist&&!tee?'band':r>=waist-3?'hem':'length')
+ paths.push({ids:torso[waist],type:tee?'seam':'rib',closed:true},{ids:torso[last],type:'edge',closed:true})
+ const sleeves=[]
+ for(const side of [-1,1]){
+  const seam=sequence(S,i=>{
+   const a=i-5
+   let r,j
+   if(a<=5){r=top;j=a}
+   else if(a<=11){r=top+(a-5);j=5}
+   else if(a<=21){r=bottom;j=16-a}
+   else {r=bottom-(a-21);j=-5}
+   return torso[r][side===1?12+j:36-j]
+  })
+  const wrist=tee?9:18,edge=tee?11:21
+  const arm=[seam]
+  // The wrist arrests an elastic cuff. Surplus sleeve length stacks
+  // above it, then crosses the hand for intentionally long sleeves.
+  const slack=max(0,min(8,(drop+m.sleeve)-64.7))
+  const finish=drop+m.sleeve-(tee?1.11:3.2)-.62*slack
+  // A cropped sleeve still has to turn below the axilla. Limit the slope
+  // of the interpolation so adjacent rows do not reverse on that turn.
+  const tilt=max(tee?4.45:.82,under+trim+(tee?6:12)-finish)
+  const slope=max(1,min(2.55,(finish-trim-drop-12)/max(1,under-drop-tilt)))
+  const sleeveR=max(6.4,min(10.8,m.chest*.036+3.7))
+  for(let r=1;r<=edge;r++){
+   const t=min(1,r/wrist), rb=max(0,(r-wrist)/(edge-wrist))
+   arm.push(sequence(S,j=>{
+    const a=(j-5)*TAU/S,c=cos(a),s=sin(a), start=xyzAt(seam[j])
+    const y=tee?
+     lerp(start[1],-finish+trim-(1-c)*.5*tilt,t)-trim*rb:
+     lerp(-drop,-finish+trim,t)-trim*rb-(1-c)*lerp((under-drop)/2,tilt*.5,1-pow(1-t,slope))
+    const armT=sat((-y-5)/57)
+    const [ax,,az,rad]=profile.arm(armT,side)
+    const fabricWidth=lerp(sleeveR,tee?m.cuff/PI+.37:m.cuff*.54+.8,smooth(t*.96))
+    const bunch=smooth((t-.81)/.20)
+    const close=max(0,(r-wrist+1)/2)
+    const palm=smooth((-y-62)/6)
+    const rr=tee?max(rad+.71,fabricWidth):lerp(max(rad+.85,fabricWidth),max(rad+.55+palm*1.1,m.cuff/PI+.43)+.06*(m.cuff-10),sat(close))
+    const detail=soft*(tee?.64:1)*(1+.16*slack*sin(t*PI)**2)*(.38*sin(4*a+t*8)+.30*cos(6*a-3*t)+(.43+.26*t)*sin(t*23+a*1.6+.5*sin(2*a))+.22*sin(39*t+3*a))
+    const width=rr+(detail*(1-bunch*.82)+.34*sin(PI*t))*(1-rb)
+    // The inside sleeve is compressed at the armpit. Its spare cloth
+    // is displaced to front/back instead of moving the entire sleeve.
+    const relax=smooth((t-.41)/.4)
+    const squeeze=smooth((.28-c)/1.22)*(1-relax)
+    const room=lerp(width,min(width,rad+.55),squeeze)
+    const cx=abs(ax)+.55+.36*(1-relax)-palm*1.22
+    const goal=[side*(cx+room*c),y+(tee?.11:.34)*sin(3*a+t*9)*(1-rb),az-(width+.5*squeeze)*s+.16+palm*.95]
+    const fade=1-pow(1-min(1,t*2.95),1.8)
+    const p=goal.map((n,k)=>k===1?lerp(start[k],n,min(1,.58+fade)):lerp(start[k],n,tee?smooth(t*1.23):fade))
+    // Allocate the compressed side panel and the inner sleeve distinct
+    // slots between the arm and torso. The gap opens gradually from their
+    // common seam. Surplus cloth is carried in the front and back folds.
+    const limit=clearance(p[1])+1.28*min(1,r/2)+.75*(1+c)
+    const margin=smooth((.22-c)/.61)*min(1,r/1.4)
+    p[0]=side*lerp(abs(p[0]),max(limit,abs(p[0])),margin)
+    const occlude=1-.17*pow(max(0,-c),2)*(1-t*.5)
+    return point(...p,.012+.045*bunch,side,occlude*(r===wrist?(tee?.9:.69):r>wrist?(tee?.96:.86):1),r>=wrist&&!tee?1:0)
+   }))
+  }
+  grid(arm,side,r=>r>=wrist?'cuff':'sleeve')
+  sleeves.push(arm)
+  for(const [r,type] of [[0,'seam'],[wrist,tee?'seam':'rib'],[edge,'edge']])paths.push({ids:arm[r],closed:true,type})
+ }
+ const collar=[]
+ if(crew){
+  // The rib trim has a shared neckline and its own raised folded edge.
+  const rows=sequence(3,q=>sequence(N,j=>{
+   const u=1-q/3,[x,y,z]=xyzAt(torso[0][j])
+   const v=cos(j*TAU/N)
+   const dz=ribHeight*(.75-.5*max(0,v))
+   const ix=x*(1-u*ribHeight*.72/neckX),iz=z*(1-u*dz/neckZ)
+   const iy=y+u*ribHeight*(.14+.69*max(0,v)**1.25-.15*min(0,v))
+   return point(...supportNeck([ix,iy,iz]),.81,0,q===0?.93:q===1?1:.91,1)
+  }))
+  collar.push(...rows,torso[0])
+  grid(collar,2,r=>tee&&r>0?'band':'neck')
+  paths.push({ids:collar[0],type:'edge',closed:true},{ids:torso[0],type:'rib',closed:true})
+ }
+ const hood=crew?[]:buildHood({d,m,profile,xyz,xyzAt,pins,regions,links,tri,fields,tone,rib,paths,torso,sleeves,point,grid,neckX,neckZ,chestZ})
+ return {rest:new Float32Array(xyz),pins:new Float32Array(pins),regions:new Int8Array(regions),links,tri:new Uint16Array(tri),fields,tone,rib,torso,sleeves,hood,paths,collar,kind:d.kind||'hoodie'}
+}

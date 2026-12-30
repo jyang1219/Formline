@@ -1,0 +1,125 @@
+import React,{useState,useEffect,useRef} from 'react'
+import {IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,IconCheck,IconDeviceFloppy,IconBook2,IconPlus,IconDownload,IconFolder,IconChevronLeft,IconEdit,IconPhoto,IconScissors,IconShirt,IconCamera,IconFileText,IconStack2} from '@tabler/icons-react'
+import {Brand,Modal,IB} from './kit'
+import {Home,Library,Plans,Materials} from './Collection'
+import {Editor} from './Editor'
+import {Fitting,Photo} from './Look'
+import {Production,ExportDialog} from './Production'
+import {create,sample,migrate,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
+import {t,lang,unit,setLanguage,setUnit} from './i18n'
+const stagesZh=['设计方案','纸样制版','面料','试穿','摄影棚','生产资料']
+const guidesZh=['用文字描述想法，选择服装品类与尺码。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
+const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
+const guideIcons=[IconPhoto,IconScissors,IconStack2,IconShirt,IconCamera,IconFileText]
+const panels=[Plans,Editor,Materials,Fitting,Photo,Production]
+const storeKey='formline-v01-local-flow'
+function records(){
+ try{return JSON.parse(localStorage.getItem(storeKey)||'[]').filter(d=>d.dims&&d.id).map(migrate)}catch{return []}
+}
+const parse=()=>location.hash.slice(1).split('/')
+const step=(raw,p)=>/^[1-6]$/.test(raw)?Number(raw):p.stage
+export function App(){
+ const [,refresh]=useState(0)
+ const stages=t(['Design','Pattern','Fabric','Fitting','Studio','Production'],stagesZh)
+ const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
+ const guides=t(['Describe a garment or choose a starting style and size.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
+ const [saved,setSaved]=useState(records)
+ const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||null)
+ const [page,view]=useState(()=>d?step(parse()[1],d):({projects:-1,materials:-2}[parse()[0]]||0))
+ const [modal,pop]=useState(''),[msg,say]=useState(''),[title,rename]=useState(''),[ok,flag]=useState(true)
+ const [chosenSize,chooseSize]=useState(null)
+ const [draft,type]=useState(sample),[ref,attach]=useState(''),[gen,bump]=useState(0)
+ const timer=useRef()
+ const toast=t=>{say(t);clearTimeout(timer.current);timer.current=setTimeout(()=>say(''),2700)}
+ const pending=useRef(null)
+ function persist(){
+   const batch=pending.current
+   if(!batch)return
+   clearTimeout(batch.timer);pending.current=null
+   try{localStorage.setItem(storeKey,JSON.stringify(batch.list));flag(true)}catch{flag(false)}
+ }
+ function store(list){
+   setSaved(list)
+   if(pending.current)clearTimeout(pending.current.timer)
+   pending.current={list,timer:setTimeout(persist,140)}
+ }
+ useEffect(()=>{
+  window.addEventListener('pagehide',persist)
+  document.addEventListener('visibilitychange',persist)
+  return ()=>{window.removeEventListener('pagehide',persist);document.removeEventListener('visibilitychange',persist);persist()}
+ },[])
+ useEffect(()=>{if(d)store([d,...saved.filter(a=>a.id!==d.id)])},[d])
+ useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)
+  pop('');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
+  else view(id==='projects'?-1:id==='materials'?-2:0)
+ };window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back)},[saved])
+ useEffect(()=>{document.title=page>0?stages[page-1]+' · '+d.name+' — Formline':t('Formline · From idea to garment','Formline · 从灵感到成衣');window.scrollTo(0,0)},[page,d?.name,lang()])
+ function go(n,project=d){
+  pop('')
+  if(n>0&&!project)return
+  const hash=n>0?project.id+'/'+n:n===-1?'projects':n===-2?'materials':'home'
+  if(location.hash!=='#'+hash){
+   try{history.pushState(null,'','#'+hash)}catch{ /* file viewer with restricted history */ }
+  }
+  if(n>0)set({...project,stage:n,updated:Date.now()})
+  view(n);say('')
+ }
+ const update=patch=>set(prev=>{
+   const bodyCustom=patch.body!==undefined&&patch.bodyCustom===undefined&&patch.size===undefined?{bodyCustom:true}:{}
+   return {...prev,...patch,...bodyCustom,updated:Date.now()}
+ })
+ function switchKind(kind){
+  if(kind===d.kind)return
+  const family=d.family||d.id
+  const existing=saved.find(p=>p.kind===kind&&(p.family||p.id)===family)
+  if(existing){go(page,existing);return}
+  const p=create(stylesFor(kind)[0].text,'',d.size),ref=usSizes[recommend(d.body)||d.size]
+  go(page,{...p,family,body:d.body,bodyCustom:d.bodyCustom,bodyWaist:d.bodyWaist??ref.waist,bodyHip:d.bodyHip??ref.hip})
+ }
+ const setSize=(size,body)=>{
+  const values=Number.isFinite(body)?{[d.kind==='pants'?'bodyWaist':'body']:body}:body
+  if(size===d.size&&!values)return
+  const next=forSize(values?{...d,...values,bodyCustom:true}:d,size)
+  if(d.sizes.length===1)next.sizes=[size]
+  update(next)
+ }
+ function toggleLanguage(){
+   setLanguage(t('zh','en'))
+   type(localizedBrief)
+   setSaved(list=>list.map(localizedProject))
+   set(prev=>prev?localizedProject(prev):null)
+   say('')
+   refresh(x=>x+1)
+ }
+ const start=(text,img='',mat=null,size)=>{const p=create(text.trim()||sample,img,size);go(1,mat===null?p:{...p,...mat})}
+ function fresh(){chooseSize(null);type('');attach('');bump(a=>a+1);go(0);requestAnimationFrame(()=>document.querySelector('.compose textarea')?.focus())}
+ const shared={d,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ const close=()=>pop('')
+ const inApp=page>0,Screen=panels[page-1]
+ return <>
+ <header className={inApp?'head in':'head homehead'}>
+  <div className="headstart"><Brand home={()=>go(0)} compact={inApp}/>
+   {inApp&&<><span className="vline"/><button className="projname" onClick={()=>{rename(d.name);pop('rename')}}><span>{d.name}</span><IconChevronDown size={15}/></button></>}
+  </div>
+  {inApp?<nav className="steps">{stages.map((k,i)=><button key={i} className={page===i+1?'active':''} onClick={()=>go(i+1)}>{k}</button>)}</nav>:
+    <nav className="hnav"><button className={!page?'active':''} onClick={()=>go(0)}>{t("Design","设计首页")}</button><button className={page===-1?'active':''} onClick={()=>go(-1)}>{t("Projects","我的项目")}</button><button className={page===-2?'active':''} onClick={()=>go(-2)}>{t("Fabric library","面料库")}</button></nav>}
+  <div className="headend">
+   {page===3&&<select aria-label={t('Sample size','样衣尺码')} className="headsize" value={d.size} onChange={e=>setSize(e.target.value)}>{allSizes.map(s=><option value={s} key={s}>US {s}</option>)}</select>}
+   <div className="prefs">
+    <button className="unitbtn" aria-label={unit()==='in'?t('Switch to centimeters','切换为厘米'):t('Switch to inches','切换为英寸')} title={t('Switch units','切换单位')} onClick={()=>{setUnit(unit()==='in'?'cm':'in');refresh(x=>x+1)}}><span className={unit()==='in'?'on':''}>in</span><small>/</small><span className={unit()==='cm'?'on':''}>cm</span></button>
+    <button className="langbtn" aria-label={t('Switch to Chinese','切换为英文')} title={t('Switch to Chinese','切换为英文')} onClick={toggleLanguage}><IconWorld size={17}/>{t('中文','EN')}</button>
+   </div>
+   {inApp?<><IB className="back" label={page===1?t('Back to home','返回首页'):t('Previous step','上一步')} icon={IconChevronLeft} onClick={()=>go(page-1)}/><button className="btn primary next" onClick={()=>page===6?pop('export'):go(page+1)}>{page===6&&<IconDownload size={17}/>}{next[page-1]}{page!==6&&<IconArrowRight size={17}/>}</button></>:
+    <><button className="guide" onClick={()=>pop('guide')} title={t('Workflow guide','流程指南')}><IconBook2 size={19}/><span>{t('Guide','流程指南')}</span></button><button className="btn dark new" aria-label={t("New project","新建项目")} onClick={fresh}><IconPlus size={17}/><span>{t('New project','新建项目')}</span></button></>}
+  </div>
+ </header>
+ {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id));if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
+ {inApp&&<div className="footer"><button onClick={()=>go(-1)}><IconFolder size={15}/>{d.code}</button><span>{page} / 6　{stages[page-1]}</span><div/><span className={!ok?'issue':''}>{ok?<IconCheck size={14}/>:null}{ok?t('Saved in this browser','已保存在此浏览器'):t('Storage full. Session only.','存储空间不足，仅本次有效')}</span><button onClick={()=>pop('guide')}><IconBook2 size={14}/> {t("Guide","流程指南")}</button></div>}
+ {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('The pattern and fitting views simulate cloth on your device. Studio photos are references. Check the fit on a physical sample before production. Projects stay in this browser.','纸样与试穿页面在本机进行布料仿真。摄影棚照片仅作参考，投产前需实物打样核对。项目保存在当前浏览器。')}</p></Modal>}
+ {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>
+ <div className="formfield"><label>{t('Style name','款式名称')}</label><input className="field" autoFocus maxLength={64} value={title} onChange={e=>rename(e.target.value)}/></div>
+ <div className="dialogbtn"><button type="button" className="btn" onClick={()=>go(-1)}><IconFolder size={17}/>{t('Projects','我的项目')}</button><button disabled={!title.trim()} className="btn primary"><IconDeviceFloppy size={17}/>{t('Save','保存')}</button></div></form></Modal>}
+ {modal==='export'&&<ExportDialog {...shared} close={close}/>}
+ {msg&&<div role="status" className="toast">{msg}</div>}
+ </>
+}

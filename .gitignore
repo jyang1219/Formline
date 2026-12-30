@@ -1,0 +1,32 @@
+# Local dependencies, generated bundles and reports
+node_modules/
+dist/
+standalone/
+coverage/
+.vite/
+*.log
+*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/
+# Local project and export data
+qa/
+delivery/
+*.zip
+*.pdf
+*.dxf
+*.csv
+*.png
+*.mov
+*.mp4
+# Credentials and local tooling
+.env
+.env.*
+!.env.example
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
+.openai/*
+!.openai/hosting.json
