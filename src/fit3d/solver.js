@@ -1,8 +1,9 @@
+import {panelMetric,panelResponse} from './panel-metric.js'
 import {fabricResponse} from './calibration.js'
 import {createContact,contactStats,sameTopology} from "./contact.js"
-// Fitted garments, world cm, +Y up. The fitted shape provides the material
-// metric and soft attachments. Positions, velocities and constraints live
-// independently of Three.js. One solver instance owns one persistent mesh.
+// Fitted garments, world cm, +Y up. Flat panels supply grain and stitch lengths.
+// The fitted shape provides soft attachments and an initial arrangement.
+// Each solver owns one persistent mesh, independent of Three.js.
 const {min,max,sqrt,exp,imul,floor} = Math
 const clamp = (x,a,b) => min(b,max(a,x))
 const GRAVITY = 981
@@ -144,24 +145,28 @@ export function createSolver(spec,profile,fabric={}) {
       edges=buffers(next.links.length)
       savedLengths=edges.current.slice()
     }
+    const metric=panelMetric(next,fabric),edge={}
     for(let q=0;q<next.links.length;q++){
       const link=next.links[q],i=link[0],j=link[1],kind=KIND[link[2]]
       if(!(i>=0&&i<n&&j>=0&&j<n&&Number.isInteger(i)&&Number.isInteger(j)&&Number.isInteger(kind)))
         throw new RangeError('Invalid cloth link')
       const a=i*3,b=j*3
-      const length=link[3]??distance(target,a,b)
+      let length=link[3]??distance(target,a,b)
       if(!Number.isFinite(length)||length<0)throw new RangeError('Invalid rest length')
-      if(first)edges.current[q]=length
-      else if(changed||edges.start[q]!==a||edges.end[q]!==b)edges.current[q]=distance(guide,a,b)
-      edges.start[q]=a;edges.end[q]=b
-      edges.goal[q]=length
       let value=alpha[kind]
-      if(kind===KIND.bend&&measured.grain!==1&&length>1e-5){
+      if(metric&&link[3]==null&&kind!==KIND.seam&&length>1e-5&&metric(i,j,edge)){
+        length=panelResponse(edge,link[2],length,fabric.mat,measured.grain)
+        value*=edge.compliance
+      }else if(kind===KIND.bend&&measured.grain!==1&&length>1e-5){
         // Use the rest-space grain; this direction is never taken from a
         // rotated or folded frame. Bias the two axes with reciprocal gains.
         const vertical=min(1,((target[a+1]-target[b+1])/length)**2)
         value*=measured.grain**(.5-vertical)
       }
+      if(first)edges.current[q]=length
+      else if(changed||edges.start[q]!==a||edges.end[q]!==b)edges.current[q]=distance(guide,a,b)
+      edges.start[q]=a;edges.end[q]=b
+      edges.goal[q]=length
       edges.compliance[q]=value
     }
     morphing=!first

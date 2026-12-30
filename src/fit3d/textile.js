@@ -64,6 +64,12 @@ const weave=`
  float ribMask = smoothstep(.25,.88,ribData.x);
  float ribDetail = .193*ribTone*(1.-smoothstep(.23,.54,ribSpan));
  diffuseColor.rgb *= 1.0 + mix(yarnTone,ribDetail+.22*yarnTone,ribMask);
+ float footprint = max(.045, .62*fwidth(seamDistance));
+ float ridge = abs(seamDistance-.34);
+ float purl = 1.0-smoothstep(.0,footprint+.047,ridge);
+ float groove = 1.0-smoothstep(.0,footprint+.11,abs(seamDistance-.42));
+ float cord = 1.0-smoothstep(.0,footprint+.13,seamDistance);
+ diffuseColor.rgb *= 1.0 + min(1.,.092/footprint)*(.51*purl-.36*groove-.41*cord);
 `
 
 const nap=`
@@ -92,9 +98,9 @@ export function textile(material,kind){
   shader.uniforms.fibreMap={value:texture}
   shader.uniforms.fibreParams={value:params}
   shader.uniforms.fibreContrast={value:contrast}
-  const varying='varying vec3 yarn; varying vec4 ribData;\n'
-  shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; '+varying
-   +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;')
+  const varying='varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
+  shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
+   +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;seamDistance=sewing;')
   shader.fragmentShader='uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; '+varying
    +shader.fragmentShader.replace('#include <lights_physical_fragment>',weave+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')

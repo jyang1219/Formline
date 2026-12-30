@@ -1,5 +1,6 @@
 // CPU path for browsers without a WebGL2 context. The fitting camera is
 // orthographic, so depth and shaded vertex colours vary linearly on screen.
+import {filterThreads,shadeThread,textilePass,contact,backdropShadow} from './thread.js'
 import {Matrix3, Matrix4} from '../native/three.module.js'
 
 const {abs,ceil,floor,max,min,round,sqrt}=Math
@@ -17,6 +18,14 @@ const lightBasis=new Matrix4().set(
  .59,0,.807,0,
  .532,.752,-.389,0,
  .607,-.66,-.443,0,
+ 0,0,0,1
+)
+// A higher key keeps the cast shadow of the raised hood contiguous with
+// the neck on the horizontal product surface.
+const productLight=new Matrix4().set(
+ .864,0,.503,0,
+ .252,.866,-.432,0,
+ .435,-.5,-.748,0,
  0,0,0,1
 )
 function projectLight(verts,position,transform){
@@ -45,9 +54,35 @@ function shadow(verts,j,map,key){
  return (close*.075+middle*.075+outer*.0625)*min(1,(key-.07)*4)
 }
 
-// Interleaved screen positions, depth and both sides of the fabric. Keep shading out of
-// the pixel loops, and reuse the same scratch array for every mesh.
-function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap){
+// A larger emitter for print. A sloped surface should not cast a shadow
+// on itself, so move each receiver along its slope by the tap radius.
+// Feather the occlusion continuously across the penumbra of raised panels.
+const taps=[]
+let kernelWeight=0
+for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){
+ const dist=sqrt(x*x+y*y)
+ if(dist>8||dist>2&&(x+y)%2)continue
+ const weight=1/(1+.13*dist*dist)
+ taps.push(y*lightSize+x,(dist+.55)*190/lightSize,weight)
+ kernelWeight+=weight
+}
+function studioShadow(verts,j,map,key){
+ if(key<.07)return 0
+ const x=round(verts[j]),y=round(verts[j+1])
+ if(x<8||y<8||x>=lightSize-8||y>=lightSize-8)return 0
+ const i=x+y*lightSize,z=verts[j+2]-.2
+ const slope=sqrt(max(0,1-key*key))/key
+ let sum=0
+ for(let k=0;k<taps.length;k+=3){
+  const r=taps[k+1],delta=z-map[i+taps[k]]-r*slope
+  if(delta>0)sum+=min(1,delta/(.47+1.05*r))*taps[k+2]
+ }
+ return sum*min(.76,(key-.07)*4)/kernelWeight
+}
+
+// The interactive path stores front and back colours, while Studio carries
+// the smooth normal and two soft shadow factors for per-pixel lighting.
+function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection){
  const {position,normal,color}=geometry.attributes
  const p=position.array,n=normal?.array,c=material.vertexColors&&color?.array
  const q=clip.elements,m=normalMatrix.elements
@@ -70,6 +105,13 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
    nz=m[2]*a+m[5]*b+m[8]*d
    const inv=1/(sqrt(nx*nx+ny*ny+nz*nz)||1)
    nx*=inv;ny*=inv;nz*=inv
+  }
+  if(textile){
+   const key=-(lightDirection[2]*nx+lightDirection[6]*ny+lightDirection[10]*nz)
+   out[j+3]=nx;out[j+4]=ny;out[j+5]=nz
+   out[j+6]=lightVerts?studioShadow(lightVerts,i*2,lightMap,key):0
+   out[j+7]=lightVerts?studioShadow(lightVerts,i*2,lightMap,-key):0
+   continue
   }
   // A smooth normal can point past the silhouette of a visible triangle.
   // Choose one face orientation for ALL three corners in raster(), as
@@ -99,7 +141,7 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
 // Scanline spans avoid testing entire bounding boxes for skinny seam triangles.
 // Vertices are in pixel-centre space. Shared edges are included from both
 // sides, avoiding cracks when a moving seam lands on an integer pixel.
-function raster(s,index,start,end,depth,pixels,width,height,opacity){
+function raster(s,index,start,end,depth,pixels,width,height,opacity,textile){
  const stride=pixels?9:6
  for(let t=start;t+2<end;t+=3){
   let a=(index?index[t]:t)*stride
@@ -118,13 +160,16 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity){
   const z=s[a+2],dz=s[b+2]-z,fz=s[c+2]-z
   // The canvas Y axis points down, so a front face has negative area
   // before the scanline sort. Light-map vertices only store coordinates.
-  const side=pixels&&(det>0)!==flipped?6:3
+  const back=pixels&&(det>0)!==flipped
+  const side=back&&!textile?6:3
   const r=s[a+side],g=s[a+side+1],bl=s[a+side+2]
   const dr=s[b+side]-r,dg=s[b+side+1]-g,db=s[b+side+2]-bl
   const fr=s[c+side]-r,fg=s[c+side+1]-g,fb=s[c+side+2]-bl
   const slope=fx/fy,upper=dy?dx/dy:0,lower=fy===dy?0:(fx-dx)/(fy-dy)
   const ux=fy/det,vx=-dy/det,uy=-fx/det,vy=dx/det
   const zx=dz*ux+fz*vx,zy=dz*uy+fz*vy
+  const sa=a/9,sb=b/9,sc=c/9,sign=back?-1:1,sh=back?7:6
+  if(textile)filterThreads(textile,sa,sb,sc,ux,vx,uy,vy)
   for(let py=first;py<=last;py++){
    const ry=py-y,one=x+ry*slope
    const two=(py<ey||ey===bottom)?x+ry*upper:s[b]+(py-ey)*lower
@@ -143,6 +188,13 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity){
     if(current>depth[i]||current< -1||current>1)continue
     depth[i]=current
     const o=i*4
+    if(textile){
+     const occlusion=s[a+sh]*(1-u-v)+s[b+sh]*u+s[c+sh]*v
+     shadeThread(textile,pixels,o,sa,sb,sc,u,v,sign*(r+u*dr+v*fr),
+       sign*(g+u*dg+v*fg),sign*(bl+u*db+v*fb),occlusion)
+     pixels[o+3]=opacity
+     continue
+    }
     pixels[o]=r+u*dr+v*fr
     pixels[o+1]=g+u*dg+v*fg
     pixels[o+2]=bl+u*db+v*fb
@@ -154,34 +206,38 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity){
 
 // Resolve four subpixels for product shots and print exports. Keep the
 // interactive canvas on its original single-sample, bounded-cost path.
-function resolve(source,target,w,h){
+function resolve(source,target,w,h,occlude){
  const row=w*8
  for(let y=0,k=0;y<h;y++){
   for(let x=0,i=y*2*row;x<w;x++,i+=8,k+=4){
    const a=source[i+3],b=source[i+7],c=source[i+row+3],d=source[i+row+7]
    const sum=a+b+c+d
    if(sum===0)continue
+   const shade=occlude&&sum===1020?occlude(i/4,x,y):1
    for(let j=0;j<3;j++){
     const q=i+j
-    target[k+j]=(a*source[q]+b*source[q+4]+c*source[q+row]+d*source[q+row+4])/sum
+    target[k+j]=shade*(a*source[q]+b*source[q+4]+c*source[q+row]+d*source[q+row+4])/sum
    }
    target[k+3]=sum/4
   }
  }
 }
-export function softwareRenderer(canvas,{antialias=false}={}){
+export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
  const ctx=canvas.getContext('2d',{alpha:true})
  if(!ctx)throw new Error('Canvas 2D unavailable')
- let image,pixels,depth,width,height,screen=new Float32Array(0)
+ let image,pixels,depth,width,height,fabric,screen=new Float32Array(0)
  const modelView=new Matrix4(),clip=new Matrix4(),normals=new Matrix3()
  const toLight=new Matrix4(),lightTransform=new Matrix4(),origin=new Matrix4().makeTranslation(0,25,0)
+ const basis=backdrop&&antialias?productLight:lightBasis
  const lightVerts=new WeakMap()
  const lightMap=new Float32Array(lightSize*lightSize)
  function setSize(w,h,moving=false){
   w=max(1,w);h=max(1,h)
-  // Bound fill rate on retina displays. Modest supersampling reduces jaggies
-  // in the narrow split-view and phone layouts.
-  const scale=moving?min(1,sqrt(270000/(w*h))):min(max(1.2,globalThis.devicePixelRatio||1),1.7,sqrt(590000/(w*h)))
+  // Stills already resolve four samples per pixel. Preserve the requested
+  // print dimensions independently of display density, capped at 1.45 MP.
+  const scale=antialias?min(1,sqrt(1450000/(w*h)))
+   :moving?min(1,sqrt(270000/(w*h)))
+   :min(max(1.2,globalThis.devicePixelRatio||1),1.7,sqrt(590000/(w*h)))
   const nextW=max(1,round(w*scale)),nextH=max(1,round(h*scale))
   if(image&&canvas.width===nextW&&canvas.height===nextH)return
   canvas.width=nextW
@@ -196,18 +252,22 @@ export function softwareRenderer(canvas,{antialias=false}={}){
   if(!mat?.visible||!mat.color||mat.isShadowMaterial||mat.opacity<=0||end<=start)return
   const required=g.attributes.position.count*9
   if(required>screen.length)screen=new Float32Array(required)
-  shade(screen,g,mat,clip,normals,width,height,light,lightMap)
+  const textile=antialias&&!mat.isMeshBasicMaterial&&(g.attributes.flatPos||Number.isInteger(g.userData.fabricIndex))
+   ?textilePass(g,mat):null
+  if(textile)fabric=true
+  shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements)
   const opacity=mat.transparent?round(255*mat.opacity):255
-  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity)
+  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile)
  }
  function render(scene,camera){
   if(!image)return
+  fabric=false
   pixels.fill(0)
   depth.fill(Infinity)
   scene.updateMatrixWorld()
   camera.updateMatrixWorld()
   lightMap.fill(Infinity)
-  toLight.copy(camera.matrixWorldInverse).setPosition(0,0,0).multiply(origin).premultiply(lightBasis)
+  toLight.copy(camera.matrixWorldInverse).setPosition(0,0,0).multiply(origin).premultiply(basis)
   scene.traverseVisible(obj=>{
    if(!obj.isMesh||obj.userData.skipSoftware||!obj.layers.test(camera.layers)||!(obj.castShadow||obj.receiveShadow))return
    const g=obj.geometry,p=g.attributes.position
@@ -239,7 +299,10 @@ export function softwareRenderer(canvas,{antialias=false}={}){
   })
   if(antialias){
    image.data.fill(0)
-   resolve(pixels,image.data,canvas.width,canvas.height)
+   const pitch=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom/height:0
+   const ao=fabric&&pitch>0?contact(depth,width,height,(camera.far-camera.near)/2,pitch):null
+   resolve(pixels,image.data,canvas.width,canvas.height,ao)
+   if(backdrop&&ao)backdropShadow(image.data,canvas.width,canvas.height,2*pitch)
   }
   ctx.putImageData(image,0,0)
  }

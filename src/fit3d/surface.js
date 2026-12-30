@@ -78,6 +78,8 @@ export function garmentSurface(spec,d){
  const trim=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.65})
  const g=buffer(spec.pins.length,spec.tri,colors)
  g.setAttribute('flatPos',new T.BufferAttribute(spec.rest.slice(),3))
+ const sewing=new Float32Array(spec.pins.length)
+ g.setAttribute('sewing',new T.BufferAttribute(sewing,1))
  const ribUV=new Float32Array(spec.pins.length*4)
  const ring=(arr,density)=>{
    for(let i=0;i<arr.length;i++){
@@ -111,7 +113,14 @@ export function garmentSurface(spec,d){
  const pattern=kind==='hoodie'?pocketPattern():null,logo=stitchPattern()
  const support=kind==='hoodie'?stitchSupport(spec):null
  let supportNormals
- const pocket=mesh(buffer(pattern?.count||0,[],pattern?.colors),border,'Kangaroo pocket')
+ const pocket=mesh(buffer(pattern?.count||0,[],pattern?.colors),fabric,'Kangaroo pocket')
+ if(pattern){
+  const pg=pocket.geometry
+  pg.setAttribute('flatPos',new T.BufferAttribute(pattern.flat,3))
+  pg.setAttribute('sewing',new T.BufferAttribute(pattern.sewing,1))
+  pg.setAttribute('ribs',new T.BufferAttribute(new Float32Array(pattern.count*4),4))
+  pg.userData.flatPanel=true
+ }
  const emblem=mesh(buffer(logo.count,logo.ids),trim,'Embroidery')
  group.add(main,cloth,seams,pocket,emblem)
  let measurements=d.dims
@@ -123,6 +132,8 @@ export function garmentSurface(spec,d){
  }
  function style(data,next){
    const c=clothColors[data.color]
+   detail.g.userData.fabricIndex=data.mat
+   pocket.geometry.userData.fabricIndex=data.mat
    fabric.userData.setTextile(data.mat)
    fabric.color.set(c)
    border.color.set(c).multiplyScalar(.88)
@@ -130,6 +141,17 @@ export function garmentSurface(spec,d){
    pocket.visible=kind==='hoodie'&&!!data.pocket
    emblem.visible=!pants&&!!data.embroidery
    if(next){
+    // A millimetre-scale groove and thread next to the welt. Use the
+    // original cloth lengths so they stretch with the sewn edge.
+    sewing.fill(5)
+    for(const {ids} of next.paths)for(const id of ids)sewing[id]=0
+    for(let id=0;id<adj.length;id++){
+     const a=id*3,x=next.rest
+     if(!sewing[id])continue
+     for(const b of adj[id])if(!sewing[b/3]){
+      sewing[id]=min(sewing[id],hypot(x[a]-x[b],x[a+1]-x[b+1],x[a+2]-x[b+2]))
+     }
+    }
     measurements=data.dims
     g.attributes.flatPos.array.set(next.rest)
     g.attributes.flatPos.needsUpdate=true
@@ -190,7 +212,8 @@ export function garmentSurface(spec,d){
    const width=min(1.35,shownWidth/(shownHem*.326))*48/tau
    const span=min(14.8,16*.57*shownWidth/max(13,shownHeight-m.band-24))
    const pg=pocket.geometry
-   if(pattern.resize(width,span)){
+   if(pattern.resize(width,span,shownWidth)){
+    pg.attributes.flatPos.needsUpdate=pg.attributes.sewing.needsUpdate=true
     if(pg.index.count===pattern.ids.length){
      pg.index.array.set(pattern.ids)
      pg.index.needsUpdate=true

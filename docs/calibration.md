@@ -22,29 +22,45 @@ The [response model](../src/fit3d/calibration.js) interpolates the available sam
 
 Directional bending for the sweater also uses the ratio of wale to course stiffness from [Milano rib wool tests, Table 3](https://www.mdpi.com/2673-7248/6/3/104). The model reduces the effect for the blend. That experiment used a different support geometry, so its drape coefficient is excluded from the common series. The conversion to solver compliance and crease relief is an engineering estimate. The solver still uses estimated friction, stretching and shear.
 
+## How the flat cut affects live fitting
+
+At each resize, the [panel mapping](../src/fit3d/panel-metric.js) reads the same stitch lines as the 2D pattern. Seam allowances are excluded. The torso below the armholes, sleeves, rib strips, upper seat, elastic waist and trouser legs use local grain directions. A shared seam vertex has a separate coordinate on each cut edge. This keeps the front and back leg widths distinct and lets the cuff grain turn across the sleeve grain.
+
+The [solver](../src/fit3d/solver.js) starts with a garment arranged on the mannequin. The fitted shape still guides the shoulder yoke, folded hood and crotch bridge. For mapped edges, the flat cut can shorten the fitted rest length by up to 3.8% or lengthen it by up to 0.9%. These numerical limits keep excess cloth from buckling into sharp points at the grid spacing. They do not describe the stretch limits of real fabric. The model also estimates seam stiffness and bias response. It does not resolve every fold in a gathered or multilayer seam.
+
 ## Fit comparisons
 
 [Veselá, Psikuta and Frijns (2018)](https://doi.org/10.1007/s00484-018-1625-0), Tables 2–3 and [supplementary Tables S2–S3](https://static-content.springer.com/esm/art%3A10.1007%2Fs00484-018-1625-0/MediaObjects/484_2018_1625_MOESM1_ESM.pdf), report the garment surface area divided by the bare mannequin area for each region. The references below are means of three dressings. Selected ratios and ease values are adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Calculations, proxy regions and comparisons are Formline’s.
 
-| Fit | Regions | Reference | Previous build 3df65db | Calibrated |
-| --- | --- | --- | --- | --- |
-| Regular T-shirt | Chest / back | 1.13 / 1.12 | 1.174 / 1.200 | 1.135 / 1.121 |
-| Loose T-shirt | Chest / back | 1.20 / 1.18 | 1.210 / 1.242 | 1.200 / 1.177 |
-| Sweater | Chest / back | 1.17 / 1.12 | 1.219 / 1.251 | 1.176 / 1.130 |
-| Regular jeans | Upper / lower leg | 1.13 / 1.41 | 1.259 / 1.509 | 1.192 / 1.449 |
-| Loose jeans | Upper / lower leg | 1.20 / 1.56 | 1.346 / 1.664 | 1.290 / 1.621 |
-| Trousers | Upper / lower leg | 1.28 / 1.56 | 1.403 / 1.766 | 1.348 / 1.720 |
+These comparisons cover the live mannequin on a standing form with 101 cm chest, 74 cm waist and 94 cm hip inputs. The separate product view has no mannequin and is outside this comparison.
 
-The mean absolute difference across these 12 ratios changed from **0.09847 to 0.04210**. These cases guided tuning. The result describes agreement on the calibration set only. It cannot verify every fold or predict accuracy on unseen bodies. Lower-leg area remains high, especially on trousers. Unknown knee and ankle widths were approximated with a straight cut at the measured calf ease. Further taper would change the cut requested by the designer.
+| Fit | Regions | Reference | Build 3df65db | Build f666af2 | With panel mapping |
+| --- | --- | --- | --- | --- | --- |
+| Regular T-shirt | Chest / back | 1.13 / 1.12 | 1.174 / 1.200 | 1.135 / 1.121 | 1.134 / 1.121 |
+| Loose T-shirt | Chest / back | 1.20 / 1.18 | 1.210 / 1.242 | 1.200 / 1.177 | 1.199 / 1.177 |
+| Sweater | Chest / back | 1.17 / 1.12 | 1.219 / 1.251 | 1.176 / 1.130 | 1.176 / 1.131 |
+| Regular jeans | Upper / lower leg | 1.13 / 1.41 | 1.259 / 1.509 | 1.192 / 1.449 | 1.189 / 1.441 |
+| Loose jeans | Upper / lower leg | 1.20 / 1.56 | 1.346 / 1.664 | 1.290 / 1.621 | 1.287 / 1.613 |
+| Trousers | Upper / lower leg | 1.28 / 1.56 | 1.403 / 1.766 | 1.348 / 1.720 | 1.345 / 1.712 |
+
+The mean absolute difference across these 12 area ratios fell from 0.09847 in build 3df65db to 0.04210 in f666af2 and **0.03932 with panel mapping**. The table rounds each ratio to three decimals. The largest remaining difference is on the lower leg of the trousers. The sweater back and loose T-shirt chest moved slightly farther from their reference values. These cases guided tuning. The result describes agreement on the calibration set only. It cannot verify every fold or predict accuracy on unseen bodies. Unknown knee and ankle widths were approximated with a straight cut at the measured calf ease. Further taper would change the cut requested by the designer.
 
 The [Mert et al. trouser study](https://proc.3dbody.tech/papers/2015/15114_20mert.pdf#page=5) also informed where leg fullness sits. We used the front/back differences in Figure 4 as approximate targets. The pattern shifts available space behind the thigh and toward the shin, then reserves part of each circumference for folds. The original twill was lighter than the preset.
 
 ### Hoodie
 
-The torso uses the sweater scan as a proxy. It is excluded from the 12 ratios. The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 69.97 cm versus 73.32 cm previously. The published flat measurement is 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This is a dimensional check using an input, not a scan of the dressed hoodie.
+The hoodie uses the sweater scan as a proxy. Its chest and back area ratios were 1.177 and 1.129 against the sweater references of 1.17 and 1.12. Both are excluded from the 12 ratios. The [Dehen Heavy Duty Hoodie](https://dehen1920.com/products/heavy-duty-hoodie-black) provides a separate size check. The model’s 38 in chest and the size M garment’s 47 in chest imply 22.86 cm of ease. We supplied the published 27 in back length as the nearest Formline input. After settling, the centre-back path measured 69.76 cm, down from 69.97 cm in f666af2 and 73.32 cm in 3df65db. The path remains 1.18 cm longer than the published flat measurement of 68.58 cm. Formline specifies length from the high shoulder, so some difference is expected. This checks a supplied dimension. A scan of the dressed hoodie was unavailable.
 
 ### Reproduction
 
 Run `node scripts/check-wear.mjs` after installing dependencies. It simulates 68 steps on a standing form, clips individual triangles to matched regions, and outputs the dimensions, areas, ratios, signed errors and hoodie check. To compare an older build, run the same script with its imports pointing at that build’s source. The reference torso sectors approximate the scanner regions and omit sleeves, pockets and hoods.
 
-Run `npm run check:fit` for garment intersection checks and `npm run test:folds` for manipulation and resizing tests. These cover selected cases. They do not establish collision-free behaviour under all motion.
+Run `node --test tests/panel-metric.test.mjs` to check the flat measurements, seam joins, grain directions and the cloth response when only the cut changes. Run `npm run check:fit` for garment intersection checks and `npm run test:folds` for manipulation and resizing tests. The panel mapping passed 306 static configurations and 600 moving frames in the mesh check. The extended pressure sequences covered 2,940 frames without a detected cloth intersection or a rejected step. These cases cannot establish collision-free behaviour under every motion.
+
+## Product photography
+
+The [product cuts](../src/fit3d/cuts.js) use the same centimetre stitch contours that drive the DXF export. The front, back, sleeves, folded strips and four hood pieces have independent rest coordinates. The [trouser cuts](../src/fit3d/trouser-cut.js) include the different front and rear rise curves. The [assembly solver](../src/fit3d/sew.js) joins matching vertices, resists stretching and bending, and settles the garment under gravity. Support positions and the initial folds are arranged for a flat product view. The pocket perimeter attaches to the front panel while the opening can lift.
+
+Studio draws the yarn in cloth coordinates and uses a separate soft light for product shots. The appearance of the fibres, initial fold placement and lighting are artistic approximations. A product shot is independent of the mannequin. Body measurements affect the fitted views. The factory pack includes the selected studio crop and separate fitted front and back views.
+
+Run `node scripts/check-products.mjs` to check the subdivided textile surfaces for the four garments, three templates and eight sizes. The test covers static presets. It excludes decorative topstitching and embroidery, arbitrary manual edits and motion. The check for dynamic fitting uses separate geometry. Passing the geometry checks does not measure agreement with photographs of sewn samples.

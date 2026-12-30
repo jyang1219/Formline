@@ -75,7 +75,7 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
    <div className="sectioncap"><h2>{saved.length?t('Recent projects','最近项目'):t('Start with a sample','从样衣开始')}</h2>
     {saved.length?<button onClick={()=>go(-1)}>{t('All projects','全部项目')} <IconArrowRight size={17}/></button>:<button onClick={()=>go(-2)}>{t('Browse fabrics','浏览面料库')} <IconArrowRight size={17}/></button>}</div>
    {saved.length?<div className="shelf">{saved.slice(0,3).map(x=><ProjectCard key={x.id} item={x} open={open} stages={stages}/>)}</div>:<div className="starter">{variations.map((v,i)=><button key={i} onClick={()=>start(v.text,'',null,size)}>
-     {kind==='hoodie'?<Picture color={i} view={3} alt={styleName(i)}/>:<ProductPicture d={option(v.text,i,size,unit(),kind)} view={4} alt={styleName(i,kind)}/>}<div><small>0{i+1}　/　{colors[i]}</small><h3>{styleName(i,kind)}</h3><p>{v.desc}</p></div><IconArrowUpRight size={20}/></button>)}</div>}
+     {<ProductPicture d={option(v.text,i,size,unit(),kind)} view={4} alt={styleName(i,kind)}/>}<div><small>0{i+1}　/　{colors[i]}</small><h3>{styleName(i,kind)}</h3><p>{v.desc}</p></div><IconArrowUpRight size={20}/></button>)}</div>}
    <div className="homebottom"><span>Formline Studio</span><span>{t('Four garments · US XXS–XXXL · Projects saved in this browser','四类服装　·　美码 XXS–XXXL　·　保存在本机')}</span></div>
   </div>
  </div>
@@ -84,7 +84,7 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
 function ProjectCard({item,open,stages,ask,backup,duplicate,importing}){
  const date=new Date(item.updated).toLocaleDateString(t('en-US','zh-CN'),{year:'numeric',month:'short',day:'numeric'})
  return <div className="pcard"><button className="projectentry" onClick={()=>open(item)}>
-   {item.kind==='hoodie'?<Picture color={item.color} view={3} alt={item.name}/>:<ProductPicture d={item} view={4} alt={item.name}/>}<div><small>{item.code} · {stages[item.stage-1]}</small><h3 title={item.name}>{item.name}</h3><p>US {item.size||'M'} · {colors[item.color]} · {item.weight} g/m²</p><span>{t('Updated '+date,date+' 更新')}</span></div>
+   {item.kind==='hoodie'&&item.studioMode==='reference'?<Picture color={item.color} view={3} alt={item.name}/>:<ProductPicture d={item} view={4} alt={item.name}/>}<div><small>{item.code} · {stages[item.stage-1]}</small><h3 title={item.name}>{item.name}</h3><p>US {item.size||'M'} · {colors[item.color]} · {item.weight} g/m²</p><span>{t('Updated '+date,date+' 更新')}</span></div>
    </button>
    {ask&&<div className="project-actions" role="group" aria-label={item.name}>
     <button type="button" onClick={()=>backup(item)} title={t('Download editable project (.formline)','下载可编辑项目（.formline）')}><IconDownload size={16}/>{t('Download','下载')}</button>
@@ -188,7 +188,7 @@ export function Plans({d,update,go,setSize,switchKind}){
  {variations.map((v,i)=>{
   const current=i===d.variant,p=opts[i]
   return <button key={i} className={'direction '+(current?'chosen':'')} onClick={()=>choose(i)} aria-pressed={current}>
-   <div className="dirpic">{d.kind==='hoodie'?<Picture color={p.color} view={mode?0:3} alt={colors[p.color]+' '+v.title}/>:<ProductPicture d={p} view={mode?0:4} alt={colors[p.color]+' '+v.title}/>}
+   <div className="dirpic">{<ProductPicture d={p} view={mode?0:4} alt={colors[p.color]+' '+v.title}/>}
    <span className="ptag">{String.fromCharCode(65+i)}{best===i?t(' · Best match',' · 推荐'):''}</span>
    {current&&<span className="selectedcheck"><IconCheck size={19} stroke={2.5}/></span>}</div>
    <div className="dirdata"><h3>{v.title}<span>{colors[p.color]}</span></h3>

@@ -7,6 +7,7 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 | [Try a T-shirt](https://jyang1219.github.io/Formline/#try/tee) | [Try a hoodie](https://jyang1219.github.io/Formline/#try/hoodie) | [Try pants](https://jyang1219.github.io/Formline/#try/pants) | [Try a sweater](https://jyang1219.github.io/Formline/#try/sweater) |
 | --- | --- | --- | --- |
 | ![T-shirt](docs/tee.jpg) | ![Hoodie](docs/hoodie.jpg) | ![Pants](docs/pants.jpg) | ![Sweater](docs/sweater.jpg) |
+| [Open product view](https://jyang1219.github.io/Formline/#studio/tee) | [Open product view](https://jyang1219.github.io/Formline/#studio/hoodie) | [Open product view](https://jyang1219.github.io/Formline/#studio/pants) | [Open product view](https://jyang1219.github.io/Formline/#studio/sweater) |
 
 *Size M examples rendered by Formline from the built-in garment templates.*
 
@@ -59,6 +60,7 @@ Open the local URL printed by Vite. To build the static app, run `npm run build`
 | --- | --- |
 | `npm test` | Builds the app and runs the full automated test suite |
 | `npm run test:stress` | Includes the 1,300-frame garment suite and a 340-frame cuff regression |
+| `node scripts/check-products.mjs` | Checks 96 product views for intersections and degenerate faces in the refined textile panels |
 | `npm run test:folds` | Includes 4,240 dynamic cloth frames and 2,400 rendered pocket and embroidery frames |
 | `npm run check:fit` | Checks 306 initial configurations and 600 additional frames across the solver and the displayed garment mesh |
 

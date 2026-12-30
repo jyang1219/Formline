@@ -8,7 +8,7 @@ export function ProductPicture({d,view=0,className='',alt=t('3D garment','3D 样
  useEffect(()=>{
   let active=true
   show('')
-  garmentPhoto(d,view,ratio).then(canvas=>{
+  garmentPhoto(d,view,ratio,true).then(canvas=>{
    if(!active)return
    if(!images.has(canvas))images.set(canvas,canvas.toDataURL('image/jpeg',.95))
    show(images.get(canvas))

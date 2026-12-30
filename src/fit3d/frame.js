@@ -1,0 +1,69 @@
+import * as T from '../native/three.module.js'
+import {createBody} from './body.js'
+import {garmentSpec} from './garment.js'
+import {createSolver} from './solver.js'
+import {garmentSurface} from './surface.js'
+import {softwareRenderer} from './software.js'
+import {productPose} from './product.js'
+
+const products=new Map(), drapes=new Map(), poses=new Map()
+const later=()=>new Promise(done=>setTimeout(done,0))
+export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
+export const photoKey=(d,view,ratio)=>JSON.stringify([drapeKey(d),d.color,d.pocket,d.embroidery,view,ratio])
+function cached(map,key,count,create){
+ if(!map.has(key)){
+  if(map.size>=count)map.delete(map.keys().next().value)
+  map.set(key,create().catch(error=>{map.delete(key);throw error}))
+ }
+ return map.get(key)
+}
+async function settle(spec,profile,d){
+ const solver=createSolver(spec,profile,d)
+ let last=performance.now(),still=0
+ for(let i=0;i<68&&still<6;i++){
+  still=solver.step(1/60)<.009?still+1:0
+  if(performance.now()-last>10){await later();last=performance.now()}
+ }
+ return solver.positions
+}
+// Product photography uses its own flat pattern assembly. Fitted views
+// and their PDF exports still share the settled on-body geometry.
+function pose(d){
+ return cached(poses,photoKey(d),3,async()=>{
+  await later()
+  const {group,profile}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
+  const spec=garmentSpec(d,profile)
+  const p=await cached(drapes,drapeKey(d),8,()=>settle(spec,profile,d))
+  await later()
+  const scene=new T.Scene(),outfit=garmentSurface(spec,d)
+  outfit.update(p,profile,true)
+  group.traverse(node=>node.layers.set(1))
+  scene.add(outfit.group,group)
+  return {scene,box:new T.Box3().setFromObject(outfit.main,true)}
+ })
+}
+export async function renderPhoto(d,view,ratio,canvas,thumbnail=false){
+  const {scene,box}=view===4
+   ?await cached(products,photoKey(d),2,async()=>{await later();return productPose(d)})
+   :await pose(d)
+  await later()
+  const [w,h]=ratio.split(':').map(Number),aspect=w/h
+  const camera=new T.OrthographicCamera(-50,50,65,-65,1,700)
+  if(view!==4)camera.layers.enable(1)
+  const center=box.getCenter(new T.Vector3()),extent=box.getSize(new T.Vector3())
+  const yaw=[0,.72,Math.PI,Math.PI/2,0][view]||0
+  const y=view===4?center.y:d.kind==='pants'?-93:Math.min(-25, (box.min.y+29)/2)
+  const height=Math.max((extent.x+5)*1.11/aspect,view===4?extent.y*1.16:d.kind==='pants'?Math.max(135,2*(y-box.min.y)+12):2*(33-y)+5)
+  camera.left=-height*aspect/2;camera.right=-camera.left
+  camera.top=height/2;camera.bottom=-camera.top
+  camera.position.set(Math.sin(yaw)*250,y+8,Math.cos(yaw)*250)
+  camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  const renderer=softwareRenderer(canvas,{antialias:true,backdrop:view===4})
+  const pixels=thumbnail?480:aspect<=.8?1300:1200
+  renderer.setSize(pixels*aspect,pixels);renderer.render(scene,camera)
+  const ctx=canvas.getContext('2d'),bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height)
+  bg.addColorStop(0,'#efedeb');bg.addColorStop(1,'#dfdddb')
+  ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.globalCompositeOperation='source-over'
+  return canvas
+}

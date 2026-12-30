@@ -24,6 +24,7 @@ export function pocketPattern() {
  const ratio=new Float32Array(count-n)
  const uv=new Float32Array(n*2),lift=new Float32Array(n)
  const colors=new Float32Array(count*3)
+ const flat=new Float32Array(count*3),sewing=new Float32Array(count)
  const positive=[],ids=[]
  for(let i=0;i<n;i++){uv[2*i]=i%cols/2-11;uv[2*i+1]=10+floor(i/cols)/2}
  function triangle(a,b,c,ab,bc,ca){
@@ -40,15 +41,19 @@ export function pocketPattern() {
   ids.push(positive[0],positive[1],positive[2])
   if(positive.length===4)ids.push(positive[0],positive[2],positive[3])
  }
- let prevWidth,prevSpan
- function resize(width,span){
-  if(width===prevWidth&&span===prevSpan)return false
-  prevWidth=width;prevSpan=span
+ let prevWidth,prevSpan,prevCM
+ function resize(width,span,cm=35){
+  if(width===prevWidth&&span===prevSpan&&cm===prevCM)return false
+  prevWidth=width;prevSpan=span;prevCM=cm
   ids.length=0
   for(let i=0;i<n;i++){
    const y=uv[2*i+1],x=uv[2*i],t=max(0,min(1,1-(24.94-y)/span))
    const f=min(1,t/.69),half=width*(.58+.42*f*(.42+.58*f))
    const dist=min(y-(24.94-span),24.94-y,half-abs(x))
+   // Keep pocket yarn in the cut even when the front panel is pulled.
+   flat[3*i]=x*cm/(2*width)
+   flat[3*i+1]=t*cm*.57
+   sewing[i]=max(0,min(min(t,1-t)*cm*.57,(half-abs(x))*cm/(2*width)))
    distance[i]=dist
    present[i]=+(dist>0)
    const h=x/half
@@ -63,6 +68,7 @@ export function pocketPattern() {
    // Leave a tiny inset when the cut lands on a lattice vertex to
    // avoid collapsing a triangle into a zero-area sliver.
    ratio[i]=present[a]===present[b]?.5:max(.003,min(.997,d/(d-e)))
+   for(let k=0;k<2;k++)flat[(n+i)*3+k]=flat[3*a+k]*(1-ratio[i])+flat[3*b+k]*ratio[i]
    colors.fill(.79,(n+i)*3,(n+i+1)*3)
   }
   for(let r=0;r+1<rows;r++)for(let j=0;j+1<cols;j++){
@@ -81,7 +87,7 @@ export function pocketPattern() {
    p[o+2]=p[a+2]+u*(p[b+2]-p[a+2])
   }
  }
- return {ids,count,colors,render,resize}
+ return {ids,count,colors,render,resize,flat,sewing}
 }
 
 // Each embroidered stroke is clipped against the grid edges and diagonals.

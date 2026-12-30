@@ -140,8 +140,8 @@ export function App(){
  },[])
  useEffect(()=>{
   if(!d||d===applied.current)return
-  if(parse()[0]==='try'){
-   try{history.replaceState(null,'','#'+d.id+'/4')}catch{/* Private file viewer */}
+  if(['try','studio'].includes(parse()[0])){
+   try{history.replaceState(null,'','#'+d.id+'/'+d.stage)}catch{/* Private file viewer */}
   }
   store([d,...saved.filter(a=>a.id!==d.id)],d.id,d)
  },[d])

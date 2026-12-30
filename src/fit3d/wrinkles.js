@@ -182,6 +182,7 @@ export function wrinkleSurface(spec,source){
  function style(d,next){
   if(next){
    interpolate('flatPos')
+   if(g.attributes.sewing)interpolate('sewing')
    for(let i=0;i<rest.length;i++)rest[i]=span(next.rest,neighbors[i*2],neighbors[i*2+1])
   }
   const m=d.dims

@@ -31,3 +31,12 @@ test('Public 3D entry links open only named templates with a valid US size',()=>
  assert.equal(tryOn('#try/tee').size,'M')
  for(const hash of ['#try','xx#try/tee','#try/pants/4XL','#try/__proto__','#try/tee/XS/1','#projects','#1234/4'])assert.equal(tryOn(hash),null)
 })
+
+test('Studio links start in a real product view with the requested grade',()=>{
+ for(const kind of kinds)for(const size of allSizes){
+  const d=tryOn('#studio/'+kind+'/'+size)
+  assert.deepEqual([d.kind,d.size,d.stage,d.photo,d.studioMode,d.ref],[kind,size,5,4,'3d',''])
+ }
+ assert.equal(tryOn('#studio/hoodie').size,'M')
+ for(const hash of ['#studio','x#studio/tee','#studio/pants/4XL','#studio/__proto__','#studio/tee/XS/1'])assert.equal(tryOn(hash),null)
+})

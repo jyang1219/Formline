@@ -7,6 +7,7 @@ Formline 是在浏览器中运行的服装设计工作台。从中英文设计�
 | [试穿 T 恤](https://jyang1219.github.io/Formline/#try/tee) | [试穿连帽卫衣](https://jyang1219.github.io/Formline/#try/hoodie) | [试穿长裤](https://jyang1219.github.io/Formline/#try/pants) | [试穿毛衣](https://jyang1219.github.io/Formline/#try/sweater) |
 | --- | --- | --- | --- |
 | ![T-shirt](docs/tee.jpg) | ![Hoodie](docs/hoodie.jpg) | ![Pants](docs/pants.jpg) | ![Sweater](docs/sweater.jpg) |
+| [查看单品图](https://jyang1219.github.io/Formline/#studio/tee) | [查看单品图](https://jyang1219.github.io/Formline/#studio/hoodie) | [查看单品图](https://jyang1219.github.io/Formline/#studio/pants) | [查看单品图](https://jyang1219.github.io/Formline/#studio/sweater) |
 
 图中为 Formline 按内置版型渲染的 M 码样衣。
 
@@ -57,6 +58,7 @@ npm run dev
 
 - `npm test` 构建项目并运行自动测试。
 - `npm run test:stress` 包含四类服装的 1,300 帧快速换码与拉扯测试，以及 340 帧袖口穿透回归。
+- `node scripts/check-products.mjs` 检查 96 组单品成图的细分布面是否发生交叉或退化。
 - `npm run test:folds` 包含 4,240 帧布料动态测试和 2,400 帧口袋、刺绣与人台网格复测。
 - `npm run check:fit` 检查 306 组初始摆放，并对另外 600 帧的仿真及显示网格进行交叉检查。
 

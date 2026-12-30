@@ -21,6 +21,9 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
  const bunch=smooth((m.hood*.628-.46*m.length)/13)*smooth((m.hem-m.chest-28)/45)
  const short=smooth((33-m.hood)/11)
  const span=max(chestZ,profile.section(-19)[1]+1)
+ // On a broad form or a short hood the lining has less space to turn
+ // under. Progressively retain the open section to clear the collarbone.
+ const slack=(1-short)*(1-smooth((profile.chest-114)/25))
  for(let i=0;i<n;i++){
   const a=i*2*PI/n-PI,s=sin(a),c=cos(a)
   const id=torso[0][(n-i)%n],[x,h,z]=xyzAt(id)
@@ -29,6 +32,10 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
   // Leave room for the inner turn at the throat while allowing the
   // rear edge to drop. Compressing this turn makes the layers chatter.
   const support=smooth((.36-c)/.78)
+  // The folded binding narrows at the throat. The face edge turns
+  // diagonally toward the centre, with the lining following underneath.
+  const frontTurn=front**2
+  const slump=smooth((.76-Math.abs(c))/.56)
   const rise=max(4.3,5.65+(-.4+1.2*support)*shoulder+.08*(m.hood-38)-1.65*front**6+.23*sin(3*a))
   const gather=settle*softness*smooth((c+.5)/1.09)
   const fall=1+settle*(.054*s-.53*s*s)
@@ -63,12 +70,32 @@ export function buildHood({d,m,profile,xyzAt,paths,torso,point,grid,neckX,neckZ,
    const trace=9*a-.126*y-.36
    const ridge=1.01*cos(trace)+.38*cos(14*a+.071*y-.82)
    const tuck=.126*apron*smooth((k-3)/3)+.19*back*smooth((k-6)/3)
-   const sx=x+s*r*(1-settle*tuck*smooth((13-k)/2))
+   // A shallow ridge follows the diagonal join. Keep the same continuous
+   // mesh on either side so the two plies cannot split apart on a pull.
+   const seam=smooth((k-1)/7)*smooth((14-k)/5)
+   const shift=frontTurn*(s+.11-.24*seam)
+   const tuckFront=frontTurn*Math.exp(-2.8*Math.abs(shift))
+   const ply=smooth(k/2.6)*smooth((14-k)/2.2)
+   const opening=slack*smooth((11-k)/3)
+   const binding=front**6*opening*smooth((k-2)/2)
+   const creaseLine=binding*Math.exp(-89*shift*shift)
+   const rollOver=binding*Math.exp(-38*(shift+.17)**2)
+   const depth=r+opening*ply*(2.35*tuckFront+1.1*front**5)*smooth((10-k)/6)
+               +.24*rollOver-.27*creaseLine
+   const sx=x+s*depth*(1-settle*tuck*smooth((13-k)/2))
    // Reserve room for both plies on the return at the throat.
    const lining=4*max(0,fabric.skin)*front*smooth((k-9)/3)
+   const liningTurn=smooth((14-k)/3)*(1-smooth(front/.55)+smooth((front-.88)/.09))
+   const relief=slack*max(liningTurn,smooth((11-k)/3))
+   // Ease the return above the collarbone to prevent alternating contact
+   // with the shoulder and the face edge, especially on smaller forms.
+   const lift=.42*min(1,profile.chest/90)*slack*slack*smooth((front-.46)/.21)*smooth((.88-front)/.13)*smooth((k-9)/2)*smooth((13-k)/2)
+   const lower=relief*((y+offset+.45*smooth((k-1)/2))*(.47*tuckFront+.21*slump)
+                     +.1*tuckFront*r+.66*ply*smooth((.20-Math.abs(c))/.21))
    const sy=h+y+offset+lining+.45*smooth((k-1)/2)-.2*sin(k*.45)*back-sink+.86*short*front*smooth((k-3)/4)*smooth((14-k)/2)
-   const sz=z-c*r+lie+crease*ridge
-   return point(sx,sy,sz,k===1||k>=12?.91:k<4?.54:.27,2,shade[k])
+          -lower+lift+.13*rollOver-.16*creaseLine
+   const sz=z-c*depth+lie+crease*ridge
+   return point(sx,sy,sz,k===1||k>=12?.91:k<4?.54:.27,2,shade[k]*(1-.34*creaseLine))
   }))
  }
  hood.push(hood[0])
