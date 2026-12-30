@@ -3,9 +3,10 @@ import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
 import {stream} from './stream.js'
 import {garmentSurface} from './surface.js'
+import {fitGestures,transformView,frameCamera} from './navigation.js'
 import {softwareRenderer} from './software.js'
 
-const {max,min,sin,cos,PI,hypot}=Math
+const {max,min,sin,cos,PI}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 function release(group){
  const mats=new Set()
@@ -37,7 +38,7 @@ function lighting(scene,y){
  light(52,44,-92,0xfff6e8,1.76)
  return key
 }
-const zoom0=1
+const defaultView={zoom:1,x:0,y:0}
 const fitKey=d=>[d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,...Object.values(d.dims)].join('/')
 export function mountStage(host,d,respond){
  const scene=new T.Scene(), camera=new T.OrthographicCamera(-50,50,65,-65,1,700)
@@ -60,7 +61,7 @@ export function mountStage(host,d,respond){
  let spec=garmentSpec(d,profile),record=fitKey(d)
  const cloth=stream(spec,profile,d,frame), outfit=garmentSurface(spec,d)
  scene.add(group,outfit.group)
- let width=1,height=1,yaw=.14,pitch=.043,zoom=zoom0,pan=0
+ let width=1,height=1,yaw=.14,pitch=.043,view=defaultView,reportedZoom=1
  let nextFrame=0,quiet=0,steps=0,awake=true,visible=true,dirty=true,last=0
  let lastReport=0,info=false,intervals=[],solveTimes=[],sampleReady=false,lowerResolution=false
  function report(){
@@ -68,7 +69,7 @@ export function mountStage(host,d,respond){
   const mean=arr=>arr.reduce((sum,x)=>sum+x,0)/Math.max(1,arr.length)
   respond('stats',{fps:intervals.length?Math.round(1000/mean(intervals)):null,ms:mean(solveTimes),working:awake,threaded:cloth.threaded,gpu})
  }
- let formPending=false,pointer=null,tug=false,tag=null
+ let formPending=false,pulling=false,tool='rotate',tag=null
  const tip=new T.Vector3()
  // Maintain one scale across the normal size range, expanding only for
  // extra-long or very wide styles that would otherwise leave the frame.
@@ -99,10 +100,8 @@ export function mountStage(host,d,respond){
  function cameraPose(){
   const aspect=width/max(1,height)
   const framing=lower?max(135+extraLength,84/aspect):max(129+extraLength,96/aspect,max(0,profile.chest-110)*.45/aspect+88/aspect)
-  const h=framing/zoom
-  camera.left=-h*aspect/2; camera.right=h*aspect/2
-  camera.top=h/2;camera.bottom=-h/2
-  const targetY=(lower?-93:-27.2)-extraLength*.5-pan-max(0,zoom-1)*5
+  frameCamera(camera,view,width,height,framing)
+  const targetY=(lower?-93:-27.2)-extraLength*.5
   camera.position.set(sin(yaw)*cos(pitch)*250,targetY+sin(pitch)*250,cos(yaw)*cos(pitch)*250)
   camera.lookAt(0,targetY,0)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
@@ -122,12 +121,15 @@ export function mountStage(host,d,respond){
   sampleReady=true
   steps++
   quiet=peak<.009?quiet+1:0
-  awake=(quiet<10&&steps<180)||!!pointer?.grabbing
+  awake=(quiet<10&&steps<180)||pulling
   dirty=true;request()
  }
  function tick(now){
   nextFrame=0
   if(dead||!visible||document.hidden)return
+  if(reportedZoom!==view.zoom){
+   reportedZoom=view.zoom;respond('zoom',reportedZoom)
+  }
   if(awake)cloth.step()
   if(!cloth.ready||formPending)return
   if(sampleReady){
@@ -154,6 +156,9 @@ export function mountStage(host,d,respond){
   const w=host.clientWidth,h=host.clientHeight
   if(!w||!h)return
   if(w!==width||h!==height){
+   gestures.cancel()
+   const ratio=h/height
+   view=transformView({...view,x:view.x*ratio,y:view.y*ratio},view.zoom,w,h)
    width=w;height=h
    renderer.setSize(width,height,gpu?false:lowerResolution)
    request()
@@ -163,6 +168,7 @@ export function mountStage(host,d,respond){
   const key=fitKey(next)
   if(key!==record){
    if(next.body!==d.body||next.bodyHip!==d.bodyHip||next.bodyWaist!==d.bodyWaist){
+    gestures.cancel()
     formPending=true
     release(group)
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
@@ -193,82 +199,93 @@ export function mountStage(host,d,respond){
   const ids=[face.a,face.b,face.c].sort((a,b)=>dist(a)-dist(b))
   return {field:outfit.fields[faceIndex],index:ids[0],point}
  }
- function down(e){
-  if(e.button!==0||pointer||!e.isPrimary||formPending||!cloth.ready)return
-  const grabbing=tug||e.shiftKey,hit=cast(e,grabbing)
-  pointer={x:e.clientX,y:e.clientY,yaw,pitch,hit,grabbing:!!(grabbing&&hit?.point),moved:false,id:e.pointerId}
-  canvas.setPointerCapture(e.pointerId)
-  canvas.classList.add('turning')
-  if(pointer.grabbing){
-   pointer.start=new T.Vector3().fromArray(cloth.positions,hit.index*3)
-   pointer.right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
-   pointer.up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1)
-   cloth.grab(hit.index,pointer.start.toArray());wake()
-  }
+ function writeView(next){
+  view=next;request()
  }
- function move(e){
-  if(!pointer||e.pointerId!==pointer.id)return
-  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
-  if(!pointer.moved&&hypot(dx,dy)<3)return
-  pointer.moved=true
-  if(pointer.grabbing){
+ function single(e){
+  const grab=tool==='pull'||e.shiftKey,hit=cast(e,grab)
+  if(grab&&hit?.point){
+   const start=new T.Vector3().fromArray(cloth.positions,hit.index*3)
+   const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
+   const up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1)
    const scale=(camera.top-camera.bottom)/height
-   const dest=pointer.start.clone().addScaledVector(pointer.right,dx*scale).addScaledVector(pointer.up,-dy*scale)
-   cloth.grab(pointer.hit.index,dest.toArray())
-   wake()
-  }else{
-   yaw=pointer.yaw+dx/max(205,width)*4.6
-   pitch=clamp(pointer.pitch+dy/max(220,height)*2.35,-.64,.78)
-   request()
+   // Do not pin cloth on touch-down. A second finger may be on its way.
+   return {
+    move(dx,dy){
+     pulling=true
+     const dest=start.clone().addScaledVector(right,dx*scale).addScaledVector(up,-dy*scale)
+     cloth.grab(hit.index,dest.toArray());wake()
+    },
+    release(){
+     if(!pulling)return
+     pulling=false;cloth.grab(hit.index,null);wake()
+    }
+   }
+  }
+  const startYaw=yaw,startPitch=pitch
+  return {
+   move(dx,dy){
+    yaw=startYaw+dx/max(205,width)*4.6
+    pitch=clamp(startPitch+dy/max(220,height)*2.35,-.64,.78)
+    request()
+   },
+   release(){if(yaw!==startYaw||pitch!==startPitch)respond('angle','custom')},
+   select(){if(hit&&!grab)respond('select',hit.field)}
   }
  }
- function finish(e){
-  if(!pointer||pointer.id!==e.pointerId)return
-  if(pointer.grabbing){
-   cloth.grab(pointer.hit.index,null);wake()
-  }else if(!pointer.moved&&e.type==='pointerup'&&pointer.hit)respond('select',pointer.hit.field)
-  if(pointer.moved&&!pointer.grabbing)respond('angle','custom')
-  pointer=null;canvas.classList.remove('turning')
- }
- function setZoom(n){
-  zoom=clamp(n,.76,2.1)
-  if(zoom<=1.03)pan=0
-  respond('zoom',zoom);request()
+ const gestures=fitGestures({
+  readView:()=>view,writeView,single,
+  active:held=>canvas.classList.toggle('turning',held)
+ })
+ function down(e){
+  if(dead||formPending||!cloth.ready||!gestures.down(e,tool==='pan'))return
+  try{canvas.setPointerCapture(e.pointerId)}
+  catch{gestures.cancel();return}
+  if(e.button===1)e.preventDefault()
  }
  function control(action,n){
+  if(action!=='stats'&&action!=='marker')gestures.cancel()
   if(action==='stats'){info=n;report()}
   if(action==='marker'){tag=n;if(n?.field==='hood'&&cos(yaw)>.6){yaw=PI;respond('angle','back')}
    if(n?.field==='pocket'&&cos(yaw)<.5){yaw=0;respond('angle','front')}}
-  if(action==='zoom')setZoom(zoom+n)
+  if(action==='zoom')writeView(transformView(view,view.zoom+n,width,height))
+  if(action==='pan')writeView(transformView(view,view.zoom,width,height,{x:0,y:0},n))
   if(action==='orbit'){
    yaw+=n
    respond('angle','custom')
   }
   if(action==='angle'){yaw=n;pitch=.043}
   if(action==='reset'){
-   yaw=.14;pitch=.043;pan=0;setZoom(zoom0)
+   yaw=.14;pitch=.043;writeView(defaultView)
    respond('angle','front')
   }
-  if(action==='grab'){tug=n;canvas.classList.toggle('grabbable',tug)}
+  if(action==='tool'){tool=n;canvas.classList.toggle('grabbable',tool==='pull')}
   request()
  }
  function wheel(e){
   if(!e.ctrlKey&&!e.metaKey&&width<540)return
   e.preventDefault()
-  setZoom(zoom*Math.exp(-clamp(e.deltaY,-90,90)*.003))
+  if(gestures.busy)return
+  const r=canvas.getBoundingClientRect()
+  const focus={x:e.clientX-r.left-r.width*.5,y:e.clientY-r.top-r.height*.5}
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?height:1)
+  writeView(transformView(view,view.zoom*Math.exp(-clamp(delta,-90,90)*.003),width,height,focus))
  }
- function visibility(){last=0;if(!document.hidden)request()}
+ function visibility(){last=0;if(document.hidden)gestures.cancel();else request()}
  function lost(e){
   e.preventDefault()
   if(dead||!gpu)return
+  gestures.cancel()
   renderer.dispose()
   const newer=document.createElement('canvas')
   canvas.replaceWith(newer)
   canvas=newer;gpu=false;renderer=softwareRenderer(canvas)
+  canvas.classList.toggle('grabbable',tool==='pull')
   renderer.setSize(width,height)
   bind();request()
  }
  function bind(){
+  const {move,finish}=gestures
   for(const [event,fn] of Object.entries({pointerdown:down,pointermove:move,pointerup:finish,pointercancel:finish,lostpointercapture:finish,wheel,webglcontextlost:lost})){
    canvas.addEventListener(event,fn,{passive:false})
   }
@@ -277,10 +294,12 @@ export function mountStage(host,d,respond){
  const ro=new ResizeObserver(resize);ro.observe(host)
  const io=new IntersectionObserver(e=>{visible=e[0].isIntersecting;if(visible){last=0;request()}})
  io.observe(host)
+ window.addEventListener('blur',gestures.cancel)
  document.addEventListener('visibilitychange',visibility)
  resize();cameraPose();wake()
  return {refresh,control,gpu,dispose(){
-  dead=true;cloth.dispose()
+  dead=true;gestures.cancel();cloth.dispose()
+  window.removeEventListener('blur',gestures.cancel)
   if(nextFrame)cancelAnimationFrame(nextFrame)
   ro.disconnect();io.disconnect()
   document.removeEventListener('visibilitychange',visibility)

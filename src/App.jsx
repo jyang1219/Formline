@@ -4,7 +4,10 @@ import {Brand,Modal,IB} from './kit'
 import {Home,Library,Plans,Materials} from './Collection'
 import {deferred} from './Deferred'
 import {tryOn} from './routes.js'
-import {create,sample,migrate,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
+import {storeKey,storedProjects,mergedProjects} from './projectStore.js'
+import {projectFile,readProject} from './projectFile.js'
+import {saveFile} from './media.js'
+import {create,sample,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
 import {t,lang,unit,setLanguage,setUnit} from './i18n'
 const Editor=deferred(()=>import('./Editor.jsx'),'Editor')
 const Fitting=deferred(()=>import('./Look.jsx'),'Fitting')
@@ -16,9 +19,8 @@ const guidesZh=['用文字描述想法，选择服装品类与尺码。','点选
 const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
 const guideIcons=[IconPhoto,IconScissors,IconStack2,IconShirt,IconCamera,IconFileText]
 const panels=[Plans,Editor,Materials,Fitting,Photo,Production]
-const storeKey='formline-v01-local-flow'
 function records(){
- try{return JSON.parse(localStorage.getItem(storeKey)||'[]').filter(d=>d.dims&&d.id).map(migrate)}catch{return []}
+ try{return storedProjects(localStorage.getItem(storeKey))}catch{return []}
 }
 const parse=()=>location.hash.slice(1).split('/')
 const step=(raw,p)=>/^[1-6]$/.test(raw)?Number(raw):p.stage
@@ -35,29 +37,40 @@ export function App(){
  const [draft,type]=useState(sample),[ref,attach]=useState(''),[gen,bump]=useState(0)
  const timer=useRef()
  const toast=t=>{say(t);clearTimeout(timer.current);timer.current=setTimeout(()=>say(''),2700)}
- const pending=useRef(null)
+ const pending=useRef(new Map()),flushTimer=useRef(null)
  function persist(){
-   const batch=pending.current
-   if(!batch)return
-   clearTimeout(batch.timer);pending.current=null
-   try{localStorage.setItem(storeKey,JSON.stringify(batch.list));flag(true)}catch{flag(false)}
+  clearTimeout(flushTimer.current)
+  if(!pending.current.size)return
+  try{
+   const list=mergedProjects(storedProjects(localStorage.getItem(storeKey)),pending.current)
+   localStorage.setItem(storeKey,JSON.stringify(list))
+   pending.current.clear()
+   flag(true)
+  }catch{flag(false)}
  }
- function store(list){
-   setSaved(list)
-   if(pending.current)clearTimeout(pending.current.timer)
-   pending.current={list,timer:setTimeout(persist,140)}
+ function store(list,id,change){
+  setSaved(list)
+  pending.current.set(id,change)
+  clearTimeout(flushTimer.current)
+  flushTimer.current=setTimeout(persist,180)
  }
  useEffect(()=>{
+  function sync(e){
+   if(e.key===storeKey){
+    try{setSaved(mergedProjects(storedProjects(e.newValue),pending.current))}catch{/* Retain open designs */}
+   }
+  }
+  window.addEventListener('storage',sync)
   window.addEventListener('pagehide',persist)
   document.addEventListener('visibilitychange',persist)
-  return ()=>{window.removeEventListener('pagehide',persist);document.removeEventListener('visibilitychange',persist);persist()}
+  return ()=>{window.removeEventListener('storage',sync);window.removeEventListener('pagehide',persist);document.removeEventListener('visibilitychange',persist);persist()}
  },[])
  useEffect(()=>{
   if(!d)return
   if(parse()[0]==='try'){
    try{history.replaceState(null,'','#'+d.id+'/4')}catch{/* Private file viewer */}
   }
-  store([d,...saved.filter(a=>a.id!==d.id)])
+  store([d,...saved.filter(a=>a.id!==d.id)],d.id,d)
  },[d])
  useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)||tryOn(location.hash)
   pop('');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
@@ -103,7 +116,25 @@ export function App(){
  }
  const start=(text,img='',mat=null,size)=>{const p=create(text.trim()||sample,img,size);go(1,mat===null?p:{...p,...mat})}
  function fresh(){chooseSize(null);type('');attach('');bump(a=>a+1);go(0);requestAnimationFrame(()=>document.querySelector('.compose textarea')?.focus())}
- const shared={d,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ function backup(item){
+  try{
+   saveFile(projectFile(item),item.code+'-'+item.size+'.formline')
+   pop('');toast(t('Project file prepared. Open it from Projects on another device.','项目文件已生成，可在另一台设备的「我的项目」中导入。'))
+  }catch(error){pop('');toast(error.message)}
+ }
+ async function importFile(file,copy=false){
+  if(!file)return
+  try{
+   const p=await readProject(copy?projectFile(file):file,saved)
+   if(copy){
+    p.name=p.name.slice(0,54)+t(' (copy)','（副本）')
+    p.code='FL-'+p.id.slice(-8,-3)
+   }
+   go(p.stage,p)
+   toast(copy?t('Copy opened. The original is unchanged.','已打开副本，原项目已保留。'):t('Project imported as a new copy.','已导入为独立项目。'))
+  }catch(error){toast(error.message)}
+ }
+ const shared={d,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
  return <>
@@ -123,13 +154,17 @@ export function App(){
     <><button className="guide" onClick={()=>pop('guide')} title={t('Workflow guide','流程指南')}><IconBook2 size={19}/><span>{t('Guide','流程指南')}</span></button><button className="btn dark new" aria-label={t("New project","新建项目")} onClick={fresh}><IconPlus size={17}/><span>{t('New project','新建项目')}</span></button></>}
   </div>
  </header>
- {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id));if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
+ {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id),item.id,null);if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
  {inApp&&<div className="footer"><button onClick={()=>go(-1)}><IconFolder size={15}/>{d.code}</button><span>{page} / 6　{stages[page-1]}</span><div/><span className={!ok?'issue':''}>{ok?<IconCheck size={14}/>:null}{ok?t('Saved in this browser','已保存在此浏览器'):t('Storage full. Session only.','存储空间不足，仅本次有效')}</span><button onClick={()=>pop('guide')}><IconBook2 size={14}/> {t("Guide","流程指南")}</button></div>}
  {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('The pattern and fitting views simulate cloth on your device. Studio photos are references. Check the fit on a physical sample before production. Projects stay in this browser.','纸样与试穿页面在本机进行布料仿真。摄影棚照片仅作参考，投产前需实物打样核对。项目保存在当前浏览器。')}</p></Modal>}
  {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>
  <div className="formfield"><label>{t('Style name','款式名称')}</label><input className="field" autoFocus maxLength={64} value={title} onChange={e=>rename(e.target.value)}/></div>
+ <button type="button" className="project-backup" onClick={()=>backup({...d,name:title.trim()||d.name})}>
+ <IconDownload size={18}/><span>{t('Download editable project','下载可编辑项目')}<small>{t('Includes measurements, reference image and notes','保留尺码、参考图和备注')}</small></span><b>.formline</b>
+ </button>
  <div className="dialogbtn"><button type="button" className="btn" onClick={()=>go(-1)}><IconFolder size={17}/>{t('Projects','我的项目')}</button><button disabled={!title.trim()} className="btn primary"><IconDeviceFloppy size={17}/>{t('Save','保存')}</button></div></form></Modal>}
  {modal==='export'&&<ExportDialog {...shared} close={close}/>}
+ {!ok&&d&&<button className="backup-warning" onClick={()=>backup(d)}>{t('Browser storage unavailable. Download a copy','浏览器无法保存，点此下载项目副本')} <IconDownload size={16}/></button>}
  {msg&&<div role="status" className="toast">{msg}</div>}
  </>
 }

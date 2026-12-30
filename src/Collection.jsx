@@ -1,7 +1,7 @@
 import {GarmentChoice} from './GarmentChoice'
 import {deferred} from './Deferred'
 import React,{useState,useRef} from 'react'
-import {IconX,IconCheck,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
+import {IconX,IconCheck,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconDownload,IconCopy,IconUpload,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
 import {Picture} from './Picture'
 import {SizeGuide} from './SizeGuide'
 import {Modal,IB,Colors,Numeric,Tabs} from './kit'
@@ -80,15 +80,32 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
  </div>
 }
 
-function ProjectCard({item,open,stages,ask}){
+function ProjectCard({item,open,stages,ask,backup,duplicate,importing}){
  const date=new Date(item.updated).toLocaleDateString(t('en-US','zh-CN'),{year:'numeric',month:'short',day:'numeric'})
  return <div className="pcard"><button className="projectentry" onClick={()=>open(item)}>
    {item.kind==='hoodie'?<Picture color={item.color} view={3} alt={item.name}/>:<ProductPicture d={item} view={4} alt={item.name}/>}<div><small>{item.code} · {stages[item.stage-1]}</small><h3 title={item.name}>{item.name}</h3><p>US {item.size||'M'} · {colors[item.color]} · {item.weight} g/m²</p><span>{t('Updated '+date,date+' 更新')}</span></div>
-   </button>{ask&&<IB className="itemtrash" icon={IconTrash} label={t('Delete project','移除项目')} onClick={()=>ask(item)}/>}</div>
+   </button>
+   {ask&&<div className="project-actions" role="group" aria-label={item.name}>
+    <button type="button" onClick={()=>backup(item)} title={t('Download editable project (.formline)','下载可编辑项目（.formline）')}><IconDownload size={16}/>{t('Download','下载')}</button>
+    <button type="button" onClick={()=>duplicate(item,true)} disabled={importing}><IconCopy size={16}/>{t('Duplicate','创建副本')}</button>
+    <IB className="project-delete" size={17} icon={IconTrash} label={t('Delete project','移除项目')} onClick={()=>ask(item)}/>
+   </div>}
+ </div>
 }
 
-export function Library({saved,materials,stages,open,remove,start,fresh,go}){
+export function Library({saved,materials,stages,open,remove,start,fresh,go,backup,importFile}){
  const [ask,confirm]=useState(null),[q,search]=useState('')
+ const picker=useRef(null),[importing,busy]=useState(false)
+ async function restore(source,duplicate=false){
+  if(!source||importing)return
+  busy(true)
+  try{await importFile(source,duplicate)}finally{busy(false)}
+ }
+ function chooseProject(e){
+  const file=e.currentTarget.files?.[0]
+  e.currentTarget.value=''
+  restore(file)
+ }
  const list=saved.filter(x=>(x.name+' '+x.code+' '+displayBrief(x)).toLowerCase().includes(q.trim().toLowerCase()))
  function startWithFabric(f,i){
   start(fabricBrief(i),'',{mat:i,weight:f.weight,fabricTemplate:i})
@@ -98,9 +115,15 @@ export function Library({saved,materials,stages,open,remove,start,fresh,go}){
  <p className="muted">{t('Choose a fabric to start a project. Swatches and properties are for reference.','选择一块面料，作为新项目的起点。纹理与物性均为示例。')}</p>
  <div className="fabricslib">{fabrics.map((f,i)=><button key={i} onClick={()=>startWithFabric(f,i)}>
   <Picture color={i} kind="fabric" alt={f.name}/><small>{f.code}　/　{f.weight} g/m²</small><h3>{f.name}</h3><p>{f.composition} · {f.feel}</p><span>{t('Use this fabric','用这块面料开始')} <IconArrowRight size={16}/></span></button>)}</div></div>
- return <div className="library"><div className="sectioncap"><h2>{t('My projects','我的项目')}</h2><div className="searchfield"><IconSearch size={18}/><input aria-label={t('Search projects','搜索项目')} value={q} placeholder={t('Name or style ID','搜索名称、款号')} onChange={e=>search(e.target.value)}/></div></div>
-  <p className="muted">{t(saved.length+' project'+(saved.length===1?'':'s')+' saved in this browser','保存在此浏览器中 · '+saved.length+' 个项目')}</p>
-  {list.length?<div className="shelf">{list.map(x=><ProjectCard item={x} key={x.id} stages={stages} open={open} ask={confirm}/>)}</div>:<div className="empty"><IconFolders size={42}/><h3>{q?t('No matching projects','没有找到匹配的项目'):t('Your projects will appear here','在这里继续你的设计')}</h3>
+ return <div className="library project-library">
+  <div className="project-head">
+   <h2>{t('My projects','我的项目')}</h2>
+   <div className="searchfield"><IconSearch size={18}/><input type="search" aria-label={t('Search projects','搜索项目')} value={q} placeholder={t('Name or style ID','搜索名称、款号')} onChange={e=>search(e.target.value)}/></div>
+   <input hidden type="file" ref={picker} accept=".formline,.json,application/json" onChange={chooseProject}/>
+   <button type="button" className="btn" onClick={()=>picker.current.click()} disabled={importing}><IconUpload size={17}/>{t('Import project','导入项目')}</button>
+  </div>
+  <p className="muted">{t(saved.length+' project'+(saved.length===1?'':'s')+' saved in this browser. Download a .formline file to keep editing on another device.','此浏览器中已保存 '+saved.length+' 个项目。下载 .formline 文件后，可在其他设备上导入并继续编辑。')}</p>
+  {list.length?<div className="shelf">{list.map(x=><ProjectCard item={x} key={x.id} stages={stages} open={open} ask={confirm} backup={backup} duplicate={restore} importing={importing}/>)}</div>:<div className="empty"><IconFolders size={42}/><h3>{q?t('No matching projects','没有找到匹配的项目'):t('Your projects will appear here','在这里继续你的设计')}</h3>
     {q?<button className="btn" onClick={()=>search('')}>{t('Clear search','清除搜索')}</button>:<button className="btn primary" onClick={fresh}><IconPlus size={17}/>{t('New project','新建项目')}</button>}</div>}
   {ask&&<Modal close={()=>confirm(null)} title={t('Delete project?','移除本地项目')}><p>{t('This will delete “'+ask.name+'” from this browser. You can’t undo this action.','将删除「'+ask.name+'」在当前浏览器保存的数据。此操作无法撤销。')}</p><div className="dialogbtn"><button className="btn" onClick={()=>confirm(null)}>{t('Cancel','取消')}</button><button className="btn primary" onClick={()=>{remove(ask);confirm(null)}}>{t('Delete project','确认移除')}</button></div></Modal>}
  </div>

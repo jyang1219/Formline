@@ -43,7 +43,7 @@
 .starter h3,.projectentry h3{margin:7px 0 4px;font-size:clamp(15px,1.18vw,20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .starter p,.projectentry p,.fabricslib p{color:#676768;font-size:13px}
 .starter small,.projectentry small,.projectentry span{color:#797a7c;font-size:12px}
-.starter svg,.itemtrash{position:absolute;top:14px;right:14px}
+.starter svg{position:absolute;top:14px;right:14px}
 .homebottom{justify-content:space-between;gap:25px;font-size:12px;color:#7e7c7a;border-top:1px solid var(--line);padding:20px 0 40px;margin-top:46px}
 .library h2{font-size:29px}
 .library .sectioncap{margin-bottom:8px;flex-wrap:wrap}
@@ -59,10 +59,36 @@
 .projectentry span{font-size:11px}
 .starter h3{white-space:normal}
 .projectentry span{display:inline-block;margin-top:16px}
-.itemtrash{right:8px;top:8px;color:#818181}
+.project-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;margin-bottom:10px}
+.project-head .btn{font-size:13px}
+.project-library>.muted{font-size:13px;color:#65666a}
+.project-library .pcard{display:flex;flex-direction:column;border:1px solid var(--line)}
+.project-library .projectentry{flex:1;height:auto;border-radius:0}
+.project-library .projectentry small{padding-right:3px}
+.project-library .projectentry .model-render img{object-fit:contain}
+.project-library .projectentry .model-render{background:linear-gradient(#efedeb,#dfdddb)}
+.project-library .pcard button:focus-visible{outline-offset:-3px}
+.project-actions{display:grid;grid-template-columns:1fr 1fr 46px;border-top:1px solid var(--line);color:#53545a}
+.project-actions button{position:relative;min-height:42px;gap:6px;font-size:13px;font-weight:520}
+.project-actions button+button:before{content:"";height:16px;width:1px;background:var(--line);position:absolute;left:0}
+.project-actions .project-delete{width:100%;border-radius:0;color:#797b80}
+.project-actions button:not(:disabled):hover{background:#fff6f1;color:var(--hot)}
+.project-actions .project-delete:hover:not(:disabled){background:#fff4f3;color:#b52e27}
 .library .searchfield{width:auto;padding:7px 11px;display:flex;align-items:center;gap:7px;color:#666}
 .searchfield input{width:min(36vw,170px);min-width:0;border:none;outline:none}
 .searchfield:focus-within{border-color:var(--accent)}
+@media(max-width:660px){
+ .project-head{grid-template-columns:minmax(0,1fr) auto;gap:12px 8px}
+ .project-head .searchfield{grid-column:1/-1;grid-row:2}
+ .project-head .searchfield input{width:100%;font-size:16px}
+ .project-head .btn{padding-inline:11px}
+ .project-actions button{min-height:44px}
+}
+@media(max-width:364px){
+ .project-library .project-head h2{font-size:19px}
+ .project-head .btn{font-size:12px;gap:5px;padding-inline:9px}
+ .project-actions button{font-size:12px;gap:4px}
+}
 .empty{display:grid;justify-items:center;gap:18px;padding:16vh 10px;color:#777}
 .fabricslib{grid-template-columns:repeat(4,minmax(0,1fr));margin:28px 0}
 .fabricslib button{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:0;text-align:left}

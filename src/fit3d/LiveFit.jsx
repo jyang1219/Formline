@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from 'react'
-import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconRotate360,IconChevronDown} from '@tabler/icons-react'
+import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown} from '@tabler/icons-react'
+import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
 import {mountStage} from './stage.js'
 import {t,fmt,unit} from '../i18n.js'
 import {measuresFor} from '../model.js'
@@ -11,7 +12,7 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
  if(!measures[field])field=d.kind==='pants'?'hip':'chest'
  const marker=useRef(null),last=useRef(null)
  const root=useRef(null),app=useRef(null),latest=useRef(selectField)
- const [mode,grab]=useState(false),[zoom,magnify]=useState(1),[angle,turn]=useState('front'),[gpu,backend]=useState(true)
+ const [mode,setMode]=useState('rotate'),[zoom,magnify]=useState(1),[angle,turn]=useState('front'),[gpu,backend]=useState(true)
  const [stats,showStats]=useState(null)
  latest.current=selectField
  useLayoutEffect(()=>{
@@ -23,6 +24,7 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
   })
   app.current=a
   backend(a.gpu)
+  setMode('rotate');turn('front');magnify(1);showStats(null)
   return ()=>{app.current=null;a.dispose()}
  },[d.kind])
  useLayoutEffect(()=>{app.current?.refresh(d)},[d])
@@ -38,14 +40,23 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
   const timer=setTimeout(()=>{element.classList.remove('shown');control('marker',null)},2600)
   return ()=>clearTimeout(timer)
  },[field,d.dims[field],d.size,compare])
- const chooseMode=v=>{grab(v);control('grab',v)}
- const reset=()=>{chooseMode(false);control('reset')}
+ const chooseMode=v=>{setMode(v);control('tool',v)}
+ const reset=()=>{chooseMode('rotate');control('reset')}
  const views={front:t('Front','正面'),angle:t('Angle','斜侧'),side:t('Side','侧面'),back:t('Back','背面')}
  const grabLabel=t('Pull fabric','拖拽布料'),turnLabel=t('Rotate form','旋转人台')
- const hint=mode?t('Drag the fabric and release','拖动布料，松手后自然回落'):t('Drag to rotate · Click fabric to adjust','拖动旋转 · 点击衣服调整部位')
+ const panLabel=t('Pan view','平移视图')
+ const hint=mode==='pull'?t('Drag the fabric and release','拖动布料，松手后自然回落'):mode==='pan'?t('Drag to pan · Pinch to zoom','拖动平移 · 双指捏合缩放'):t('Drag to rotate · Click fabric to adjust','拖动旋转 · 点击衣服调整部位')
+ const gestures=t('Pinch to zoom. Drag with two fingers or Alt and drag to pan. Use Shift and arrow keys to pan or 0 to reset.','双指捏合缩放，双指拖动或按住 Alt 拖动平移。Shift 加方向键平移，按 0 复位。')
  return <div className={'live-fit '+(d.color===1?'light-garment ':'')+(changeLayout?'in-pattern':'in-fitting')}>
-  <div ref={root} className="sim-stage" role="application" tabIndex={0} aria-label={t('3D cloth simulation','实时布料仿真')+' · US '+d.size+' · '+measures[field][0]+' '+fmt(d.dims[field])+' '+unit()}
-    onKeyDown={e=>{const k=e.key;if(!['ArrowLeft','ArrowRight','+','-','=','0'].includes(k))return;e.preventDefault()
+  <div ref={root} className="sim-stage" role="application" tabIndex={0} aria-description={gestures} aria-label={t('3D cloth simulation','实时布料仿真')+' · US '+d.size+' · '+measures[field][0]+' '+fmt(d.dims[field])+' '+unit()}
+    onKeyDown={e=>{const k=e.key
+     if(e.metaKey||e.ctrlKey||e.altKey)return
+     if(e.shiftKey&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)){
+      e.preventDefault()
+      control('pan',{x:k==='ArrowLeft'?-30:k==='ArrowRight'?30:0,y:k==='ArrowUp'?-30:k==='ArrowDown'?30:0})
+      return
+     }
+     if(!['ArrowLeft','ArrowRight','+','-','=','0'].includes(k))return;e.preventDefault()
      if(k==='0')reset()
      else if(k[0]==='A')control('orbit',k==='ArrowLeft'?-.22:.22)
      else control('zoom',k==='-'?-.12:.12)
@@ -62,9 +73,9 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
     <small>{t('Fabric properties are estimates. Verify the fit on a physical sample.','面料物性为估算值，合体度需实物打样确认。')}</small>
    </div>}
    <div className="sim-actions">
-    <IB icon={IconMinus} size={16} label={t('Zoom out 3D','缩小 3D')} disabled={zoom<=.76} onClick={()=>control('zoom',-.12)}/>
+    <IB icon={IconMinus} size={16} label={t('Zoom out 3D','缩小 3D')} disabled={zoom<=MIN_ZOOM} onClick={()=>control('zoom',-.12)}/>
     <button className="sim-percent" onClick={reset} title={t('Reset 3D view','重置 3D 视图')}>{Math.round(zoom*100)}%</button>
-    <IB icon={IconPlus} size={16} label={t('Zoom in 3D','放大 3D')} disabled={zoom>=2.1} onClick={()=>control('zoom',.12)}/>
+    <IB icon={IconPlus} size={16} label={t('Zoom in 3D','放大 3D')} disabled={zoom>=MAX_ZOOM} onClick={()=>control('zoom',.12)}/>
     <IB icon={IconFocus} size={17} label={t('Reset 3D view','重置 3D 视图')} onClick={reset}/>
    </div>
   </div>
@@ -74,10 +85,12 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
     {angle==='custom'&&<option value="custom" disabled>{t('Free','自由')}</option>}
    </select><IconChevronDown size={14}/></label>
    {changeLayout?<Tabs labels={['2D',t('Split','双视图'),'3D']} value={layout} onSelect={changeLayout}/>:<span className="sim-tip">{hint}</span>}
-   <div className="sim-mode"><IB active={!mode} label={turnLabel} aria-pressed={!mode} icon={IconRotate360} onClick={()=>chooseMode(false)}/>
-    <button aria-label={grabLabel} title={grabLabel} aria-pressed={mode} className={mode?'ib on':'ib'} onClick={()=>chooseMode(!mode)}><IconHandGrab size={19}/><span>{t('Pull','拉动')}</span></button>
+   <div className="sim-mode">
+    <IB active={mode==='rotate'} label={turnLabel} aria-pressed={mode==='rotate'} icon={IconRotate360} onClick={()=>chooseMode('rotate')}/>
+    <IB active={mode==='pan'} label={panLabel} title={panLabel+' · '+gestures} aria-pressed={mode==='pan'} icon={IconArrowsMove} onClick={()=>chooseMode(mode==='pan'?'rotate':'pan')}/>
+    <button aria-label={grabLabel} title={grabLabel} aria-pressed={mode==='pull'} className={mode==='pull'?'ib on':'ib'} onClick={()=>chooseMode(mode==='pull'?'rotate':'pull')}><IconHandGrab size={19}/><span>{t('Pull','拉动')}</span></button>
    </div>
   </div>
-  {mode&&<div className="sim-pull-note">{hint}</div>}
+  {mode!=='rotate'&&<div key={mode} className="sim-pull-note">{hint}</div>}
  </div>
 }

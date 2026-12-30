@@ -2,7 +2,7 @@
 .live-fit{container-type:size;position:absolute;inset:0;background:radial-gradient(ellipse at 46% 41%,#f7f5f2 0%,#e8e6e3 54%,#d5d1ce 100%);overflow:hidden;isolation:isolate;color:#282829;user-select:none}
 .sim-stage,.sim-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;outline:none}
 .sim-stage:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
-.sim-stage canvas{cursor:grab}
+.sim-stage canvas{cursor:grab;-webkit-touch-callout:none}
 .sim-stage canvas.grabbable{cursor:crosshair}
 .sim-stage canvas.turning{cursor:grabbing}
 .sim-header,.sim-bottom{position:absolute;inset:13px 14px auto;display:flex;align-items:center;gap:8px;justify-content:space-between;pointer-events:none;white-space:nowrap}
@@ -22,7 +22,9 @@
 .live-fit .seg button{height:28px;font-size:12px;padding:0 11px}
 .live-fit .seg .selected{background:#efefef;box-shadow:none}
 .sim-tip,.sim-pull-note{font-size:12px;font-weight:480;letter-spacing:-.08px;background:#ffffffe6;padding:8px 14px;border-radius:18px;pointer-events:none}
-.sim-pull-note{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.sim-pull-note{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);white-space:nowrap;animation:sim-note-fade 2.2s ease-out forwards}
+@keyframes sim-note-fade{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+.live-fit:has(canvas.turning) .sim-pull-note,.live-fit:has(canvas.turning) .sim-mark{visibility:hidden}
 .in-fitting .sim-pull-note{display:none}
 @container (max-width:560px){
  .sim-tip{display:none}.in-fitting .sim-pull-note{display:block}
@@ -42,6 +44,7 @@
  .live-fit .seg button{padding:0 6px;height:25px;font-size:11px}
  .sim-angle select{padding-left:5px;min-width:0;padding-right:15px;font-size:11px}.sim-angle svg{right:4px}
 }
+@container (max-width:290px){.in-pattern .sim-angle{display:none}}
 @container (max-width:258px){
  .sim-header{flex-direction:column;align-items:flex-start;gap:7px}.sim-actions{height:auto;flex-direction:column}
  .sim-angle{display:none}
@@ -51,6 +54,7 @@
 @container (max-height:380px){
  .sim-header{top:8px}.sim-bottom{bottom:7px}
  .sim-actions,.sim-mode,.sim-angle,.live-fit .seg{height:30px}
+ .sim-pull-note{bottom:42px;padding:5px 10px;font-size:11px}
  .sim-actions .ib,.sim-mode .ib{height:26px}
  .live-fit .seg button{height:25px}
 }
