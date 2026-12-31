@@ -3,8 +3,8 @@ import {fitTargets,packFit,fitBuffers} from './fit-targets.js'
 import {createSolver} from './solver.js'
 const fit=fitTargets()
 let solver,warm,idle=0,baseline,mannequin
-// Garment grading leaves the mannequin unchanged. Avoid rebuilding its
-// sampled contact profile for every slider event on both threads.
+// Local garment edits leave the mannequin unchanged. Changing a standard
+// size supplies the next form together with the new cut.
 function body(d){
  const {body,bodyWaist,bodyHip,kind}=d
  if(!mannequin||mannequin.body!==body||mannequin.bodyWaist!==bodyWaist||mannequin.bodyHip!==bodyHip||mannequin.kind!==kind)
@@ -27,7 +27,7 @@ self.onmessage=({data:{d,grab,revision,buffer,sizes,prepare,prepared}})=>{
    }else self.postMessage({revision})
    return
   }
-  warm=sizes?{d,profile,sizes}:null
+  warm=sizes||null
   if(solver)solver.retarget(spec,profile,d)
   else solver=createSolver(spec,profile,d)
   // A user can change size while the worker is starting. The display
@@ -43,7 +43,8 @@ self.onmessage=({data:{d,grab,revision,buffer,sizes,prepare,prepared}})=>{
  // the current frame back to the UI. Stop on first interaction.
  if(grab)warm=null
  if(warm&&!d&&++idle%4===0){
-  fit({...warm.d,dims:warm.sizes.shift()},warm.profile,true)
-  if(!warm.sizes.length)warm=null
+  const next=warm.shift()
+  fit(next,body(next),true)
+  if(!warm.length)warm=null
  }
 }

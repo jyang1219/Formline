@@ -14,8 +14,8 @@ import {Picture} from './Picture'
 import {SizeGuide} from './SizeGuide'
 import {Modal,IB,Numeric,Tabs} from './kit'
 import {referenceFile,saveFile} from './media'
-import {adjustSize,measuresFor,measureBounds,fabrics,colors,sample,option,parseBrief,bomRows,allSizes,forSize,styleName,fabricBrief,stylesFor,detectKind,kinds,kindName} from './model'
-import {t,lang,unit,fmt,fromDisplay,toDisplay} from './i18n'
+import {resetSize,adjustSize,measuresFor,measureBounds,fabrics,colors,sample,option,parseBrief,bomRows,allSizes,forSize,styleName,fabricBrief,stylesFor,detectKind,kinds,kindName} from './model'
+import {t,lang,unit,fmt,signed,fromDisplay,toDisplay} from './i18n'
 import hero from './art/hero.webp'
 import hoodieFlat from './art/ft400/flat-front.webp'
 import hoodieWorn from './art/ft400/worn-front.webp'
@@ -182,17 +182,18 @@ function Measurements({dims}){
  </div>
 }
 
-function QuickFit({d,field,select,update}){
+function QuickFit({d,field,select,update,slot}){
  const fields=measuresFor(d),[lo,hi]=measureBounds(d,field),inch=unit()==='in'
  const label=t('Adjust measurement','调整部位')
  return <div className="quick-fit">
-  <label>{label} · {unit()}</label>
+  <label>{slot?t('Edit '+slot,'调整 '+slot+' 款'):label} · {unit()}</label>
   <div><select aria-label={label} value={field} onChange={e=>select(e.target.value)}>
    {Object.entries(fields).filter(([k])=>k!=='pocket'||d.pocket).map(([k,[name]])=><option key={k} value={k}>{name}</option>)}
   </select>
   <Numeric key={field+unit()+d.size} label={fields[field][0]} value={toDisplay(d.dims[field])}
    max={toDisplay(hi)} min={toDisplay(lo)} step={inch?.25:.5} decimal={inch?2:1}
    change={n=>update(adjustSize(d,field,fromDisplay(n)))}/></div>
+  {!!d.offsets?.[d.size]?.[field]&&<button type="button" className="quick-reset" onClick={()=>update(resetSize(d,field))}>{signed(d.offsets[d.size][field])} {unit()} · {t('Reset','还原')}</button>}
  </div>
 }
 
@@ -275,6 +276,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
    <button type="button" className="generate-more" onClick={more}><IconSparkles size={16}/>{t('Generate 4 more','再生成 4 款')}<IconChevronRight size={15}/></button>
    {activeIndex===null&&<button className="return-choice" onClick={()=>browse(null)}>{t('Show selection','查看已选')}</button>}
   </div>
+  {activeIndex!==null&&<QuickFit d={d} field={field} select={select} update={update} slot={label(activeIndex)}/>}
   <CloudStatus ai={ai}/>
  </div>}
  {preview?<div className="plan-preview">
@@ -292,7 +294,11 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
     <p>{fabrics[d.mat].name} · {d.weight} g/m²</p>
     <Measurements dims={d.dims}/>
    </div>
-   <small className="muted">{t('The cut, dyes and chest detail carry over. Drape and lighting change on the body.','试穿沿用平铺图的版型、配色和胸标。上身后的垂坠和光影会变化。')}</small>
+   <div className="form-match">
+    <span>{d.bodyCustom?t('Custom form','自定义人台'):t('US '+d.size+' form','美码 '+d.size+' 人台')}</span>
+    <span>{d.kind==='pants'?t('Hip','净臀围'):t('Chest','净胸围')} {fmt(d.kind==='pants'?d.bodyHip:d.body)} {unit()}</span>
+    {d.bodyCustom&&<button onClick={()=>update({bodyCustom:false})}>{t('Match size','跟随尺码')}</button>}
+   </div>
    <QuickFit d={d} field={field} select={select} update={update}/>
    <button type="button" className="btn" onClick={()=>planMode(false)}><IconArrowLeft size={16}/>{t('Compare 2D designs','返回对比 2D 方案')}</button>
   </div>
@@ -312,7 +318,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
   </div>})}
  </div>}
  <div className="dirfoot">
-  <span>{preview?t('Drag to rotate or pull the fabric. Use the measurements to refine your fit.','旋转人台或拉动布料，调整部位尺寸。'):
+  <span>{preview?t('Smooth fit keeps the pattern measurements. Choose Drape to see how the extra fabric hangs.','平整试穿保留纸样尺寸。切换自然垂坠可查看放量后的效果。'):
     t('Check the details before fitting. We support basic trims and small chest designs. Complex prints may be omitted.','试穿前请核对设计细节。支持常用工艺和小胸标，复杂印花可能会省略。')}</span>
   <button className="textlink" onClick={()=>preview?go(2):openTrial()}>{preview?t('Edit pattern','编辑所选款式'):t('Try on design ','试穿款式 ')+String(chosenIndex+1).padStart(2,'0')} <IconArrowRight size={17}/></button>
  </div>

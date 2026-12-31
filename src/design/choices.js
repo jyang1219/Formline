@@ -1,5 +1,5 @@
 import {unit} from '../i18n.js'
-import {allSizes,create,parseBrief,styleName} from '../model.js'
+import {allSizes,create,formMeasurements,parseBrief,styleName} from '../model.js'
 import {names} from '../kinds.js'
 import {details,finishIntent} from './cutIntent.js'
 import {generateCuts} from './brief.js'
@@ -33,7 +33,7 @@ export function revisedDesign(d,brief){
  const newSize=parsed.size&&parsed.size!==old.size
  const size=newSize?parsed.size:d.size
  const sameSpec=sameKind&&Object.keys(old.dims).some(k=>old.dims[k]===parsed.dims[k])
- const fresh=beginDesign({...create(brief,d.ref,size,d.kind),qty:d.qty,seam:d.seam,ratio:d.ratio,
+ const fresh=beginDesign({...create(brief,d.ref,size,d.kind),...formMeasurements(d,size),bodyCustom:d.bodyCustom,qty:d.qty,seam:d.seam,ratio:d.ratio,
   specUnit:sameSpec?d.specUnit:unit(),specSize:sameSpec&&!newSize?d.specSize:size})
  const before=finishIntent(d.brief),after=finishIntent(brief)
  const primary=({primary,accent},r)=>primary?.colorHex??primary?.color??(accent?null:r.colorHex??r.color)
@@ -64,8 +64,7 @@ export function revisedDesign(d,brief){
  const trim=key=>after[key]==null||after[key]===before[key]?d[key]:fresh[key]
  const next={...d,...fresh,...dye,...textile,design,
   id:d.id,code:d.code,name,sizes:allSizes.filter(s=>s===size||d.sizes.includes(s)),
-  notes:d.notes,instructions:d.instructions,body:d.body,bodyWaist:d.bodyWaist,
-  bodyHip:d.bodyHip,bodyCustom:d.bodyCustom,pocket:trim('pocket'),embroidery:trim('embroidery'),
+  notes:d.notes,instructions:d.instructions,pocket:trim('pocket'),embroidery:trim('embroidery'),
   fabricTemplate:undefined,photoCrop:undefined}
  // Reapply pocket clearance if a manual switch superseded the text.
  if(next.pocket===fresh.pocket)return next

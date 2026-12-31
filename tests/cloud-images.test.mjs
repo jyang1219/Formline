@@ -47,7 +47,7 @@ test('Only render parameters and requested motif travel to the worker',()=>{
  const wire=recipe(d),front=reconstruct(wire)
  assert.doesNotMatch(JSON.stringify(wire),/Private|data:image|97\.4321/)
  assert.deepEqual(Object.keys(wire).sort(),
-  ['adjust','back','design','embroidery','frame','hex','kind','mat','motif','pocket','vector','version','weight'])
+  ['adjust','back','design','embroidery','frame','hex','kind','mat','motif','pocket','renderer','vector','version','weight'])
  assert.deepEqual(Object.keys(wire.design).sort(),['accent','closure','cord','index','panel','seed'])
  assert.ok(wire.vector.length===9&&wire.vector.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
  assert.equal(wire.motif.kind,'rose')

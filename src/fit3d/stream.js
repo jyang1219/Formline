@@ -5,7 +5,7 @@ import {allSizes,forSize} from '../model.js'
 const input=({kind,dims,body,bodyHip,bodyWaist,mat,weight})=>({kind,dims,body,bodyHip,bodyWaist,mat,weight})
 function otherSizes(d){
  const distance=size=>Math.abs(allSizes.indexOf(size)-allSizes.indexOf(d.size))
- return allSizes.filter(s=>s!==d.size).sort((a,b)=>distance(a)-distance(b)).map(s=>forSize(d,s).dims)
+ return allSizes.filter(s=>s!==d.size).sort((a,b)=>distance(a)-distance(b)).map(s=>input(forSize(d,s)))
 }
 // Keep only the latest measurement and pull targets. A slow device can never
 // build up a queue of stale slider events. Rotate and zoom remain independent.
@@ -63,9 +63,8 @@ export function stream(spec,profile,d,onFrame){
   if(preparing&&preparing.revision>discard)return
   busy=true
   try{
-   // Send the other cuts only on startup. Include any size-specific
-   // adjustments, while keeping the mannequin fixed.
-   const sizes=revision===0&&pending&&d.base&&d.kind==='hoodie'?otherSizes(d):undefined
+   // Pair each precomputed cut with its own form and local alterations.
+   const sizes=revision===0&&pending&&d.base?otherSizes(d):undefined
    const job=drafted||{d:pending,revision}
    drafted=null
    const transfer=job.prepared?fitBuffers(job.prepared):[]

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createSolver} from '../src/fit3d/solver.js'
 import {hoodieSpec} from '../src/fit3d/hoodie.js'
 import {bodyProfile} from '../src/fit3d/body.js'
-import {create,sample,adjustSize,forSize} from '../src/model.js'
+import {create,sample,adjustSize,forSize,usSizes} from '../src/model.js'
 
 const mean=(array)=>array.reduce((a,b)=>a+b,0)/array.length
 const yAt=(positions,ids)=>mean(ids.map(i=>positions[3*i+1]))
@@ -125,8 +125,8 @@ test('Size extremes, changes in body chest and rapid repeated edits preserve a f
   let last
   for(const size of ['XXS','XXXL','S','XXL','M']){
     const next=forSize(d,size)
-    assert.equal(next.body,d.body)
-    const profile=bodyProfile(next.body),spec=hoodieSpec(next,profile)
+    assert.equal(next.body,usSizes[size].body)
+    const profile=bodyProfile(next.body,next.bodyWaist,next.bodyHip,next.kind),spec=hoodieSpec(next,profile)
     s.retarget(spec,profile,next)
     run(s,3)
     last={profile,spec}

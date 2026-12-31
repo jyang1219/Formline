@@ -15,7 +15,7 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 The [hoodie lookbook](https://jyang1219.github.io/Formline/#lookbook/hoodie) pairs smooth flat lays with on-model views from the front, side and back. These six AI images show the original US M design. Switch to **Live 3D** to compare the simulated garment, then choose **Edit fit** to open the workspace. Opening the lookbook from Fitting or Studio keeps your current project for the live comparison. The reference images stay separate from the factory pack.
 
-Start on the US M form with a 124 cm garment chest. Use **Chest**, **Shoulder**, **Sleeve**, **Length** or **Hem** to adjust the cut. Switch sizes on the same form and return to see your edits. The measurement menu also controls the hood, cuff, pocket and ribbing.
+Start on the US M form with a 124 cm garment chest. Use **Chest**, **Shoulder**, **Sleeve**, **Length** or **Hem** to adjust the cut. Choose another size to load its matching dress form. Return to see the edits for each size. The measurement menu also controls the hood, cuff, pocket and ribbing.
 
 The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses sewn panels from the graded pattern. Fitting uses a body-constrained cloth simulation with shaped guides for the hood, sleeves and hems. Open **Live 3D** for the [fabric and fit references](docs/calibration.md). The 400 g/m² cotton terry uses supplier stretch figures and drape measurements from a similar 389 g/m² swatch. Confirm drape, fit and trim placement with a sewn sample. The drawcord kit needs a separate quote.
 
@@ -24,11 +24,17 @@ The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses s
 1. **Design** — describe a garment in English or Chinese. Compare four flat designs, inspect the fronts and backs and change the fabric or colors. Choose **Generate 4 more** to explore further. Pick one and select **Try selected in 3D**. [Open the hoodie designs](https://jyang1219.github.io/Formline/#design/hoodie/M).
 2. **Pattern** — edit the 2D pieces and compare them with the dressed 3D form. Enter absolute measurements or adjustments such as `+1` or `-1/4`. Apply changes to one size or the whole size range.
 3. **Fabric** — filter 24 profiles by family, fiber or weight. Change the fabric and dye from the design, pattern, fitting and studio workspaces. Use a swatch, a color picker or a HEX value. The colors are screen previews. Confirm physical swatches, blends and prices with your supplier.
-4. **Fitting** — switch between US XXS and XXXL on the same form. Adjust chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric. Pinch to zoom and pan with two fingers. On desktop, scroll to zoom and hold Alt or Option while dragging to pan.
+4. **Fitting** — choose US XXS through XXXL to switch both garment and dress form. For a fixed comparison, enter a custom chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric. Pinch to zoom and pan with two fingers. On desktop, scroll to zoom and hold Alt or Option while dragging to pan.
 5. **Studio** — choose a view of the current 3D garment, set an aspect ratio and adjust the crop. The JPG and the photo in the ZIP share the same framing. The lookbook shows references for the original hoodie.
 6. **Production** — export a ZIP with a five-page PDF tech pack, size and bill-of-materials CSV files, DXF patterns in millimeters and a JPG.
 
 The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
+
+### Matched dress forms
+
+**Smooth fit** is the default across design, pattern, fitting and on-body Studio views. It smooths the sewn mesh and brings loose fabric closer to the current form for checking proportions. It leaves the cut, ease, pattern and production measurements intact. Use **Drape** or pull the fabric in the interactive view to run the gravity and contact simulation. The smooth silhouette alone cannot predict tension or production fit.
+
+The active measurement updates the flat inset and 3D garment together. Click the inset to compare them side by side. An edit stays with its selected size unless you choose all sizes. Personal measurements stay fixed until you reset the form. Older projects without an explicit custom form follow the garment's US size.
 
 ### Cloud flat lays and live fitting
 

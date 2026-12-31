@@ -3,6 +3,7 @@ import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
 import {fitKey} from './fit-targets.js'
 import {stream} from './stream.js'
+import {fittedPositions} from './fitted.js'
 import {garmentSurface} from './surface.js'
 import {fitGestures,transformView,frameCamera} from './navigation.js'
 import {softwareRenderer} from './software.js'
@@ -63,10 +64,14 @@ export function mountStage(host,d,respond){
  host.append(canvas)
  let {profile,group}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
  let spec=garmentSpec(d,profile),record=fitKey(d)
- const cloth=stream(spec,profile,d,frame), outfit=garmentSurface(spec,d)
+ // The fitted silhouette is evaluated once per edit. Gravity and contact
+ // run only while draping, leaving the size controls free between edits.
+ const outfit=garmentSurface(spec,d)
+ let cloth=null,fit=fittedPositions(spec,profile,d),needsFit=false
+ const positions=()=>cloth?cloth.positions:fit
  scene.add(group,outfit.group)
  let width=1,height=1,yaw=.14,pitch=.043,view=defaultView,reportedZoom=1
- let nextFrame=0,quiet=0,steps=0,awake=true,visible=true,dirty=true,viewDirty=true,last=0
+ let nextFrame=0,quiet=0,steps=0,awake=false,visible=true,dirty=true,viewDirty=true,last=0
  let lastReport=0,info=false,intervals=[],solveTimes=[],sampleReady=false,lowerResolution=false
  let paintedWidth=0,paintedHeight=0,paintedScale=0
  function prepareCanvas(){
@@ -84,7 +89,7 @@ export function mountStage(host,d,respond){
  function report(){
   if(!info)return
   const mean=arr=>arr.reduce((sum,x)=>sum+x,0)/Math.max(1,arr.length)
-  respond('stats',{fps:intervals.length?Math.round(1000/mean(intervals)):null,ms:mean(solveTimes),working:awake,threaded:cloth.threaded,gpu})
+  respond('stats',{fps:intervals.length?Math.round(1000/mean(intervals)):null,ms:mean(solveTimes),working:awake,threaded:cloth?.threaded,gpu})
  }
  let formPending=false,pulling=false,tool='rotate',tag=null
  let edited=false,continuation=0
@@ -94,7 +99,7 @@ export function mountStage(host,d,respond){
  let extraLength=0
  function framingOverflow(){
   let bottom=0
-  for(const id of lower?spec.legs.map(leg=>leg.at(-1)[0]):[spec.torso.at(-1)[0],spec.sleeves[1].at(-1)[5]])bottom=max(bottom,-cloth.positions[3*id+1])
+  for(const id of lower?spec.legs.map(leg=>leg.at(-1)[0]):[spec.torso.at(-1)[0],spec.sleeves[1].at(-1)[5]])bottom=max(bottom,-positions()[3*id+1])
   extraLength=max(0,bottom-(lower?150:81))
  }
  function anchor(){
@@ -149,7 +154,7 @@ export function mountStage(host,d,respond){
   if(reportedZoom!==view.zoom){
    reportedZoom=view.zoom;respond('zoom',reportedZoom)
   }
-  if(awake&&cloth.threaded&&edited){
+  if(awake&&cloth?.threaded&&edited){
    // Slider events also run on the animation clock. Give the latest
    // measurement the rest of this frame to start its own solve before
    // issuing another gravity step for the previous cut.
@@ -159,7 +164,7 @@ export function mountStage(host,d,respond){
     if(!dead&&visible&&!document.hidden&&awake)cloth.step()
    },0)
   }else if(awake&&!continuation)cloth.step()
-  if(!cloth.ready||formPending)return
+  if((cloth&&!cloth.ready)||formPending)return
   if(!dirty&&!viewDirty)return
   if(sampleReady){
    if(last&&now>last&&now-last<500){
@@ -172,7 +177,15 @@ export function mountStage(host,d,respond){
   const economy=awake&&intervals.length>=5&&intervals.slice(-5).reduce((a,x)=>a+x,0)>112
   lowerResolution=awake&&(economy||lowerResolution)
   if(dirty){
-   outfit.update(cloth.positions,profile,!awake)
+   if(needsFit&&!cloth){
+    // Coalesce rapid size/slider events. Use the new cut for material
+    // coordinates and all attachments in the very same painted frame.
+    spec=garmentSpec(d,profile)
+    fit=fittedPositions(spec,profile,d,spec.rest,fit)
+    outfit.style(d,spec)
+    needsFit=false
+   }
+   outfit.update(positions(),profile,!awake,!cloth)
    if(gpu)renderer.shadowMap.needsUpdate=true
    framingOverflow();dirty=false
   }
@@ -202,12 +215,18 @@ export function mountStage(host,d,respond){
    edited=false
    if(next.body!==previous.body||next.bodyHip!==previous.bodyHip||next.bodyWaist!==previous.bodyWaist){
     gestures.cancel()
-    formPending=true
+    formPending=!!cloth
     release(group)
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
     profile=body.profile;group=body.group;scene.add(group)
    }
    record=key
+   if(!cloth){
+    needsFit=true
+    dirty=true
+    request()
+    return
+   }
    const rest=cloth.retarget(profile,next)
    // Threaded fits update material coordinates once with the solved
    // target. Updating them against the previous rest map creates a flash.
@@ -226,6 +245,30 @@ export function mountStage(host,d,respond){
    outfit.recolor(next)
    request()
   }
+ }
+ function setDrape(enabled){
+  if(!!cloth===enabled)return
+  clearTimeout(continuation)
+  continuation=0
+  edited=sampleReady=formPending=false
+  intervals.length=solveTimes.length=0
+  cloth?.dispose()
+  cloth=null
+  awake=false
+  // Never use a transitional worker target as the flat drawing of a
+  // different size. A mode change starts with the latest measurements.
+  if(enabled){
+   needsFit=false
+   spec=garmentSpec(d,profile)
+   outfit.style(d,spec)
+   cloth=stream(spec,profile,d,frame)
+   wake()
+  }else{
+   needsFit=dirty=true
+   request()
+  }
+  respond('drape',enabled)
+  report()
  }
  const ray=new T.Raycaster()
  function cast(e,grab){
@@ -247,13 +290,14 @@ export function mountStage(host,d,respond){
  function single(e){
   const grab=tool==='pull'||e.shiftKey,hit=cast(e,grab)
   if(grab&&hit?.point){
-   const start=new T.Vector3().fromArray(cloth.positions,hit.index*3)
+   const start=new T.Vector3().fromArray(positions(),hit.index*3)
    const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
    const up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1)
    const scale=(camera.top-camera.bottom)/height
    // Do not pin cloth on touch-down. A second finger may be on its way.
    return {
     move(dx,dy){
+     setDrape(true)
      pulling=true
      const dest=start.clone().addScaledVector(right,dx*scale).addScaledVector(up,-dy*scale)
      cloth.grab(hit.index,dest.toArray());wake()
@@ -280,13 +324,14 @@ export function mountStage(host,d,respond){
   active:held=>canvas.classList.toggle('turning',held)
  })
  function down(e){
-  if(dead||formPending||!cloth.ready||!gestures.down(e,tool==='pan'))return
+  if(dead||formPending||(cloth&&!cloth.ready)||!gestures.down(e,tool==='pan'))return
   try{canvas.setPointerCapture(e.pointerId)}
   catch{gestures.cancel();return}
   if(e.button===1)e.preventDefault()
  }
  function control(action,n){
   if(action!=='stats'&&action!=='marker')gestures.cancel()
+  if(action==='drape')setDrape(n)
   if(action==='stats'){info=n;report()}
   if(action==='marker'){tag=n;if(n?.field==='hood'&&cos(yaw)>.6){yaw=PI;respond('angle','back')}
    if(n?.field==='pocket'&&cos(yaw)<.5){yaw=0;respond('angle','front')}}
@@ -338,10 +383,9 @@ export function mountStage(host,d,respond){
  io.observe(host)
  window.addEventListener('blur',gestures.cancel)
  document.addEventListener('visibilitychange',visibility)
- resize();cameraPose();wake()
- if(cloth.threaded&&!document.hidden)cloth.step()
+ resize();cameraPose();request()
  return {refresh,control,gpu,dispose(){
-  dead=true;gestures.cancel();cloth.dispose()
+  dead=true;gestures.cancel();cloth?.dispose()
   window.removeEventListener('blur',gestures.cancel)
   if(nextFrame)cancelAnimationFrame(nextFrame)
   if(continuation)clearTimeout(continuation)

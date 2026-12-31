@@ -63,10 +63,10 @@ export function SizeGuide({d,setSize,close}){
    </>:<BodyInput label={t('Your chest','你的净胸围')} reference={d.body} valid={validChest} value={chestRaw} onChange={typeChest}/>}
    <strong className={suggestion?'sg-suggestion':''} aria-live="polite">{status}</strong>
   </div>
-  <p>{pants?t('Measure your natural waist and the fullest part of your hips. Choose a row to try that size with these measurements.',
-    '量取自然腰围和臀部最丰满处一周。点选下方尺码，即可按这组净尺寸试穿。'):
+  <p>{pants?t('Choose a size for its matching form. Edit your waist or hips to keep a custom form across sizes.',
+    '点选尺码会同步切换对应人台。填写自己的净腰围或净臀围后，换码时会保留个人围度。'):
     chestRaw?t('Choose a size to use this chest measurement for fitting.','选择下方尺码后，试穿时将使用这个净胸围。'):
-    t('Choose a row to change the sample size. Measurements include your edits.','点击一行切换样衣尺码。成衣尺寸已计入你的调整。')}</p>
+    t('Choose a row to switch both garment and form. Enter your chest above to keep a custom form.','点选尺码同步切换样衣和人台。填写个人净胸围后，换码时会保留个人围度。')}</p>
   <label className="sg-compare">{t('Compare','对比部位')}<select value={field} onChange={e=>choose(e.target.value)}>
    {options.map(k=><option key={k} value={k}>{names[k]||measures[k][0]}</option>)}
   </select></label>

@@ -20,7 +20,7 @@ test('New hoodies use US M and eight export sizes, with separate body and finish
    const p=forSize(d,size)
    assert.equal(recommend(usSizes[size].body),size)
    assert.ok(p.dims.chest>usSizes[size].body)
-   near(p.body,d.body)
+   near(p.body,usSizes[size].body)
    near(create(v.text,'',size).body,usSizes[size].body)
    assert.deepEqual(p.dims,defaultDims(p))
   }

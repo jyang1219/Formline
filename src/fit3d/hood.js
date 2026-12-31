@@ -2,7 +2,7 @@ import {fabricResponse} from './calibration.js'
 // Project the sewn yoke in the direction a folded hood settles, down
 // onto the front chest or back against the shoulder blades. One frame
 // per panel lets both plies approach the same actual supporting triangle.
-function yoke(xyz,tri,side,slope){
+export function yoke(xyz,tri,side,slope){
  const {max,min}=Math,faces=[]
  for(let i=0;i<tri.length;i+=3){
   const a=tri[i]*3,b=tri[i+1]*3,c=tri[i+2]*3

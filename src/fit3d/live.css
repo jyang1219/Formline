@@ -91,3 +91,54 @@
 .fit-compare th{font-weight:520}
 .fit-compare tr>:first-child{text-align:left}
 .fit-compare thead{color:#696561}
+
+/* A live flat next to the dressed form, sharing its active measurement. */
+.fit-flat{position:absolute;bottom:60px;left:14px;width:clamp(94px,18cqw,161px);display:grid;gap:5px;padding:8px;justify-items:stretch;text-align:left;color:#42413f;background:#ffffffba;border:1px solid #fffc;box-shadow:0 1px 8px #2626240a;border-radius:11px;cursor:zoom-in;line-height:1.3}
+.fit-flat:hover,.fit-flat[aria-expanded=true]{background:#fff}
+.fit-flat>div{width:100%;height:clamp(65px,min(16cqw,26cqh),154px);position:relative}
+.fit-flat>span,.fit-flat>small,.fit-flat>b{font-size:11px;letter-spacing:-.15px;font-weight:540;font-variant-numeric:tabular-nums}
+.fit-flat>small{color:#676763}
+.fit-flat>b{color:#bc441b}
+.fit-flat[aria-expanded=true]{width:min(38cqw,355px);cursor:zoom-out;z-index:1}
+.fit-flat[aria-expanded=true]>div{height:min(36cqw,48cqh)}
+.fit-motion{display:flex;border-radius:9px;background:#ffffffdf;box-shadow:0 1px 5px #20181108;padding:3px}
+.fit-motion button{padding:7px 11px;font-size:12px;font-weight:560;letter-spacing:-.1px;border-radius:7px;color:#565450;line-height:1.15}
+.fit-motion button[aria-pressed=true]{color:white;background:#222225}
+.fit-motion button:not([aria-pressed=true]):hover{background:#f0ebe7}
+.live-fit .fit-weight{font-variant-numeric:tabular-nums}
+.sim-header{align-items:flex-start}
+.sim-header .sim-label{min-height:32px}
+.sim-header .sim-actions{margin-left:auto}
+@container(max-width:690px){
+ .live-fit .sim-label .fit-weight{display:none}
+ .fit-motion button{padding:7px 8px}
+ .fit-flat{left:10px;padding:5px;bottom:57px;width:18cqw;min-width:76px}
+ .fit-flat>span,.fit-flat small,.fit-flat b{font-size:10px}
+}
+@container(max-width:505px){
+ .fit-motion{position:absolute;left:0;top:38px;display:grid}
+ .fit-motion button{padding:6px;font-size:11px}
+ .fit-flat:not([aria-expanded=true]) small{display:none}
+ .fit-flat{left:9px;width:18cqw;min-width:62px;bottom:53px}
+ .fit-flat>div{height:16cqw}
+ .fit-flat span{font-size:9px}
+}
+@container(max-width:330px) or (max-height:305px){
+ .fit-flat:not([aria-expanded=true])>div,.fit-flat:not([aria-expanded=true]) small,.fit-flat:not([aria-expanded=true]) b{display:none}
+ .fit-flat{bottom:45px}
+}
+/* Expanding the flat changes the camera viewport, leaving both silhouettes
+   visible. The picking ray and measurement marker share this viewport. */
+.live-fit:has(.fit-flat[aria-expanded=true]) :is(.sim-stage,.sim-mark){left:min(calc(38cqw + 24px),379px)}
+.live-fit:has(.fit-flat[aria-expanded=true]) .sim-stage{width:auto}
+.live-fit:has(.fit-flat[aria-expanded=true]) .sim-tip{display:none}
+@container(max-width:505px){
+ .fit-flat[aria-expanded=true]{width:36cqw;bottom:54px}
+ .fit-flat[aria-expanded=true]>div{height:clamp(45px,32cqw,33cqh)}
+ .live-fit:has(.fit-flat[aria-expanded=true]) :is(.sim-stage,.sim-mark){left:calc(36cqw + 12px)}
+ .live-fit:has(.fit-flat[aria-expanded=true]) .sim-mark>b{font-size:10px;flex-direction:column}
+}
+@container(max-width:360px){
+ .live-fit:has(.fit-flat[aria-expanded=true]) .sim-mark>b{display:none}
+ .sim-header .sim-label{font-size:11px;padding:5px;gap:4px}
+}

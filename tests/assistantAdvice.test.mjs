@@ -75,7 +75,7 @@ test('Personal size questions use supplied units and do not change the dress for
  assert.match(ask('What size for waist 32 in and hips 42 in?',create('pants')).reply,/US L/)
  assert.match(ask('What size for waist 32 in?',create('pants')).reply,/hip/)
  assert.match(ask('What size for chest 160 cm?',d).reply,/outside/)
- assert.match(ask('How much ease is there?',{...d,body:160}).reply,/larger size/)
+ assert.match(ask('How much ease is there?',{...d,body:160,bodyCustom:true}).reply,/larger size/)
  use('zh','in')
  assert.match(ask('我的净胸围是120厘米，穿几码？',d).reply,/US XL/)
  assert.match(ask('我的腰围80厘米，臀围104厘米，裤子选什么码？',null).reply,/US M/)

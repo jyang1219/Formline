@@ -33,10 +33,10 @@ test('400 GSM terry constrains relative stretch in the shell without treating it
  assert.equal(swatch(d.mat,400).gsm,389)
 })
 
-test('Same-label comparisons do not replace grade values or change the person wearing the cut',()=>{
+test('Same-label comparisons do not replace grade values or change a custom form',()=>{
  const body=d.body
  for(const size of allSizes){
-  const next=forSize(d,size)
+  const next=forSize({...d,bodyCustom:true},size)
   const initial=compareTerry(next)
   assert.equal(initial.length,3)
   for(const {field,reference,delta} of initial)assert.equal(reference+delta,next.dims[field])

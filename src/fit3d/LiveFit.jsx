@@ -7,7 +7,8 @@ import {swatch} from './calibration.js'
 import {mountStage} from './stage.js'
 import {blackTerry,isFT400,compareTerry,cooperTerry,centralTerry} from './terry.js'
 import {t,fmt,unit,signed} from '../i18n.js'
-import {measuresFor} from '../model.js'
+import {PhotoFlat,frameFor} from '../design/PhotoFlat.jsx'
+import {defaultDims,measuresFor} from '../model.js'
 import {IB,Tabs} from '../kit.jsx'
 import './live.css'
 
@@ -59,6 +60,22 @@ function FabricReference({d}){
  </section>
 }
 
+// A stable framing reference keeps the image from shrinking back to its
+// previous apparent size when the user lengthens or widens a panel.
+function FitFlat({d,field,angle}){
+ const [expanded,expand]=useState(false)
+ const frame=frameFor([d,{...d,dims:defaultDims(d)}])
+ const side=angle==='back'?'back':'front',label=measuresFor(d)[field][0]
+ const delta=d.dims[field]-defaultDims(d)[field]
+ const title=expanded?t('Minimize 2D flat','缩小 2D 平铺图'):t('Enlarge 2D flat','放大 2D 平铺图')
+ return <button className="fit-flat" type="button" aria-label={title} aria-expanded={expanded} onClick={()=>expand(!expanded)}>
+  <span>2D · {side==='back'?t('Back','背面'):t('Front','正面')}</span>
+  <div><PhotoFlat d={d} frame={frame} view={side} small={!expanded} alt={t('Current garment flat','当前尺码成衣平铺图')}/></div>
+  <small>{label} {fmt(d.dims[field])} {unit()}</small>
+  {Math.abs(delta)>.00001&&<b>{signed(delta)} {unit()}</b>}
+ </button>
+}
+
 export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=false,previewAngle}){
  // Keep the derived pixels outside the project and out of animation frames.
  const d=React.useMemo(()=>input.artwork===undefined?{...input,artwork:designArtwork(input)}:input,[input])
@@ -67,10 +84,11 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
  const marker=useRef(null),last=useRef(null)
  const root=useRef(null),app=useRef(null),latest=useRef(selectField)
  const [mode,setMode]=useState('rotate'),[zoom,magnify]=useState(1),[angle,turn]=useState('front'),[gpu,backend]=useState(true)
- const [stats,showStats]=useState(null)
+ const [stats,showStats]=useState(null),[drape,setDrape]=useState(false)
  latest.current=selectField
  useLayoutEffect(()=>{
   const a=mountStage(root.current,d,(type,data)=>{
+   if(type==='drape')setDrape(data)
    if(type==='stats')showStats(data)
    if(type==='select')latest.current?.(data)
    if(type==='zoom')magnify(data)
@@ -78,7 +96,7 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   })
   app.current=a
   backend(a.gpu)
-  setMode('rotate');turn('front');magnify(1);showStats(null)
+  setMode('rotate');turn('front');magnify(1);showStats(null);setDrape(false)
   return ()=>{app.current=null;a.dispose()}
  },[d.kind])
  useLayoutEffect(()=>{app.current?.refresh(d)},[d])
@@ -95,6 +113,10 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   return ()=>clearTimeout(timer)
  },[field,d.dims[field],d.size,compare])
  const chooseMode=v=>{setMode(v);control('tool',v)}
+ const changeDrape=enabled=>{
+  if(!enabled&&mode==='pull')chooseMode('rotate')
+  control('drape',enabled)
+ }
  const reset=()=>{
   chooseMode('rotate');control('reset')
   if(previewAngle){
@@ -109,9 +131,13 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
  const hint=mode==='pull'?t('Drag the fabric and release','拖动布料，松手后自然回落'):mode==='pan'?t('Drag to pan · Pinch to zoom','拖动平移 · 双指捏合缩放'):t('Drag to rotate · Click fabric to adjust','拖动旋转 · 点击衣服调整部位')
  const [red,green,blue]=garmentHex(d).slice(1).match(/../g).map(v=>parseInt(v,16))
  const light=red*.299+green*.587+blue*.114>175
+ const formName=d.bodyCustom?t('Custom form','自定义人台'):t('US '+d.size+' form','美码 '+d.size+' 人台')
+ const lower=d.kind==='pants',body=lower?d.bodyHip:d.body
+ const formLabel=(lower?t('Body hip','净臀围'):t('Body chest','净胸围'))+' '+fmt(body)+' '+unit()
+ const ease=(lower?d.dims.hip:d.dims.chest)-body
  const gestures=t('Pinch to zoom. Drag with two fingers or Alt and drag to pan. Use Shift and arrow keys to pan or 0 to reset.','双指捏合缩放，双指拖动或按住 Alt 拖动平移。Shift 加方向键平移，按 0 复位。')
  return <div className={'live-fit '+(light?'light-garment ':'')+(changeLayout?'in-pattern':'in-fitting')}>
-  <div ref={root} className="sim-stage" role="application" tabIndex={0} aria-description={gestures} aria-label={t('3D cloth simulation','实时布料仿真')+' · US '+d.size+' · '+measures[field][0]+' '+fmt(d.dims[field])+' '+unit()}
+  <div ref={root} className="sim-stage" role="application" tabIndex={0} aria-description={gestures} aria-label={(drape?t('3D cloth simulation','实时布料仿真'):t('Smooth fit','平整试穿'))+' · '+formName+' · '+formLabel+' · '+measures[field][0]+' '+fmt(d.dims[field])+' '+unit()}
     onKeyDown={e=>{const k=e.key
      if(e.metaKey||e.ctrlKey||e.altKey)return
      if(e.shiftKey&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)){
@@ -124,14 +150,26 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
      else if(k[0]==='A')control('orbit',k==='ArrowLeft'?-.22:.22)
      else control('zoom',k==='-'?-.12:.12)
     }}/>
+  <FitFlat d={d} field={field} angle={angle}/>
   <div className="sim-mark" ref={marker} aria-hidden="true"><i/><b>{measures[field][0]}<em>{fmt(d.dims[field])} {unit()}</em></b></div>
   <div className="sim-header">
-   <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{compare?t('Original','初始版型'):t('Live 3D','实时 3D')} <span>US {d.size}</span>{!changeLayout&&<span className="fit-weight">· {d.weight} GSM</span>}<IconChevronDown size={12}/></button>
+   <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{compare?t('Original','初始版型'):formName} <span className="fit-weight">· {formLabel}</span><IconChevronDown size={12}/></button>
+   <div className="fit-motion" role="group" aria-label={t('3D garment view','3D 成衣显示')}>
+    <button aria-pressed={!drape} onClick={()=>changeDrape(false)}>{t('Smooth fit','平整贴身')}</button>
+    <button aria-pressed={drape} onClick={()=>changeDrape(true)}>{t('Drape','自然垂坠')}</button>
+   </div>
    {stats&&<div className="fit-stats">
+    <strong>{formName} · {d.weight} GSM</strong>
+    <div>{t('Chest','净胸围')}<b>{fmt(d.body)} {unit()}</b></div>
+    <div>{t('Waist','净腰围')}<b>{fmt(d.bodyWaist)} {unit()}</b></div>
+    <div>{t('Hip','净臀围')}<b>{fmt(d.bodyHip)} {unit()}</b></div>
+    <div>{lower?t('Hip ease','臀围松量'):t('Chest ease','胸围松量')}<b>{signed(ease)} {unit()}</b></div>
+    {drape?<>
     <strong>{stats.working?t('Simulating','仿真中'):t('At rest','已静置')}</strong>
     <div>{t('Last motion','最近动态')}<b>{stats.fps??'–'} fps</b></div>
     <div>{t('Physics per step','每步物理计算')}<b>{stats.ms.toFixed(1)} ms</b></div>
     <div>{t('Simulation','仿真计算')}<b>{stats.threaded?t('Background','后台'):t('Main thread','主线程')}</b></div>
+    </>:<small>{t('Smooth fit brings the cloth closer to the form. Check the actual pattern ease above or choose Drape to simulate gravity.','平整模式让衣服贴近人台，纸样松量见上方。切换自然垂坠可查看布料受重力影响的效果。')}</small>}
     <div>{t('Renderer','渲染')}<b>{stats.gpu?'WebGL':'CPU'}</b></div>
     {isFT400(d)&&<TerryReference d={d}/>}
     <FabricReference d={d}/>

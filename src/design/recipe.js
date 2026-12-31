@@ -17,7 +17,7 @@ export function photoRecipe(d,back,frame){
   const delta=n(d.dims[field]-base[field])
   if(delta)adjust[field]=delta
  }
- return {version:recipeVersion,kind,vector,adjust,mat,weight,hex:garmentHex(d),
+ return {version:recipeVersion,renderer:3,kind,vector,adjust,mat,weight,hex:garmentHex(d),
   design:{seed,index,panel,closure,cord,accent:designAccent(d)},pocket:!!pocket,embroidery:!!embroidery,
   motif:back?null:motifRecipe(d),back,frame:{width:n(frame.width),height:n(frame.height),up:n(frame.up)}}
 }

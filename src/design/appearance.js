@@ -126,6 +126,21 @@ function underCord(lum,sx,sy){
  const r=tap(lum,floor(b)*1254+right,0,b-floor(b))
  return blend(l,r,t)
 }
+
+// The collar has its own flat measurements. The width is measured inside
+// the rib. Two concentric ellipses in garment space identify the opening
+// and the outside seam, which have separate landmarks on each atlas face.
+// Move the rib outwards when making it wider, leaving the opening intact.
+function crewMap(m,p,tee,back,rib){
+ const x=m.neck*.5,y=m.neck*(back?.10:.42),band=tee?m.band:2.45
+ const top=p.top-(back?(tee?4:2):0)
+ const openX=tee?61:60,openY=(tee?(back?38:91):(back?638:688))-top
+ const trimX=tee?20:22,trimY=tee?(back?23:20):(back?24:22)
+ const endY=max(y+band+4,m.length*.29)
+ const slope=(p.rib-p.top)/(m.length-rib)
+ return {x,y,band,top,openX,openY,trimX,trimY,endY,slope}
+}
+
 function drawCord(data,i,x,y,top,scale,color){
  // Match the separate 22 and 20 cm lengths and 6 mm diameter of the
  // actual cord meshes. Their 15 mm ferrules stay metallic after a dye edit.
@@ -160,6 +175,7 @@ export function synthesize(sheet,d,back,frame,width,texture=fabricTexture){
  const zipEnd=back||tee||pants?0:closure==='halfZip'?.40*length:closure==='zip'?length:0
  const zipStart=hood?6.7*m.hood/38:m.neck*.46
  const rib=tee?2:m.band
+ const crew=tee||d.kind==='sweater'?crewMap(m,p,tee,back,rib):null
  const sleeveEnd=tee?m.sleeve*.72+m.cuff*.82+4:m.sleeve+8.5
  const base=pants?135:p.level
  const contrast=1.07+min(.25,d.weight/2000)
@@ -170,7 +186,7 @@ export function synthesize(sheet,d,back,frame,width,texture=fabricTexture){
  const eyeY=22*(length-rib)/(hood?p.rib-p.top:1)
  for(let j=0,i=0;j<height;j++){
   const y=(j+.5)/scale-frame.up
-  let side,bodyY,armY,outer,leg,inner
+  let side,bodyY,armY,outer,leg,inner,endX,join
   if(pants){
    const k=(y-m.rise)/m.inseam
    bodyY=y<m.band?623+y/m.band*27:y<m.rise?650+(y-m.band)/(m.rise-m.band)*176:826+420*k
@@ -190,10 +206,14 @@ export function synthesize(sheet,d,back,frame,width,texture=fabricTexture){
   }else{
    side=blend(m.chest*.25,m.hem*.25,(y-.4*length)/(.56*length))
    side=blend(m.shoulder*.5,side,y/(length*.33))
-   bodyY=y<0?p.top+86*y/max(1,(m.hood||0)*.35):y<length-rib?
+   bodyY=y<0&&hood?p.top+86*y/max(1,m.hood*.35):y<length-rib?
     p.top+(p.rib-p.top)*y/(length-rib):p.rib+(p.bottom-p.rib)*(y-length+rib)/rib
+   if(crew)endX=max(crew.x+crew.band+1.5,side*.86)
    armY=p.top+(p.hand-p.top)*y/sleeveEnd
    outer=tee?max(10,m.sleeve*.89):blend(18.5,m.cuff*1.80,y/sleeveEnd)
+   // Blend only within the joined shoulder and upper sleeve. A long
+   // body and short sleeves (or vice versa) must end independently.
+   join=1.35*clamp(((tee?.85:.78)-max(y/length,y/sleeveEnd))*5)
   }
   for(let k=0;k<width;k++,i+=4){
    const x=(k+.5-width*.5)/scale,ax=abs(x),sign=x<0?-1:1
@@ -203,7 +223,13 @@ export function synthesize(sheet,d,back,frame,width,texture=fabricTexture){
     const sourceOuter=(bodyY<735?blend(131,146.5,(bodyY-623)/112):
      bodyY<826?blend(146.5,152.5,(bodyY-735)/91):blend(152.5,169.5,(bodyY-826)/420))+(back?1.5:0)
     const gap=blend(0,26,(bodyY-826)/420)
-    const pos=ax<inner?ax*gap/max(.01,inner):gap+(ax-inner)/leg*(sourceOuter-gap)
+    if(inner>0){
+     // The photographed inseams are not perfectly symmetric. Use the
+     // graded gap so a thin strip of cloth cannot bridge the two legs.
+     edge=clamp((ax-inner)*scale+.5)
+     if(!edge)continue
+    }
+    const pos=gap+max(0,ax-inner)/leg*(sourceOuter-gap)
     sx=938+sign*pos;sy=bodyY
     if(sx<694||sx>1190)continue
     if(bodyY<804){
@@ -233,11 +259,35 @@ export function synthesize(sheet,d,back,frame,width,texture=fabricTexture){
     if(panel==='contrast')accentWeight=clamp((m.band-y)*3+.5)
    }else{
     const over=ax-side
-    // The tee sleeve ends above the hem. Stop blending its shorter
-    // texture map into the torso below the armhole.
-    const armMix=clamp((over+1.35)/2.7)*clamp((y-4)/12)*(tee?clamp((sleeveEnd+2-y)/2):1)
+    if(over>0?armY>p.hand+2:bodyY>p.bottom+2)continue
+    const armMix=join>0?clamp((over+join)/(2*join))*clamp((y-4)/12):Number(over>0)
     sx=p.center+sign*(over<0?p.side*ax/side:p.side+(p.outer-p.side)*over/outer)
     sy=blend(bodyY,armY,armMix)
+    // The atlas is slightly asymmetric. Register its underarm notches
+    // separately on the sleeve and body side to avoid sampling a thin
+    // sliver of the opposite piece after a length or cuff adjustment.
+    if(abs(over)<4){
+     const amount=clamp(1-abs(over)/4)
+     if(tee&&over<=0) sx-=sign*7*amount*clamp((sy-257)/30)*clamp((413-sy)/105)
+     else if(!tee){
+      const start=hood?505:1085
+      const inset=over>0?3:hood?(back?1:sign>0?4:2):(!back&&sign>0?3:0)
+      const shift=over>0?inset:-inset
+      sx+=sign*shift*amount*clamp((sy-start+24)/24)
+     }
+    }
+    if(crew&&y<crew.endY&&ax<endX){
+     const c=crew
+     const innerR=Math.sqrt((ax/c.x)**2+(y/c.y)**2)
+     const outerR=Math.sqrt((ax/(c.x+c.band))**2+(y/(c.y+c.band))**2)
+     const t=innerR<=1?0:outerR>=1?1:(innerR-1)/(innerR-outerR)
+     // Outside the collar, fade only its edge displacement into the
+     // ordinary shoulder and chest mapping. Sleeve seams stay anchored.
+     const r=1/max(1,outerR),u=ax*r,v=y*r
+     const weight=clamp((endX-ax)/(endX-u))*clamp((c.endY-y)/(c.endY-v))
+     sx+=weight*sign*u*((c.openX+c.trimX*t)/(c.x+c.band*t)-p.side/side)
+     sy+=weight*(c.top-p.top+v*((c.openY+c.trimY*t)/(c.y+c.band*t)-c.slope))
+    }
     if(sy<p.top-(hood?91:6)||sy>max(p.bottom,p.hand)+5||abs(sx-p.center)>p.outer+5)continue
     const hoodX=abs(sx-(back?320:322))
     const hoodMask=hood&&sy<=max(90,back?174-hoodX*(.244+.00275*hoodX):142-.45*hoodX)

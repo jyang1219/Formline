@@ -193,7 +193,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind,openLookbook}){
   const ease=+(lower?dims.hip-d.bodyHip:dims.chest-body).toFixed(5)
   const suggested=lower?recommendPants(d.bodyWaist,d.bodyHip):recommend(body)
   const form=usSizes[size],reference=lower?form.waist:form.body
-  const canReset=lower?fmt(reference)!==fmt(d.bodyWaist)||fmt(form.hip)!==fmt(d.bodyHip):fmt(reference)!==fmt(body)
+  const canReset=d.bodyCustom||(lower?fmt(reference)!==fmt(d.bodyWaist)||fmt(form.hip)!==fmt(d.bodyHip):fmt(reference)!==fmt(body))
   const selectField=useCallback(k=>{
     setActive(k==='pocket'&&!d.pocket?'chest':k)
     // Keep a picked garment area editable when the notes or body controls are open.
@@ -248,7 +248,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind,openLookbook}){
             : <span>{suggested?t('Within range','符合参考尺码'):t('Outside chart','超出参考范围')}</span>}
           <button type="button" onClick={()=>update(lower?{bodyWaist:reference,bodyHip:form.hip,bodyCustom:false}:{body:reference,bodyCustom:false})}>{t('Use '+size+' body','使用 '+size+' 码人台')} · {fmt(reference)} {unit()}</button>
         </div>}
-        <p className="lg-hint">{t('Changing sizes keeps the same dress form.','切换成衣尺码时，人台尺寸保持不变。')}</p>
+        <p className="lg-hint">{d.bodyCustom?t('Your measurements stay fixed across garment sizes.','切换成衣尺码时保留自定义人台。'):t('The form follows the US garment size. Enter your measurements to keep a custom form.','人台随美码自动切换。输入个人净尺寸可固定自定义人台。')}</p>
         <button type="button" className="lg-adjust" onClick={()=>go(2)}><IconScissors {...small}/>{t('Adjust US '+size+' pattern','调整美码 '+size+' 纸样')}</button>
       </section>
       <section className="lg-notes">

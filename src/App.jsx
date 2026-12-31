@@ -11,7 +11,7 @@ import {CloudButton,CloudDialog} from './CloudUI.jsx'
 import {createCloudEngine,cloudDefaults,channel,readLibrary} from './cloudEngine.js'
 import {sameProject} from './cloudMerge.js'
 import {saveFile} from './media.js'
-import {create,sample,localizedBrief,localizedProject,forSize,allSizes,stylesFor,usSizes,recommend} from './model'
+import {create,sample,localizedBrief,localizedProject,forSize,formMeasurements,allSizes,stylesFor} from './model'
 import {t,lang,unit,setLanguage,setUnit} from './i18n'
 const canSync=location.origin==='https://jyang1219.github.io'
 const Assistant=deferred(()=>import('./assistant/Assistant.jsx'),'Assistant')
@@ -172,16 +172,19 @@ export function App(){
   view(n);say('')
  }
  const update=patch=>set(prev=>{
-   const bodyCustom=patch.body!==undefined&&patch.bodyCustom===undefined&&patch.size===undefined?{bodyCustom:true}:{}
-   return {...prev,...patch,...bodyCustom,updated:Date.now()}
+   const next={...prev,...patch,updated:Date.now()}
+   const editForm=patch.body!==undefined||patch.bodyWaist!==undefined||patch.bodyHip!==undefined
+   if(editForm&&patch.bodyCustom===undefined&&patch.size===undefined)next.bodyCustom=true
+   if(patch.bodyCustom===false||patch.size!==undefined)Object.assign(next,formMeasurements(next))
+   return next
  })
  function switchKind(kind){
   if(kind===d.kind)return
   const family=d.family||d.id
   const existing=saved.find(p=>p.kind===kind&&(p.family||p.id)===family)
   if(existing){go(page,existing);return}
-  const p=create(stylesFor(kind)[0].text,'',d.size),ref=usSizes[recommend(d.body)||d.size]
-  go(page,{...beginDesign(p),family,body:d.body,bodyCustom:d.bodyCustom,bodyWaist:d.bodyWaist??ref.waist,bodyHip:d.bodyHip??ref.hip})
+  const p=create(stylesFor(kind)[0].text,'',d.size)
+  go(page,{...beginDesign(p),family,...formMeasurements(d),bodyCustom:d.bodyCustom})
  }
  const setSize=(size,body)=>{
   const values=Number.isFinite(body)?{[d.kind==='pants'?'bodyWaist':'body']:body}:body

@@ -38,6 +38,8 @@ export function starters(d){
 const details=(before,after,rows=[])=>{
  const add=(label,from,to)=>{if(from!==to)rows.push({label,from,to})}
  add(t('US size','美版尺码'),before.size,after.size)
+ const formMode=d=>d.bodyCustom?t('Custom','自定义'):t('Match garment size','跟随样衣尺码')
+ add(t('Dress form','试穿人台'),formMode(before),formMode(after))
  add(t('Color','颜色'),colorName(before),colorName(after))
  add(t('Fabric','面料'),fabrics[before.mat].name,fabrics[after.mat].name)
  add(t('Weight','克重'),before.weight+' g/m²',after.weight+' g/m²')
@@ -165,6 +167,9 @@ export function plan(input,d,memory={},home={}){
  const query=factual.test(text)&&!(/(?:帮我把|请把|can you|could you)/i.test(text)&&namedChange.test(text))||
   /[?？]\s*$/.test(input)&&!namedChange.test(text)
  if(query)return advice(norm(input),d,memory)||{type:'unhandled'}
+ if(d&&/^(?:reset (?:the |my )?(?:mannequin|dress form|body measurements)|(?:重置|恢复)(?:标准|默认)?人台(?:尺寸)?)$/i.test(text)){
+  return finish(d,forSize({...d,bodyCustom:false},d.size),{stage:4})
+ }
  const renamed=d&&text.match(/^(?:把(?:这个)?(?:项目|款式)?(?:名称)?(?:改名为|改名叫|重命名为)|改名(?:为|叫)?|命名为|rename(?: (?:this|project|it|style))?(?: to)?|name (?:it|this))\s*["“]?(.+?)["”]?$/i)
  if(renamed){
   if(renamed[1].length>64)return answer(t('Use a name up to 64 characters.','款名请控制在 64 个字符内。'))

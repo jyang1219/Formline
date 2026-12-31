@@ -250,9 +250,20 @@ export function wrinkleSurface(spec,source){
  // Transform pattern gradients by the live cloth tangents. Stretch irons
  // out relief along that axis, compression deepens it. Suppress the detail
  // where a tight fold collapses either span.
- function update(){
+ function update(smoothFit=false){
   interpolate('position');interpolate('normal')
   const p=source.attributes.position.array,n=g.attributes.normal.array,c=g.attributes.color.array
+  if(smoothFit){
+   // Preserve knit grain, sewing and panel colours. The drape pass alone
+   // supplies the large folds, compression shadows and puckered normals.
+   for(let i=0;i<count;i++){
+    const k=i*3
+    c[k]=c[k+1]=c[k+2]=tone[k]
+   }
+   g.attributes.color.needsUpdate=true
+   g.boundingSphere=source.boundingSphere
+   return
+  }
   const terry=response.terry
   const normals=source.attributes.normal.array
   for(let i=0;i<rest.length;i++){

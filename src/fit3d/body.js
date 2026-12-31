@@ -56,8 +56,10 @@ function dimensions(cm,bodyWaist,bodyHip,kind){
   const skull=1+.065*(size-1), neck=1+.32*(size-1)
   const armSize=1+.49*(size-1), wristSize=1+.23*(size-1)
   const pants=kind==='pants',waist=bound(bodyWaist||chest*.825,48,182),hip=bound(bodyHip||chest+1,60,200)
-  const [hipX,hipZ]=pants?oval(hip,.763):[18.35+(size-1)*13.10,13.66+(size-1)*11.3]
-  const [waistX,waistZ]=pants?oval(waist,.727):[15.4+(size-1)*(size>1?18.75:11.9),10.9+(size-1)*(size>1?15.3:8.9)]
+  // Use the same measured trunk when moving between a top and trousers.
+  // Chest-only callers retain their proportional waist and hip estimates.
+  const [hipX,hipZ]=pants||Number.isFinite(bodyHip)?oval(hip,.763):[18.35+(size-1)*13.10,13.66+(size-1)*11.3]
+  const [waistX,waistZ]=pants||Number.isFinite(bodyWaist)?oval(waist,.727):[15.4+(size-1)*(size>1?18.75:11.9),10.9+(size-1)*(size>1?15.3:8.9)]
   const lower=pants?lowerBody(hipX,hipZ,stations):null
   const data=new Float32Array((1+(last-first)*resolution)*stride)
   const head=[

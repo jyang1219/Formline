@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {allSizes,create,forSize} from '../src/model.js'
+import {allSizes,create,forSize,usSizes} from '../src/model.js'
 import {setLanguage,setUnit} from '../src/i18n.js'
 import {projectData} from '../src/projectFile.js'
 import {plan,describeChanges,starters} from '../src/assistant/plan.js'
@@ -52,15 +52,29 @@ test('Ambiguous descriptions ask for a value, respecting the direction and part 
   assert.equal(proposal('2 cm',sample,question).next.dims[key],sample.dims[key]+delta)
  }
 })
-test('All sizes can be adjusted together, while switching sample sizes preserves the form',()=>{
+test('All sizes can be adjusted together, and switching sizes grades a standard form',()=>{
  const p=proposal('所有尺码胸围放宽2厘米')
  for(const size of allSizes)assert.equal(forSize(p.next,size).dims.chest,forSize(sample,size).dims.chest+2)
  assert.ok(p.all)
  assert.equal(proposal('大一码').next.size,'L')
  const smaller=proposal('two sizes smaller').next
  assert.equal(smaller.size,'XS')
- assert.equal(smaller.body,sample.body)
+ assert.equal(smaller.body,usSizes.XS.body)
  assert.equal(plan('大一码',forSize(sample,'XXXL')).type,'answer')
+})
+test('Custom measurements persist until the user resets the form in either language',()=>{
+ const custom=proposal('Set body chest to 92 cm').next
+ const next=proposal('Switch to XL',custom).next
+ assert.equal(next.body,92)
+ assert.equal(next.bodyCustom,true)
+ for(const command of ['Reset mannequin','重置人台']){
+  const reset=proposal(command,next).next
+  assert.equal(reset.body,usSizes.XL.body)
+  assert.equal(reset.bodyWaist,usSizes.XL.waist)
+  assert.equal(reset.bodyHip,usSizes.XL.hip)
+  assert.equal(reset.bodyCustom,false)
+  assert.deepEqual(reset.dims,next.dims)
+ }
 })
 test('Garment dimensions and the body are distinct, even when starting a new design',()=>{
  const {next}=proposal('设计一件黑色卫衣，人台胸围100厘米',null)

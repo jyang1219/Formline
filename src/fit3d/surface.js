@@ -221,11 +221,12 @@ export function garmentSurface(spec,d){
   }
   g.attributes.normal.needsUpdate=true
  }
- function update(input,profile,settled=false){
+ function update(input,profile,settled=false,smoothFit=false){
   p.set(input)
   refresh(g)
   shadeNormals()
-  detail.update()
+  if(smoothFit)shadeNormals()
+  detail.update(smoothFit)
   piping.update(p,g.attributes.normal.array)
   const m=measurements
   if(support&&(pocket.visible||emblem.visible))supportNormals=support(p,g.attributes.normal.array)

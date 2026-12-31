@@ -2,7 +2,7 @@ import {colorName} from '../colorway.js'
 import {fmt,signed,t,unit} from '../i18n.js'
 import {
  allSizes,bomRows,contrastLabel,quoteNote,colors,cost,detectKind,fabrics,forSize,gradeWarnings,
- measureBounds,measuresFor,recommend,recommendPants,sizeValue
+ formMeasurements,measureBounds,measuresFor,recommend,recommendPants,sizeValue
 } from '../model.js'
 import {fieldIn} from './measure.js'
 
@@ -91,8 +91,9 @@ function personalSize(s,d){
 function fitAnswer(s,d,size){
  const pants=d.kind==='pants'
  const keys=pants?['waist','hip']:['chest']
- const body=pants?[d.bodyWaist,d.bodyHip]:[d.body]
- const recommended=pants?recommendPants(...body):recommend(d.body)
+ const form=formMeasurements(d,size)
+ const body=pants?[form.bodyWaist,form.bodyHip]:[form.body]
+ const recommended=pants?recommendPants(...body):recommend(form.body)
  const rows=keys.map((key,i)=>{
   const value=sizeValue(d,key,size)
   return measuresFor(d)[key][0]+t(' · garment ',' · 成衣 ')+display(value)+t(', form ','，人台 ')+display(body[i])+t(', ease ','，松量 ')+delta(value-body[i])
@@ -101,7 +102,8 @@ function fitAnswer(s,d,size){
  if(/which size|what size|size (?:would|should|do)|recommend|suggest|reference|适合|穿多大|推荐|几码|什么码|哪个码|尺码怎么选|选.*码|参考/.test(s)){
   note=recommended?t('The form’s US reference size is '+recommended+'.','按当前人台，建议先试 US '+recommended+' 码。'):t('The form falls outside the US chart.','当前人台超出美版尺码表范围。')
  }else if(sizeValue(d,keys.at(-1),size)<=body.at(-1)){
-  note=t('There is no extra room here. Check a larger size on the same form.','该部位没有正松量，建议保持人台不变，试穿大一码。')
+  note=d.bodyCustom?t('There is no extra room here. Check a larger size on the same form.','该部位没有正松量，建议保持人台不变，试穿大一码。'):
+   t('There is no extra room here. Increase the garment measurement for more ease.','该部位没有正松量。可以增加成衣围度来放松。')
  }
  return answer(['US '+size,...rows,note].filter(Boolean).join('\n'),[compare(size),fit()],keys.at(-1))
 }
@@ -162,10 +164,10 @@ export function advice(text,d,memory={}){
   return answer(t('In Production, select the sizes and choose Export pack → Download ZIP. The options include the PDF tech pack, size and materials CSVs, DXF patterns in mm and a JPG. Have the patternmaker check a sample before cutting.','在「生产资料」勾选尺码，点「导出资料包 → 下载 ZIP」。可选 PDF 工艺单、尺寸与物料 CSV、毫米制 DXF 纸样和 JPG 样图。裁剪前请让版师复核并打样。'),d?[pack(),estimate()]:examples())
  }
  if(/(?:how (?:do|can|to)|怎么|如何|怎样).*(?:model|dress form|mannequin|body (?:measurements?|chest|waist|hip)|人台|净围度)/.test(s)&&!/pan\b|zoom|rotate|旋转|缩放|平移/.test(s)){
-  return answer(t('In Pattern → Body, enter the form’s chest for a top, or waist and hip for pants. Switching garment sizes keeps the form fixed.','在「纸样制版 → 人台」填写上装净胸围或裤装净腰围、净臀围。切换成衣尺码时，人台尺寸会保持不变。'),d?[fit(),ease()]:examples())
+  return answer(t('The form follows the US garment size. For a fixed form, enter your chest for a top or your waist and hip for pants in Pattern → Body. Say “Reset mannequin” to match sizes again.','人台默认跟随美版样衣尺码。在「纸样制版 → 人台」填写上装净胸围或裤装净腰围、净臀围，就能固定人台。输入「重置人台」可恢复自动匹配。'),d?[fit(),ease()]:examples())
  }
  if(/(?:how (?:do|can|to)|怎么|如何|怎样).*(?:switch|choose|change|改|切换|换|选).{0,20}(?:size\b|尺码|样衣码)/.test(s)&&!/all sizes|全部尺码|全码|所有尺码/.test(s)){
-  return answer(t('In Fitting, choose a US size. The form stays fixed so you can compare the same body in different sizes.','在「试穿」中选择美版尺码。人台保持不变，方便对比同一身材穿不同尺码的效果。'),d?[fit(),compare(d.size)]:examples())
+  return answer(t('In Fitting, choose a US size. The form follows the garment size unless you entered custom body measurements.','在「试穿」中选择美版尺码。人台自动匹配样衣尺码，手动填写的人体尺寸会保持固定。'),d?[fit(),compare(d.size)]:examples())
  }
  if(/how (?:do|can|to).*(?:adjust|resize|change|edit|shorten|lengthen|add|increase|decrease|reduce|widen)|(?:怎么|如何|怎样).*(?:调整|加长|缩短|改|放量)|all sizes|全部尺码|全码/.test(s)&&!/measurements?|compare|cost|fabric|color|units?|language|body (?:chest|waist|hip)|面料|颜色|单位|语言|人台|成本/.test(s)){
   return answer(t('In Pattern → Adjust, pick a measurement. Choose the current size or All sizes, then type a target or a change such as +1. All sizes applies the same increment to all eight sizes.','到「纸样制版 → 尺寸调整」选择部位，再选当前码或「全部尺码」。输入目标值或 +1 这样的增减量。全码调整会给八码加减同一数值。'),d?[t('Open Pattern','打开纸样制版'),compare(d.size)]:examples())

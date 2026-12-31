@@ -90,3 +90,20 @@
 .rose-example:hover{color:var(--hot)}
 .cloud-images{display:flex;align-items:center;gap:7px;font-size:12px;color:#595957;font-variant-numeric:tabular-nums}
 .cloud-images button{font-weight:600;text-decoration:underline}
+
+.creative-tools .quick-fit{display:flex;align-items:center;flex-wrap:wrap;border:0;padding:0}
+.creative-tools .quick-fit>label{color:#363532;font-weight:620;white-space:nowrap}
+.creative-tools .quick-fit select{max-width:132px}
+.quick-fit .quick-reset,.form-match button{justify-self:start;font-size:12px;color:#b5431e;font-weight:540}
+.quick-fit .quick-reset:hover,.form-match button:hover{text-decoration:underline}
+.form-match{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;color:#656460}
+.form-match span:first-child{color:#262629;font-weight:600}
+@media(max-width:1000px){
+ .creative-tools .quick-fit{order:3;flex:1 1 100%}
+}
+@media(max-width:500px){
+ .creative-tools .quick-fit{justify-content:space-between;gap:5px}
+ .creative-tools .quick-fit>label{font-size:11px}
+ .creative-tools .quick-fit select{max-width:110px}
+ .creative-tools .quick-fit>div{flex:auto}
+}

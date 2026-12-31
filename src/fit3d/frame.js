@@ -1,7 +1,7 @@
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
-import {createSolver} from './solver.js'
+import {fittedPositions} from './fitted.js'
 import {garmentSurface} from './surface.js'
 import {softwareRenderer} from './software.js'
 import {productPose,withArtwork} from './product.js'
@@ -20,26 +20,17 @@ function cached(map,key,count,create){
  }
  return map.get(key)
 }
-async function settle(spec,profile,d){
- const solver=createSolver(spec,profile,d)
- let last=performance.now(),still=0
- for(let i=0;i<68&&still<6;i++){
-  still=solver.step(1/60)<.009?still+1:0
-  if(performance.now()-last>10){await later();last=performance.now()}
- }
- return solver.positions
-}
-// Product photography uses its own flat pattern assembly. Fitted views
-// and their PDF exports still share the settled on-body geometry.
+// Use the same smooth fit on the graded form for Studio and PDF images.
+// Product photography keeps its separate flat pattern assembly.
 function pose(d){
  return cached(poses,poseKey(d),3,async()=>{
   await later()
   const {group,profile}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
   const spec=garmentSpec(d,profile)
-  const p=await cached(drapes,drapeKey(d),8,()=>settle(spec,profile,d))
+  const p=await cached(drapes,drapeKey(d),8,async()=>fittedPositions(spec,profile,d))
   await later()
   const scene=new T.Scene(),outfit=garmentSurface(spec,d)
-  outfit.update(p,profile,true)
+  outfit.update(p,profile,true,true)
   group.traverse(node=>node.layers.set(1))
   scene.add(outfit.group,group)
   return {scene,box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}

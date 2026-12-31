@@ -87,11 +87,18 @@ const standard=(d,k,s)=>cm(clamp(d.base[k]+grade(k,s,d.kind),measuresFor(d)[k][1
 export const defaultDims=(d,s=d.size)=>mapDims(k=>standard(d,k,s),d)
 export const sizeValue=(d,k,s=d.size)=>cm(standard(d,k,s)+(d.offsets?.[s]?.[k]||0))
 export const changedSize=(d,s)=>Object.values(d.offsets?.[s]||{}).some(x=>Math.abs(x)>1e-6)
+// A standard form follows the garment grade. A personal fitting freezes all
+// three measurements together, including when switching garment categories.
+export function formMeasurements(d,size=d.size){
+ const custom=d.bodyCustom===true
+ const ref=usSizes[custom&&valid(d.size)?d.size:valid(size)?size:'M']
+ const value=(field,fallback)=>custom&&Number.isFinite(d[field])?d[field]:fallback
+ return {body:value('body',ref.body),bodyWaist:value('bodyWaist',ref.waist),bodyHip:value('bodyHip',ref.hip)}
+}
 export function forSize(d,size){
  const s=valid(size)?size:'M'
  const sizes=d.sizes?{sizes:allSizes.filter(x=>d.sizes.includes(x)||s===x)}:{}
- const lower=d.kind==='pants'?{bodyWaist:d.bodyWaist??usSizes[s].waist,bodyHip:d.bodyHip??usSizes[s].hip}:{}
- return {...d,...sizes,...lower,size:s,dims:mapDims(k=>sizeValue(d,k,s),d),body:Number.isFinite(d.body)?d.body:usSizes[s].body}
+ return {...d,...sizes,...formMeasurements(d,s),size:s,dims:mapDims(k=>sizeValue(d,k,s),d)}
 }
 const scopeSizes=(d,all)=>all?allSizes:[d.size]
 export function measureBounds(d,key,all=false){
@@ -197,8 +204,7 @@ export function migrate(item){
  const base={...variations[d.variant??0].dims,...(d.base||d.dims),hem:d.base?.chest??d.dims.chest}
  const dims={...base,...d.dims,hem:d.dims.chest}
  const offsets=Object.fromEntries(allSizes.map(s=>[s,mapDims(k=>cm(clamp(standard({base},k,s)+dims[k]-base[k],measures[k][1],measures[k][2])-standard({base},k,s)))]))
- const bodyCustom=Number.isFinite(d.body)&&d.body!==96
- return forSize({...d,specUnit:'cm',specSize:'M',sizes:d.sizes||allSizes,base,offsets,bodyCustom},d.fitSize)
+ return forSize({...d,specUnit:'cm',specSize:'M',sizes:d.sizes||allSizes,base,offsets},d.fitSize)
 }
 export function sizeRows(d){
  const measures=measuresFor(d)
