@@ -173,7 +173,7 @@ export function advice(text,d,memory={}){
   return answer(t('In Pattern → Adjust, pick a measurement. Choose the current size or All sizes, then type a target or a change such as +1. All sizes applies the same increment to all eight sizes.','到「纸样制版 → 尺寸调整」选择部位，再选当前码或「全部尺码」。输入目标值或 +1 这样的增减量。全码调整会给八码加减同一数值。'),d?[t('Open Pattern','打开纸样制版'),compare(d.size)]:examples())
  }
  if(/how (?:do|can|to).*?(?:try on|pan\b|zoom|rotate|3d|pull|fitting)|(?:怎么|如何|怎样).*(?:试穿|旋转|缩放|平移|拉动)/.test(s)){
-  return answer(t('Open Fitting. Drag to rotate, pinch to zoom, or use two fingers to pan. Select Pull to tug the fabric and release it.','打开「试穿」，拖动旋转、双指捏合缩放、双指拖动平移。选择「拉动」可拉起布料再松手。'),d?[fit(),ease()]:examples())
+  return answer(t('Open Fitting. Drag the garment or a point in either view to resize it. The change appears in cm. Drag the 3D background to rotate, pinch to zoom, or use two fingers to pan. Select Pull to tug the fabric and release it.','在「试穿」中拖动 2D 或 3D 衣片或控制点，查看收放了多少厘米。拖动 3D 背景可旋转，双指捏合缩放、双指拖动平移。选择「拉动」可拉起布料再松手。'),d?[fit(),ease()]:examples())
  }
  if(/(?:how (?:do|can|to)|怎么|如何|怎样).*(?:fabric|colou?r|weight|面料|克重|颜色)/.test(s)&&/change|select|set|switch|换|改|调/.test(s)){
   return answer(t('Open Fabric, choose a swatch, then set the weight in g/m² and select a garment color.','打开「面料」，先选面料样卡，再设置克重（g/m²）和成衣配色。'),d?[t('Open Fabric','打开面料')]:examples())

@@ -447,8 +447,7 @@ export function drawPattern(canvas,d,selected='none',zoom=1,showDims=true,showGr
   }
   ctx.restore()
   const hit=(px,py)=>all.find(p=>contains(p.cut,(px-x)/k-p.xy[0],(py-y)/k-p.xy[1]))
-  function field(px,py){
-    const p=hit(px,py)
+  function field(px,py,p=hit(px,py)){
     if(!p)return
     const localX=(px-x)/k-p.xy[0],dy=(py-y)/k-p.xy[1]
     if(p===pieces.pantFront||p===pieces.pantBack){
@@ -475,5 +474,17 @@ export function drawPattern(canvas,d,selected='none',zoom=1,showDims=true,showGr
     }
     return defaultMeasure[p.id]
   }
-  return {shift,pick:(px,py)=>hit(px,py)?.key,field}
+  // A hit and its axis belong to the same projection. Capture these before
+  // changes in panel dimensions cause the rows to repack underneath a drag.
+  function resizePoint(px,py){
+    const p=hit(px,py)
+    if(!p)return
+    const name=field(px,py,p)
+    const horizontal=!['length','sleeve','hood','band','rise','inseam'].includes(name)
+    const left=(px-x)/k-p.xy[0]<p.center[0]-.01
+    const upper=(py-y)/k-p.xy[1]<p.center[1]-.01
+    return {piece:p.key,field:name,scale:k,
+      dx:horizontal?(left?-1:1):0,dy:horizontal?0:upper&&['band','hood'].includes(name)?-1:1}
+  }
+  return {shift,pick:(px,py)=>hit(px,py)?.key,field,resizePoint}
 }

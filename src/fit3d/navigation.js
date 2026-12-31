@@ -44,11 +44,11 @@ export function fitGestures({readView,writeView,single,active}){
  function beginPair(){
   pinch={start:pair(points),view:readView()}
  }
- function stopDrag(tap){
+ function stopDrag(tap,cancelled=true){
   const current=drag
   drag=null
   if(!current)return
-  current.release?.()
+  current.release?.(cancelled)
   if(tap&&!current.moved)current.select?.()
  }
  function down(e,panTool=false){
@@ -89,11 +89,16 @@ export function fitGestures({readView,writeView,single,active}){
   }
  }
  function finish(e){
-  if(!points.delete(e.pointerId))return
+  const last=points.get(e.pointerId)
+  if(!last)return
   if(drag){
    const p=local(e)
-   stopDrag(e.type==='pointerup'&&Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<drag.threshold)
+   const up=e.type==='pointerup'
+   // The final pointer sample may be delivered only with pointerup.
+   if(up&&drag.moved&&(p.x!==last.x||p.y!==last.y))move(e)
+   stopDrag(up&&Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<drag.threshold,!up)
   }
+  points.delete(e.pointerId)
   if(points.size>=2)beginPair()
   else pinch=null
   if(!points.size)active(false)

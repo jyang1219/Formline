@@ -6,6 +6,7 @@ import {stream} from './stream.js'
 import {fittedPositions} from './fitted.js'
 import {garmentSurface} from './surface.js'
 import {fitGestures,transformView,frameCamera} from './navigation.js'
+import {meshAxis,meshHandles,placeHandles} from './meshHandles.js'
 import {softwareRenderer} from './software.js'
 
 const {max,min,sin,cos,PI}=Math
@@ -91,7 +92,7 @@ export function mountStage(host,d,respond){
   const mean=arr=>arr.reduce((sum,x)=>sum+x,0)/Math.max(1,arr.length)
   respond('stats',{fps:intervals.length?Math.round(1000/mean(intervals)):null,ms:mean(solveTimes),working:awake,threaded:cloth?.threaded,gpu})
  }
- let formPending=false,pulling=false,tool='rotate',tag=null
+ let formPending=false,pulling=false,tool='rotate',tag=null,handles=null
  let edited=false,continuation=0
  const tip=new T.Vector3()
  // Maintain one scale across the normal size range, expanding only for
@@ -192,6 +193,7 @@ export function mountStage(host,d,respond){
   cameraPose()
   prepareCanvas()
   renderer.render(scene,camera)
+  if(handles)placeHandles(handles,meshHandles(d,spec,outfit,camera,width,height,yaw),width,height)
   anchor()
   viewDirty=false
 
@@ -213,8 +215,9 @@ export function mountStage(host,d,respond){
   if(key!==record){
    if(continuation){clearTimeout(continuation);continuation=0}
    edited=false
-   if(next.body!==previous.body||next.bodyHip!==previous.bodyHip||next.bodyWaist!==previous.bodyWaist){
-    gestures.cancel()
+   const bodyChanged=next.body!==previous.body||next.bodyHip!==previous.bodyHip||next.bodyWaist!==previous.bodyWaist
+   if(bodyChanged||next.size!==previous.size)gestures.cancel()
+   if(bodyChanged){
     formPending=!!cloth
     release(group)
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
@@ -308,6 +311,25 @@ export function mountStage(host,d,respond){
     }
    }
   }
+  if(tool==='adjust'&&!grab&&hit?.field){
+   // Freeze the projection at pointer down. Moving the pattern (and hence
+   // its handle) underneath the pointer must not compound the adjustment.
+   const rect=canvas.getBoundingClientRect()
+   const side=e.clientX-rect.left<rect.width/2+view.x?-1:1
+   const field=hit.field,axis=meshAxis(d.kind,field,side,cos(yaw)<0)
+   const scale=height/(camera.top-camera.bottom)
+   let moved=false,mx=0,my=0
+   const emit=phase=>respond('adjust',{phase,field,...axis,scale,mx,my})
+   return {
+    move(x,y){
+     if(!moved){moved=true;emit('start')}
+     mx=x;my=y
+     emit('move')
+    },
+    release(cancelled){if(moved)emit(cancelled?'cancel':'end')},
+    select(){respond('select',field)}
+   }
+  }
   const startYaw=yaw,startPitch=pitch
   return {
    move(dx,dy){
@@ -330,11 +352,20 @@ export function mountStage(host,d,respond){
   if(e.button===1)e.preventDefault()
  }
  function control(action,n){
-  if(action!=='stats'&&action!=='marker')gestures.cancel()
+  if(action!=='stats'&&action!=='marker'&&action!=='handles')gestures.cancel()
   if(action==='drape')setDrape(n)
   if(action==='stats'){info=n;report()}
-  if(action==='marker'){tag=n;if(n?.field==='hood'&&cos(yaw)>.6){yaw=PI;respond('angle','back')}
-   if(n?.field==='pocket'&&cos(yaw)<.5){yaw=0;respond('angle','front')}}
+  if(action==='handles'){
+   if(handles&&handles!==n)placeHandles(handles,null)
+   handles=n
+  }
+  if(action==='marker'){
+   tag=n
+   if(tool!=='adjust'){
+    if(n?.field==='hood'&&cos(yaw)>.6){yaw=PI;respond('angle','back')}
+    if(n?.field==='pocket'&&cos(yaw)<.5){yaw=0;respond('angle','front')}
+   }
+  }
   if(action==='zoom')writeView(transformView(view,view.zoom+n,width,height))
   if(action==='pan')writeView(transformView(view,view.zoom,width,height,{x:0,y:0},n))
   if(action==='orbit'){
@@ -350,7 +381,7 @@ export function mountStage(host,d,respond){
   request()
  }
  function wheel(e){
-  if(!e.ctrlKey&&!e.metaKey&&width<540)return
+  if(!e.ctrlKey&&!e.metaKey&&width<540&&window.matchMedia?.('(pointer: coarse)').matches)return
   e.preventDefault()
   if(gestures.busy)return
   const r=canvas.getBoundingClientRect()
@@ -386,6 +417,7 @@ export function mountStage(host,d,respond){
  resize();cameraPose();request()
  return {refresh,control,gpu,dispose(){
   dead=true;gestures.cancel();cloth?.dispose()
+  if(handles)placeHandles(handles,null)
   window.removeEventListener('blur',gestures.cancel)
   if(nextFrame)cancelAnimationFrame(nextFrame)
   if(continuation)clearTimeout(continuation)

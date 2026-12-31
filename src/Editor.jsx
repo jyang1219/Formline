@@ -83,7 +83,7 @@ export function FitControls({d,update,toast,field,selectField}){
 
 export function Editor({d,update,go,toast,setSize,switchKind}){
  const lower=d.kind==='pants',measures=measuresFor(d)
- const [sel,select]=useState(lower?'pantFront':'sleeve'),[active,activate]=useState(lower?'hip':'sleeve'),[tab,tabTo]=useState(0),[layout,changeLayout]=useState(()=>window.innerWidth<980?2:1)
+ const [sel,select]=useState(lower?'pantFront':'sleeve'),[active,activate]=useState(lower?'hip':'sleeve'),[tab,tabTo]=useState(0),[layout,changeLayout]=useState(1)
  const [zoom,scale]=useState(1),[grid,toggleGrid]=useState(true),[dims,toggleDims]=useState(true),[hand,pan]=useState(false)
  const [compare,compareTo]=useState(false),[stack,menu]=useState(false),[hist,push]=useState([]),[future,redo]=useState([])
  const [guide,showGuide]=useState(false),[all,scope]=useState(false),[step,setStep]=useState(1)
@@ -95,6 +95,15 @@ export function Editor({d,update,go,toast,setSize,switchKind}){
   if(!group||move.current!=='dragging')push(prev=>[...prev.slice(-79),subset(d)])
   if(group&&move.current)move.current='dragging'
   redo([]);update(patch)
+ }
+ // One pointer gesture is one undo entry, including when the edit is
+ // applied to every size. Only the delta changes on subsequent frames.
+ const fromGarment=(patch,phase)=>{
+  if(phase==='begin'||phase==='single')change(patch)
+  else{
+   if(phase==='cancel')push(previous=>previous.slice(0,-1))
+   update(patch)
+  }
  }
  const undo=()=>{if(!hist.length)return;redo([...future,subset(d)]);update(hist.at(-1));push(hist.slice(0,-1));compareTo(false)}
  const forward=()=>{if(!future.length)return;push([...hist,subset(d)]);update(future.at(-1));redo(future.slice(0,-1));compareTo(false)}
@@ -139,12 +148,12 @@ export function Editor({d,update,go,toast,setSize,switchKind}){
  </aside>
  <div className="ecanvas">
  {layout!==2&&<section className="cadpane"><div className="ep-head"><h3>{t('2D pattern','2D 纸样')}</h3><small className={compare?'initial':''}>{compare?t('Original · ','初始 · '):''}{d.size}</small><i/><IB label={t('Pattern pieces','版片列表')} icon={IconStack2} onClick={()=>menu(!stack)} active={stack}/><IB label={layout===1?t('Expand pattern','放大纸样'):t('Split view','双视图')} icon={layout===1?IconArrowsMaximize:IconArrowsMinimize} onClick={()=>changeLayout(layout===1?0:1)}/></div>
- <div className="cad"><Pattern selected={piece} measure={field} d={draft} onSelect={selectPart} zoom={zoom} pan={hand} showGrid={grid} showDims={dims}/></div>
+ <div className="cad"><Pattern selected={piece} measure={field} d={draft} onSelect={selectPart} zoom={zoom} pan={hand} showGrid={grid} showDims={dims} edit={compare?null:fromGarment} all={all}/></div>
  <div className="ep-bottom"><IB icon={IconMinus} label={t('Zoom out','缩小纸样')} size={17} disabled={zoom<=.6} onClick={()=>changeZoom(-.2)}/><span>{Math.round(zoom*100)}%</span><IB icon={IconPlus} label={t('Zoom in','放大纸样')} size={17} disabled={zoom>=2.5} onClick={()=>changeZoom(.2)}/><IB icon={IconFocus} label={t('Reset view','重置视图')} size={17} onClick={()=>{pan(false);scale(1)}}/><i/>{layout===0&&<Tabs labels={layoutLabels} value={layout} onSelect={changeLayout}/>}</div>
  {stack&&<div className="partmenu">{pieceIds(d).map(id=><button key={id} className={piece===id?'hi':''} onClick={()=>selectPart(id)}>{pieceName(id)}<IconChevronRight size={14}/></button>)}</div>}
  </section>}
  {layout!==0&&<section className="formpane three-pane" key="live">
-  <LiveFit d={draft} field={field} selectField={selectField} compare={compare} layout={layout} changeLayout={changeLayout}/>
+  <LiveFit d={draft} field={field} selectField={selectField} compare={compare} layout={layout} changeLayout={changeLayout} edit={fromGarment} all={all}/>
  </section>}
  </div>
 

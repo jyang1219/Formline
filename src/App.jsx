@@ -22,7 +22,7 @@ const Photo=deferred(()=>import('./Look.jsx'),'Photo')
 const Production=deferred(()=>import('./Production.jsx'),'Production')
 const ExportDialog=deferred(()=>import('./Production.jsx'),'ExportDialog')
 const stagesZh=['设计方案','纸样制版','面料','试穿','摄影棚','生产资料']
-const guidesZh=['根据描述生成多款平铺图，选择面料和颜色，再预览所选设计的 3D 上身效果。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
+const guidesZh=['根据描述生成多款平铺图，选择面料和颜色，再预览所选设计的 3D 上身效果。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','拖动任一侧的衣片或控制点，2D 与 3D 同步更新，实时显示收放的厘米数。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
 const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
 const guideIcons=[IconPhoto,IconScissors,IconStack2,IconShirt,IconCamera,IconFileText]
 const panels=[Plans,Editor,Materials,Fitting,Photo,Production]
@@ -35,7 +35,7 @@ export function App(){
  const [,refresh]=useState(0)
  const stages=t(['Design','Pattern','Fabric','Fitting','Studio','Production'],stagesZh)
  const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
- const guides=t(['Generate flat designs from your brief, choose fabric and color, then try on your favorite in 3D.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
+ const guides=t(['Generate flat designs from your brief, choose fabric and color, then try on your favorite in 3D.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Drag the garment or a point in either view. Both views update together and show the change in cm.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
  const askOnOpen=new URLSearchParams(location.search).get('assistant')==='1'
  const [assistantOpen,showAssistant]=useState(askOnOpen),[assistantLoaded,loadAssistant]=useState(askOnOpen)
  const toggleAssistant=()=>{loadAssistant(true);showAssistant(v=>!v)}

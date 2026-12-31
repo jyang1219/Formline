@@ -203,8 +203,17 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
  const [active,select]=useState(null)
  const field=measuresFor(d)[active]&&(active!=='pocket'||d.pocket)?active:d.kind==='pants'?'hip':'chest'
  const size=d.size??'M'
- const panel=useRef(null)
- React.useLayoutEffect(()=>{panel.current.scrollTop=0},[preview])
+ const panel=useRef(null),tryOnPanel=useRef(null)
+ React.useLayoutEffect(()=>{
+  const pane=panel.current
+  pane.scrollTop=0
+  if(preview&&tryOnPanel.current){
+   // Keep the measurements and view controls in the visible scroll area
+   // on shorter displays, while leaving room to scroll back to the brief.
+   const box=tryOnPanel.current.getBoundingClientRect(),viewport=pane.getBoundingClientRect()
+   pane.scrollTop=Math.max(0,Math.min(box.top-viewport.top-8,box.bottom-viewport.bottom+8))
+  }
+ },[preview])
  const {seed:chosenSeed,index:chosenIndex}=selection(d)
  const [cursor,browse]=useState(null),[expanded,enlarge]=useState(null)
  const [archive]=useState(()=>new Map())
@@ -280,8 +289,8 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
   <CloudStatus ai={ai}/>
  </div>}
  {preview?<div className="plan-preview">
-  <section className="plan-live" aria-label={t('Try on your design','试穿所选方案')}>
-   <LiveFit d={d} field={field} selectField={select} previewAngle={face}/>
+  <section ref={tryOnPanel} className="plan-live" aria-label={t('Try on your design','试穿所选方案')}>
+   <LiveFit d={d} field={field} selectField={select} previewAngle={face} edit={update}/>
   </section>
   <div className="plan-details">
    <div className="mini-designs">
@@ -318,7 +327,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
   </div>})}
  </div>}
  <div className="dirfoot">
-  <span>{preview?t('Smooth fit keeps the pattern measurements. Choose Drape to see how the extra fabric hangs.','平整试穿保留纸样尺寸。切换自然垂坠可查看放量后的效果。'):
+  <span>{preview?t('Drag the garment in either view. Changes are shown in cm for this size.','在 2D 或 3D 上直接拖动衣服，收放量以厘米显示，仅修改当前尺码。'):
     t('Check the details before fitting. We support basic trims and small chest designs. Complex prints may be omitted.','试穿前请核对设计细节。支持常用工艺和小胸标，复杂印花可能会省略。')}</span>
   <button className="textlink" onClick={()=>preview?go(2):openTrial()}>{preview?t('Edit pattern','编辑所选款式'):t('Try on design ','试穿款式 ')+String(chosenIndex+1).padStart(2,'0')} <IconArrowRight size={17}/></button>
  </div>

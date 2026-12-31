@@ -151,7 +151,7 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
  const {create,stylesFor}=await import('../src/model.js')
  let frame,now=0,canvas,resize
  const observer=class {observe(){}disconnect(){}}
- const listeners={addEventListener(){},removeEventListener(){}}
+ const listeners={addEventListener(name,f){this[name]=f},removeEventListener(name){delete this[name]}}
  class Canvas{
   constructor(){this.events={};this.classList={toggle(){}}}
   getContext(type){
@@ -190,12 +190,13 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
  for(const kind of ['tee','hoodie','pants','sweater']){
   // Pick near the panel centre, away from the moving crotch seam.
   const x=kind==='pants'?20:0,y=kind==='pants'?-40:-24
-  const selected=[]
+  const selected=[],changes=[]
   let zoom=1,angle='front'
   const api=mountStage(host,create(stylesFor(kind)[0].text),(type,value)=>{
    if(type==='select')selected.push(value)
    if(type==='zoom')zoom=value
    if(type==='angle')angle=value
+   if(type==='adjust')changes.push(value)
   })
   try{
    draw()
@@ -215,6 +216,43 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
    assert.equal(selected.length,1,kind)
    const target=selected[0]
    assert.ok(target)
+   api.control('tool','adjust')
+   send('pointerdown',1,x,y);send('pointerup',1,x,y)
+   assert.equal(selected.pop(),target)
+   send('pointerdown',1,x,y)
+   send('pointermove',1,x+2,y)
+   assert.equal(changes.length,0)
+   send('pointermove',1,x+12,y+8)
+   api.control('handles',new Map())
+   send('pointermove',1,x+17,y+6)
+   send('pointerup',1,x+18,y+7)
+   assert.deepEqual(changes.map(c=>[c.phase,c.mx,c.my]),[
+    ['start',0,0],['move',12,8],['move',17,6],['move',18,7],['end',18,7]
+   ])
+   for(const c of changes){
+    assert.equal(c.field,target)
+    close(Math.hypot(c.dx,c.dy),1)
+    close(c.scale,height/(kind==='pants'?135:129))
+   }
+   for(const mode of ['pointercancel','lostpointercapture','blur','pinch']){
+    changes.length=0
+    send('pointerdown',1,x,y);send('pointermove',1,x+12,y+8)
+    if(mode==='pinch'){
+     send('pointerdown',2,x+60,y)
+     send('pointerup',2,x+60,y)
+    }else if(mode==='blur')listeners.blur()
+    else send(mode,1,x+12,y+8)
+    send('pointerup',1,x+12,y+8)
+    assert.deepEqual(changes.map(c=>c.phase),['start','move','cancel'],mode)
+   }
+   changes.length=0
+   send('pointerdown',1,-180,-140)
+   send('pointermove',1,-160,-145)
+   send('pointerup',1,-160,-145)
+   assert.equal(angle,'custom')
+   assert.equal(changes.length,0)
+   api.control('handles',null)
+   api.control('reset');draw()
    send('pointerdown',1,x-50,y);send('pointerdown',2,x+50,y)
    send('pointermove',1,x-80,y+10);send('pointermove',2,x+120,y+10);draw()
    send('pointerup',1,x-80,y+10);send('pointermove',2,x+130,y+80);send('pointerup',2,x+130,y+80)
