@@ -1,0 +1,1 @@
+import{c as o}from"./index-CxxjjUJc.js";/** @license @tabler/icons-react v3.64.0 - MIT */const e=[["path",{d:"M9 6l6 6l-6 6",key:"svg-0"}]],n=o("outline","chevron-right","ChevronRight",e);export{n as I};
