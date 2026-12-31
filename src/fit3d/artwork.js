@@ -33,7 +33,9 @@ function texture({pixels,width,height}){
 const print=`
  vec2 markUV = (vec2(yarn.x,-yarn.y)-markPlacement.xy)*markPlacement.zw+.5;
  vec4 inkSample = texture2D(markMap,markUV);
- if (isChest > .99 && gl_FrontFacing) {
+ // Coarse mip levels include ink in the outer texels. Clamp-to-edge would
+ // otherwise repeat a stripe across the torso in every direction.
+ if (isChest > .99 && gl_FrontFacing && all(lessThan(abs(markUV-.5),vec2(.5)))) {
    #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
     inkSample.rgb *= vColor.rgb;
    #endif

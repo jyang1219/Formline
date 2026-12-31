@@ -31,6 +31,17 @@ function compile(material){
  return shader
 }
 
+test('Minified chest art cannot repeat outside its bounds along either axis',()=>{
+ const {material,mark}=setup()
+ const shader=compile(material).fragmentShader
+ assert.match(shader,/all\(lessThan\(abs\(markUV-\.5\),vec2\(\.5\)\)\)/)
+ const p=mark.placement
+ for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+  assert.equal(sampleMark(mark,p.x+dx/p.z,-p.y+dy/p.w,new Float32Array(4)),false)
+ }
+ material.dispose()
+})
+
 test('Chest print is front only, uses unstretched cm and leaves the solver unchanged',()=>{
  for(const kind of ['hoodie','tee','sweater']){
   const {d,body,spec,live,material,mark}=setup(kind)
