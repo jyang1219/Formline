@@ -1,0 +1,1 @@
+import{c as o}from"./index-ddVDzMEU.js";/** @license @tabler/icons-react v3.64.0 - MIT */const r=[["path",{d:"M15 14l4 -4l-4 -4",key:"svg-0"}],["path",{d:"M19 10h-11a4 4 0 1 0 0 8h1",key:"svg-1"}]],e=o("outline","arrow-forward-up","ArrowForwardUp",r);export{e as I};
