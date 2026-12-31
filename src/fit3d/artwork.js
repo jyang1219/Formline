@@ -62,7 +62,10 @@ export function chestPrint(material){
    id=a.id;source=a.pixels
   }
   const scale=Math.min(5/a.width,7/a.height)
-  placement.set(.34*d.dims.chest/4,.32*d.dims.length,1/(scale*(a.width+2)),1/(scale*(a.height+2)))
+  // Reserve the full printed height and 1.5 cm of clear ground above the
+  // 6 cm chest band. Work in the relaxed pattern, before cloth drapes.
+  const y=d.design?.panel==='stripe'?.33*d.dims.length-4.5-scale*a.height/2:.32*d.dims.length
+  placement.set(.34*d.dims.chest/4,y,1/(scale*(a.width+2)),1/(scale*(a.height+2)))
   return true
  }
  function compile(shader){

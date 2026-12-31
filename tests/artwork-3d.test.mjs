@@ -130,3 +130,15 @@ test('Software Live Fit fallback shows the two ink colors on the chest but never
  renderer.dispose()
  material.dispose()
 })
+
+test('A chest stripe cannot cover the printed motif in either shading pass',()=>{
+ const {d,live,material,mark}=setup()
+ const striped={...d,design:{panel:'stripe',closure:'pullover',cord:true}}
+ live.style(striped)
+ const {fragmentShader}=compile(material)
+ const dye=fragmentShader.indexOf('mix(diffuseColor.rgb,tint,dye)')
+ const ink=fragmentShader.indexOf('inkSample.rgb;')
+ assert.ok(dye>=0&&ink>dye)
+ assert.ok(mark.placement.y+2<=.33*striped.dims.length-3)
+ material.dispose()
+})

@@ -176,13 +176,14 @@ export function textile(material,kind){
   shader.uniforms.fibreParams={value:params}
   shader.uniforms.fibreContrast={value:contrast}
   shader.uniforms.weaveDetail={value:detail}
-  artwork.compile(shader)
   const varying='varying vec4 finishAt; varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
   shader.vertexShader='attribute vec4 tailoring; attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
    +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n finishAt=tailoring;yarn=flatPos;ribData=ribs;seamDistance=sewing;')
   shader.fragmentShader='uniform vec3 contrastYarn; uniform float tailoringEnabled; uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; uniform vec3 weaveDetail; '+varying
    +shader.fragmentShader.replace('#include <lights_physical_fragment>',tailoring+weave+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')
+  // Apply the chest graphic above any contrast yarn.
+  artwork.compile(shader)
  }
  return material
 }
