@@ -109,8 +109,8 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
   if(textile){
    const key=-(lightDirection[2]*nx+lightDirection[6]*ny+lightDirection[10]*nz)
    out[j+3]=nx;out[j+4]=ny;out[j+5]=nz
-   out[j+6]=lightVerts?studioShadow(lightVerts,i*2,lightMap,key):0
-   out[j+7]=lightVerts?studioShadow(lightVerts,i*2,lightMap,-key):0
+   out[j+6]=lightVerts?softShadow(lightVerts,i*2,lightMap,key):0
+   out[j+7]=lightVerts?softShadow(lightVerts,i*2,lightMap,-key):0
    continue
   }
   // A smooth normal can point past the silhouette of a visible triangle.
@@ -161,6 +161,7 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity,textile){
   // The canvas Y axis points down, so a front face has negative area
   // before the scanline sort. Light-map vertices only store coordinates.
   const back=pixels&&(det>0)!==flipped
+  if(textile?.mark)textile.back=back
   const side=back&&!textile?6:3
   const r=s[a+side],g=s[a+side+1],bl=s[a+side+2]
   const dr=s[b+side]-r,dg=s[b+side+1]-g,db=s[b+side+2]-bl
@@ -252,7 +253,8 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
   if(!mat?.visible||!mat.color||mat.isShadowMaterial||mat.opacity<=0||end<=start)return
   const required=g.attributes.position.count*9
   if(required>screen.length)screen=new Float32Array(required)
-  const textile=antialias&&!mat.isMeshBasicMaterial&&(g.attributes.flatPos||Number.isInteger(g.userData.fabricIndex))
+  const print=mat.userData?.artwork?.map?.value&&g.attributes.chestPanel
+  const textile=(antialias||g.userData.detailed||print)&&!mat.isMeshBasicMaterial&&(g.attributes.flatPos||Number.isInteger(g.userData.fabricIndex))
    ?textilePass(g,mat):null
   if(textile)fabric=true
   shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements,antialias?studioShadow:shadow)

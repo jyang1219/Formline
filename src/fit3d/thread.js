@@ -1,3 +1,4 @@
+import {sampleMark} from './artwork.js'
 import {threadFace,fabricWeave} from '../fabricLibrary.js'
 
 // Still renderer. The repeat size is in centimetres in the unstretched cloth,
@@ -69,7 +70,10 @@ export function textilePass(g,mat){
  // Dark dyed yarn catches a broad, low-intensity reflection from the pile.
  // Tint this scattered light at the source to retain the dye hue.
  const scattering=1+.16*max(0,1-max(rgb.r,rgb.g,rgb.b)*4)
- return {sizes,nap,terry:id===0,trim:g.userData.terryTrim,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
+ const tailoring=g.userData.detailed?g.attributes.tailoring?.array:null
+ const chest=g.attributes.chestPanel?.array
+ const mark=chest&&mat.userData?.artwork?.map?.value?mat.userData.artwork:null
+ return {mark,chest,ink:mark?new Float32Array(4):null,tailoring,secondary:mat.userData?.secondary,sizes,nap,terry:id===0,trim:g.userData.terryTrim,c,sewing:g.attributes.sewing?.array,step:color?.itemSize||3,p,stride,n,ribs:ribs?.array,flat:stride===2||g.userData.flatPanel,
   red:rgb.r*scattering,green:rgb.g*scattering,blue:rgb.b*scattering,grid:sizes[0],coarse:sizes[0],blend:0,ribFilter:0}
 }
 
@@ -86,6 +90,7 @@ export function filterThreads(pass,a,b,c,ux,vx,uy,vy){
  }
  const span=sizes[0].scale*sqrt(.5*area)
  const mip=min(sizes.length-1,max(0,Math.log2(span)-.18)),level=floor(mip)
+ if(pass.tailoring)pass.pitch=span/sizes[0].scale
  pass.grid=sizes[level]
  pass.coarse=sizes[min(sizes.length-1,level+1)]
  pass.blend=mip-level
@@ -166,7 +171,42 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
   }
  }
  const tone=1+yarn
- let red=tone*(pass.red*diffuse+nap),green=tone*(pass.green*diffuse+nap),blue=tone*(pass.blue*diffuse+nap)
+ let dr=pass.red,dg=pass.green,db=pass.blue
+ // Match the live dye, zipper tape and slider in product and on-body
+ // photographs. Coordinates are affine over the visible triangle.
+ const f=pass.tailoring
+ if(f){
+  const i=4*a,j=4*b,k=4*c
+  const s=f[i]*w+f[j]*u+f[k]*v
+  const aa=min(.42,max(.055,.59*pass.pitch))
+  if(s>-aa){
+   const mix=min(1,.5+.5*s/aa),accent=pass.secondary
+   dr+=(accent.r-dr)*mix;dg+=(accent.g-dg)*mix;db+=(accent.b-db)*mix
+  }
+  const x=f[i+1]*w+f[j+1]*u+f[k+1]*v
+  if(x<1.5){
+   const y=f[i+2]*w+f[j+2]*u+f[k+2]*v
+   const remaining=f[i+3]*w+f[j+3]*u+f[k+3]*v
+   if(min(y,remaining)>=-.002){
+    const tape=1-.74*min(1,max(0,.5+(.81-x)*.5/aa))
+    const teeth=min(1,max(0,.5+(.29-x)*.5/aa))
+    const chain=.28+.13*cos(y*19.63)*min(1,max(0,(.24-pass.pitch)/.16))
+    const pull=min(1,max(0,.5+(.50-x)*.5/aa))*min(1,max(0,(1.36-abs(y-1.62))/.23))
+    const metal=chain*teeth*(1-pull)+(.32+.21*cos(7.5*x))*pull
+    const shell=tape*(1-teeth)*(1-pull)
+    dr=dr*shell+metal;dg=dg*shell+metal;db=db*shell+metal
+   }
+  }
+ }
+ if(pass.mark&&!pass.back){
+  const {chest,ink,mark}=pass
+  if(chest[a]*w+chest[b]*u+chest[c]*v>.99&&sampleMark(mark,x,y,ink)){
+   dr=dr*(1-ink[3])+ink[0]
+   dg=dg*(1-ink[3])+ink[1]
+   db=db*(1-ink[3])+ink[2]
+  }
+ }
+ let red=tone*(dr*diffuse+nap),green=tone*(dg*diffuse+nap),blue=tone*(db*diffuse+nap)
  const color=pass.c
  if(color){
   a*=pass.step;b*=pass.step;c*=pass.step

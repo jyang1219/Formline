@@ -1,5 +1,6 @@
+import {chestPrint} from './artwork.js'
 import {fabricFace,fabricWeave} from '../fabricLibrary.js'
-import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector2,Vector3,Vector4} from '../native/three.module.js'
+import {Color,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector2,Vector3,Vector4} from '../native/three.module.js'
 
 // One periodic tile, with independent channels for knit loops, diagonal
 // twill, fibre grain and heather. Filtering the mip chain in yarn space
@@ -43,6 +44,33 @@ const swatches=[
  [11.6,.026,.217,0,.119,.056], // merino
  [8.6,.009,0,.119,.075,.016] // twill
 ]
+
+// Distances in the cut follow the cloth through folds and turns. Use the
+// screen-space footprint to suppress zipper teeth below pixel resolution.
+const tailoring=`
+ if (tailoringEnabled > .5) {
+   vec3 tint = contrastYarn;
+   #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+    tint *= vColor.rgb;
+   #endif
+   float aa = clamp(.55*fwidth(finishAt.x),.045,.44);
+   float dye = smoothstep(-aa,aa,finishAt.x);
+   diffuseColor.rgb = mix(diffuseColor.rgb,tint,dye);
+   float fx = finishAt.y, fy = finishAt.z;
+   float seamAA = clamp(.6*fwidth(fx),.045,.45);
+   float pitchAA = fwidth(fy);
+   if (fx < 1.5 && min(fy,finishAt.w) >= -.002) {
+     float placket = 1.-smoothstep(.81-seamAA,.81+seamAA,fx);
+     float teeth = 1.-smoothstep(.29-seamAA,.29+seamAA,fx);
+     float chain = .28 + .13*cos(fy*19.63)*(1.-smoothstep(.08,.24,pitchAA));
+     float pull = (1.-smoothstep(.50-seamAA,.50+seamAA,fx))
+         * (1.-smoothstep(1.13,1.36,abs(fy-1.62)));
+     float glint = .32 + .21*cos(7.5*fx);
+     diffuseColor.rgb = mix(diffuseColor.rgb*(1.-.74*placket),vec3(chain),teeth);
+     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(glint),pull);
+   }
+ }
+`
 
 const weave=`
  // Project the relaxed cloth in centimetres. Blend smoothly across the
@@ -121,6 +149,8 @@ const nap=`
 `
 
 export function textile(material,kind){
+ const secondary=material.userData.secondary=new Color()
+ const enabled=material.userData.tailoringEnabled={value:0}
  const params=new Vector2(),contrast=new Vector4(),detail=new Vector3(),trim={value:0}
  if(kind==='hoodie')material.defines={...material.defines,HOODIE_FACE:1}
  const fallback={tee:4,sweater:5,pants:6}[kind]??0
@@ -133,21 +163,25 @@ export function textile(material,kind){
   contrast.fromArray(row,2)
  }
  material.userData.setTextile(fallback)
- material.customProgramCacheKey=()=>kind
+ const artwork=material.userData.artwork=chestPrint(material)
+ material.customProgramCacheKey=()=>artwork.map.value?kind+'-print':kind
  let texture
  material.addEventListener('dispose',()=>{texture?.dispose();texture=null})
  material.onBeforeCompile=shader=>{
   texture??=fibreTile()
+  shader.uniforms.contrastYarn={value:secondary}
+  shader.uniforms.tailoringEnabled=enabled
   shader.uniforms.fibreMap={value:texture}
   shader.uniforms.terryTrim=trim
   shader.uniforms.fibreParams={value:params}
   shader.uniforms.fibreContrast={value:contrast}
   shader.uniforms.weaveDetail={value:detail}
-  const varying='varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
-  shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
-   +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;seamDistance=sewing;')
-  shader.fragmentShader='uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; uniform vec3 weaveDetail; '+varying
-   +shader.fragmentShader.replace('#include <lights_physical_fragment>',weave+'\n#include <lights_physical_fragment>')
+  artwork.compile(shader)
+  const varying='varying vec4 finishAt; varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
+  shader.vertexShader='attribute vec4 tailoring; attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
+   +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n finishAt=tailoring;yarn=flatPos;ribData=ribs;seamDistance=sewing;')
+  shader.fragmentShader='uniform vec3 contrastYarn; uniform float tailoringEnabled; uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; uniform vec3 weaveDetail; '+varying
+   +shader.fragmentShader.replace('#include <lights_physical_fragment>',tailoring+weave+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')
  }
  return material

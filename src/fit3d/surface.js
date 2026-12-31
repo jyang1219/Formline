@@ -1,4 +1,5 @@
 import {isFT400} from './terry.js'
+import {attachDetails,fitDetails,pocketDetails,colorDetails,detailed} from './designDetails.js'
 import {dyeFabric,dyeEmbroidery} from './dye.js'
 import {drawcords} from './drawcord.js'
 import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
@@ -106,6 +107,7 @@ export function garmentSurface(spec,d){
  // The pick surface preserves simulation indices and face IDs. Render an
  // exact subdivision of it for finer light and shade between particles.
  g.setAttribute('normal',new T.BufferAttribute(new Float32Array(spec.rest.length),3))
+ attachDetails(g)
  const detail=wrinkleSurface(spec,g)
  const cloth=mesh(detail.g,fabric,main.name)
  main.visible=false
@@ -121,6 +123,7 @@ export function garmentSurface(spec,d){
   pg.setAttribute('flatPos',new T.BufferAttribute(pattern.flat,3))
   pg.setAttribute('sewing',new T.BufferAttribute(pattern.sewing,1))
   pg.setAttribute('ribs',new T.BufferAttribute(new Float32Array(pattern.count*4),4))
+  attachDetails(pg)
   pg.userData.flatPanel=true
  }
  const emblem=mesh(buffer(logo.count,logo.ids),trim,'Embroidery')
@@ -128,7 +131,7 @@ export function garmentSurface(spec,d){
  // The hit surface has identical triangles before lighting subdivision.
  const cords=kind==='hoodie'?drawcords([2,spec.hood.length-3].map(i=>[g,spec.hood[i][7]]),[g,pocket]):null
  if(cords)group.add(cords.mesh)
- let measurements=d.dims,heavy=isFT400(d)
+ let measurements=d.dims,heavy=isFT400(d),design=d
  const fields=spec.fields
  const p=g.attributes.position.array
  const adj=indices(spec.pins.length,()=>[])
@@ -139,19 +142,29 @@ export function garmentSurface(spec,d){
  // positions, shadow map and compiled textile shader intact.
  function recolor(data){
    dyeFabric(fabric.color,data)
+   colorDetails(fabric,data)
    cords?.style(fabric.color)
    border.color.copy(fabric.color).multiplyScalar(.88)
    dyeEmbroidery(trim.color,fabric.color)
  }
  function style(data,next){
+   design=data
    recolor(data)
+   if(cords)cords.mesh.visible=data.design?.cord!==false
+   fitDetails(g,next||spec,data)
+   detail.g.userData.detailed=detailed(data)
+   if(pattern)pocketDetails(pocket.geometry,data)
    heavy=isFT400(data)
    detail.g.userData.fabricIndex=data.mat
    pocket.geometry.userData.fabricIndex=data.mat
    fabric.userData.setTextile(data.mat,heavy)
    detail.g.userData.terryTrim=pocket.geometry.userData.terryTrim=heavy
    pocket.visible=kind==='hoodie'&&!!data.pocket
-   emblem.visible=!pants&&!!data.embroidery
+   const printed=fabric.userData.artwork.update(data)
+   if(printed&&pattern&&!pocket.geometry.attributes.chestPanel){
+    pocket.geometry.setAttribute('chestPanel',new T.BufferAttribute(new Float32Array(pattern.count),1))
+   }
+   emblem.visible=!pants&&!printed&&!!data.embroidery
    if(next){
     // A millimetre-scale groove and thread next to the welt. Use the
     // original cloth lengths so they stretch with the sewn edge.
@@ -168,7 +181,7 @@ export function garmentSurface(spec,d){
     g.attributes.flatPos.array.set(next.rest)
     g.attributes.flatPos.needsUpdate=true
    }
-   detail.style(data,next)
+   detail.style(data,next,printed)
  }
  style(d,spec)
  // Evaluate the exact triangle supporting each stitch. The visible diagonal
@@ -225,6 +238,7 @@ export function garmentSurface(spec,d){
    const span=min(14.8,16*.57*shownWidth/max(13,shownHeight-m.band-24))
    const pg=pocket.geometry
    if(pattern.resize(width,span,shownWidth,heavy)){
+    if(detailed(design))pocketDetails(pg,design)
     pg.attributes.flatPos.needsUpdate=pg.attributes.sewing.needsUpdate=true
     if(pg.index.count===pattern.ids.length){
      pg.index.array.set(pattern.ids)
@@ -244,7 +258,7 @@ export function garmentSurface(spec,d){
    logo.render(emblem.geometry.attributes.position.array,decal)
    refresh(emblem.geometry)
   }
-  cords?.update()
+  if(cords?.mesh.visible)cords.update()
  }
  return {group,main,cloth,pocket,fields,recolor,style,update}
 }

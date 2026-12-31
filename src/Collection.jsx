@@ -1,26 +1,31 @@
-import {FlatGarment,flatBounds} from './FlatGarment'
+import {usePrint} from './design/usePrint.js'
+import {PhotoFlat,frameFor} from './design/PhotoFlat.jsx'
+import {useDiffusion,DiffusionControls} from './design/diffusion.jsx'
+import {revisedDesign,batchSize,choices,selection,newSeed} from './design/choices.js'
+import {designTitle} from './design/brief.js'
 import {DyePicker,FinishBar,FabricList} from './Finish'
 import {garmentHex} from './fit3d/dye.js'
-import {colorName,finishPatch,matchFinish} from './colorway.js'
+import {colorName,finishPatch} from './colorway.js'
 import {GarmentChoice} from './GarmentChoice'
 import {CloudLibrary} from './CloudUI.jsx'
 import {deferred} from './Deferred'
 import React,{useState,useRef} from 'react'
-import {IconX,IconCheck,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconDownload,IconCopy,IconUpload,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
+import {IconX,IconCheck,IconChevronLeft,IconChevronRight,IconZoomIn,IconArrowRight,IconArrowUpRight,IconPlus,IconTrash,IconDownload,IconCopy,IconUpload,IconPhotoPlus,IconEdit,IconChevronDown,IconSparkles,IconSearch,IconFolders,IconArrowLeft,IconRuler2} from '@tabler/icons-react'
 import {Picture} from './Picture'
 import {SizeGuide} from './SizeGuide'
 import {Modal,IB,Numeric,Tabs} from './kit'
-import {referenceFile} from './media'
+import {referenceFile,saveFile} from './media'
 import {adjustSize,measuresFor,measureBounds,fabrics,colors,sample,option,parseBrief,bomRows,allSizes,forSize,styleName,fabricBrief,stylesFor,detectKind,kinds,kindName} from './model'
 import {t,lang,unit,fmt,fromDisplay,toDisplay} from './i18n'
 import hero from './art/hero.webp'
 import hoodieFlat from './art/ft400/flat-front.webp'
 import hoodieWorn from './art/ft400/worn-front.webp'
 import './collection.css'
+import './design/gallery.css'
 
 const LiveFit=deferred(()=>import('./fit3d/LiveFit.jsx'),'LiveFit')
 function Thumbnail({d,alt}){
- return <div className="picture flat-thumb"><FlatGarment d={d} hex={garmentHex(d)} alt={alt}/></div>
+ return <div className="picture flat-thumb"><PhotoFlat d={d} small alt={alt}/></div>
 }
 const ProductPicture=deferred(()=>import('./ProductPicture.jsx'),'ProductPicture',true)
 const sizeLabel=()=>t('US sample size','美版样衣尺码')
@@ -38,6 +43,7 @@ function displayBrief(d){
 
 export function Home({text,type,reference,attach,start,toast,saved,go,open,stages,chosenSize,chooseSize}){
  const picker=useRef(), [detail,setDetail]=useState(false),[focus,setFocus]=useState(false)
+ const [withPhotos,photos]=useState(false)
  const {size:briefSize,kind}=parseBrief(text)
  const variations=stylesFor(kind)
  const size=chosenSize??briefSize??'M'
@@ -52,7 +58,7 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
  }
  const launch=(stage=1)=>{
   if(!text.trim()&&!reference){toast(t('Describe your garment or try a style below.','先写下一个想法，或选择下方的示例'));return}
-  start(text,reference,null,size,stage)
+  start(text,reference,null,size,stage,withPhotos)
  }
  const pick=kind=>{changeText(stylesFor(kind)[0].text);document.querySelector('.compose textarea')?.focus()}
  return <div className="homewrap">
@@ -60,7 +66,7 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
    <img className="heroimage" src={hero} fetchPriority="high" alt={t('Model wearing a charcoal drop-shoulder hoodie','模特穿着炭黑色落肩连帽卫衣')}/>
    <div className="heroInner">
     <h1 className={lang()==='en'?'englishTitle':''}>{t('From idea','从灵感')}<br className="phonebreak"/>{t(' to garment','到成衣')}<span>{t('.','。')}</span></h1>
-    <div className="tagline">{t('Compare flat designs, try them in 3D, and prepare a factory tech pack.','写下想法，对比 2D 平铺设计，预览 3D 试穿，生成工厂打样资料。')}</div>
+    <div className="tagline">{t('Describe a garment, generate flat designs, and try your favorite in 3D.','描述想要的衣服，生成多款平铺图，选中喜欢的设计再试穿。')}</div>
     <div className={'compose '+(focus?'focus':'')} onDragOver={e=>{e.preventDefault();setFocus(true)}} onDragLeave={()=>setFocus(false)} onDrop={e=>{e.preventDefault();setFocus(false);choose(e.dataTransfer.files[0])}}>
      {reference&&<div className="attach"><img src={reference} alt={t('Design reference','创作参考')}/><span>{t('Reference image · Saved with project','款式参考 · 随项目保存')}</span><IB label={t('Remove image','移除图片')} size={15} icon={IconX} onClick={()=>attach('')}/></div>}
      <textarea aria-label={t('Design brief','设计想法')} maxLength={260} value={text} onChange={e=>changeText(e.target.value)} placeholder={t('What would you like to make? Describe the fit, fabric, color or measurements…','想做什么样的衣服？写下版型、面料、颜色或尺寸…')} onKeyDown={e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();launch()}}}/>
@@ -71,10 +77,16 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
         {allSizes.map(s=><option key={s} value={s}>US {s}</option>)}
        </select><IconChevronDown size={14}/>
       </label>
-      <button className="btn primary launch" onClick={()=>launch()}><IconSparkles size={18}/>{t('View designs','生成设计方案')}<IconArrowRight size={17}/></button>
+      <button className="btn primary launch" onClick={()=>launch()}><IconSparkles size={18}/>{t('Generate designs','生成设计方案')}<IconArrowRight size={17}/></button>
      </div>
+     <label className="photo-launch">
+      <input type="checkbox" checked={withPhotos} onChange={e=>photos(e.target.checked)}/>
+      <span>{t('Generate AI photos','生成 AI 成衣照')}</span>
+      <small>{t('WebGPU · 3.9 GB on first use','需 WebGPU · 首次下载 3.9 GB')}</small>
+     </label>
     </div>
     <div className="prompts">{kinds.map(kind=><button key={kind} aria-pressed={detectKind(text)===kind} className={detectKind(text)===kind?'current':''} onClick={()=>pick(kind)}>{kindName(kind)}</button>)}<button className="direct-fit" onClick={()=>launch(4)}>{t('Try in 3D','3D 试穿')}<IconArrowUpRight size={14}/></button></div>
+    <a className="rose-example" href="#collection/rose">{t('Try four AI-generated hoodies','试穿四款 AI 生成的卫衣')} <IconArrowUpRight size={15}/></a>
     <a className="home-lookbook" href="#lookbook/hoodie">
      <span className="home-lookbook-pair">
       <img src={hoodieFlat} alt="" width="48" height="60" decoding="async"/>
@@ -187,8 +199,7 @@ function QuickFit({d,field,select,update}){
  </div>
 }
 
-export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
- const variations=stylesFor(d.kind)
+export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaunch}){
  const shownBrief=displayBrief(d)
  const [editing,edit]=useState(false),[val,write]=useState(shownBrief),[mode,setMode]=useState(0)
  const [active,select]=useState(null)
@@ -196,86 +207,142 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
  const size=d.size??'M'
  const panel=useRef(null)
  React.useLayoutEffect(()=>{panel.current.scrollTop=0},[preview])
- function candidate(brief,i,specSize,target,specUnit){
-  const o=option(brief,i,specSize,specUnit,d.kind)
-  return forSize({...o,body:d.body,bodyWaist:d.bodyWaist??o.bodyWaist,bodyHip:d.bodyHip??o.bodyHip,bodyCustom:d.bodyCustom},target)
- }
- const r=parseBrief(d.brief,d.specUnit,d.kind),best=r.style??(d.kind==='hoodie'?r.color:0)??0
- // Built-in samples show three coordinated palettes. Honor explicit colors
- // and fabrics in a user's own brief across all three cuts.
- const sampleBrief=variations.some(v=>v.text===d.brief)
- const look=sampleBrief?d:{...d,matchDye:d.matchDye||r.color!=null||!!r.colorHex,matchFabric:d.matchFabric||r.mat!=null||!!r.weight}
- const opts=variations.map((v,i)=>i===d.variant?d:matchFinish(look,candidate(d.brief,i,d.specSize,size,d.specUnit)))
- const nameFor=i=>d.name===styleName(d.variant,d.kind)?styleName(i,d.kind):d.name
+ const {seed:chosenSeed,index:chosenIndex}=selection(d)
+ const [cursor,browse]=useState(null),[expanded,enlarge]=useState(null)
+ const [archive]=useState(()=>new Map())
+ const chosenStart=chosenIndex-chosenIndex%batchSize
+ const {seed,start}=!preview&&cursor||{seed:chosenSeed,start:chosenStart}
+ const pick=seed===chosenSeed?chosenIndex-start:-1
+ const cached=React.useMemo(()=>choices(d,seed,start),[d,seed,start])
+ const opts=cached.map((p,i)=>{
+  const saved=archive.get(seed+'-'+(start+i))
+  const shape=saved&&pick!==i?forSize({...p,...saved},size):p
+  if(d.design?.accent&&shape.design&&shape.design.accent!==d.design.accent)return {...shape,design:{...shape.design,accent:d.design.accent}}
+  return shape
+ })
+ const titles=opts.map(designTitle)
+ const activeIndex=pick>=0&&pick<batchSize?pick:null
+ const label=i=>String(start+i+1).padStart(2,'0')
  function choose(i){
-  if(i===d.variant)return
-  const option=opts[i]
-  update({...option,colorHex:option.colorHex,sizes:d.sizes,name:nameFor(i)})
+  if(i===activeIndex)return
+  const {base,offsets,design,pocket,embroidery,variant}=d
+  archive.set(chosenSeed+'-'+chosenIndex,{base,offsets,design,pocket,embroidery,variant})
+  const p=opts[i]
+  update({...p,design:p.design,colorHex:p.colorHex,sizes:d.sizes,photoCrop:undefined})
+  browse(null)
  }
  function apply(){
   const brief=val.trim()===shownBrief?d.brief:val.trim()
-  if(brief===d.brief){edit(false);return}
-  const specUnit=unit()
-  const parsed=parseBrief(brief,specUnit,d.kind)
-  const sampleSize=parsed.size??size
-  const p=candidate(brief,parsed.style??(parsed.kind==='hoodie'?parsed.color:0)??0,sampleSize,sampleSize,specUnit)
-  const sizes=allSizes.filter(s=>s===sampleSize||d.sizes.includes(s))
-  if(p.kind!==d.kind){go(1,{...p,brief,sizes,qty:d.qty,ref:d.ref,notes:'',instructions:'',seam:d.seam,ratio:d.ratio,studioMode:'3d',photo:0,id:String(Date.now()),code:'FL-'+String(Date.now()).slice(-5),name:styleName(p.variant,p.kind)});return}
-  update({...p,colorHex:p.colorHex,sizes,specSize:sampleSize,name:nameFor(p.variant),brief,
-   matchFabric:undefined,matchDye:undefined,fabricTemplate:undefined,studioMode:'3d',photo:0,photoCrop:undefined})
-  planMode(false)
-  edit(false)
+  const next=revisedDesign(d,brief)
+  if(next.kind!==d.kind){
+   go(1,next)
+   return
+  }
+  archive.clear();browse(null);setMode(0);select(null);update(next)
+  planMode(false);edit(false)
  }
  const example=d.kind==='pants'?(unit()==='in'?t('waist 34 in, inseam 30 in','腰围 34 in、内长 30 in'):t('waist 86 cm, inseam 78 cm','腰围 86 cm、内长 78 cm')):unit()==='in'?t('length 27 in, chest 48 in','衣长 27 in、胸围 48 in'):t('length 68 cm, chest 120 cm','衣长 68 cm、胸围 120 cm')
  const face=mode?'back':'front',side=mode?t('Back','背面'):t('Front','正面')
- const bounds=flatBounds(opts,face)
- const flatImage=(p,i)=><FlatGarment bounds={bounds} d={p} hex={garmentHex(p)} view={face}
-  alt={[variations[i].title,colorName(p),t('2D flat','2D 平铺'),side].join(' · ')}/>
- return <div className="plans pageScroll" ref={panel}><div className="plansbody">
+ const frame=frameFor(opts)
+ const ai=useDiffusion(opts,face,!preview)
+ const print=usePrint(d,preview&&face==='front'?ai.images[activeIndex]:null)
+ const fitting=React.useMemo(()=>print.artwork?{...d,artwork:print.artwork}:d,[d,print.artwork])
+ // Consume the home opt-in exactly once, after the design screen mounts.
+ React.useEffect(()=>{
+  if(photoLaunch?.current!==d.id||preview)return
+  const timer=setTimeout(()=>{
+   photoLaunch.current=null
+   ai.start()
+  },0)
+  return ()=>clearTimeout(timer)
+ },[d.id,preview])
+ const flatImage=(p,i,large=false)=><PhotoFlat frame={frame} d={p} view={face} small={preview} large={large} source={ai.images[i]}
+  alt={[titles[i],colorName(p),t('2D flat','成衣平铺'),side].join(' · ')}/>
+ const openTrial=()=>{browse(null);planMode(true)}
+ const more=()=>browse(start===60?{seed:newSeed(),start:0}:{seed,start:start+batchSize})
+ const photo=useRef(null)
+ async function download(){
+  const file=d.code+'-'+label(expanded)+'-'+face
+  const canvas=photo.current?.querySelector('canvas')
+  if(canvas?.width&&canvas.getAttribute('aria-busy')==='false'){
+   canvas.toBlob(blob=>{if(blob)saveFile(blob,file+'.png')},'image/png')
+  }else if(ai.images[expanded]){
+   const response=await fetch(ai.images[expanded])
+   const image=await response.blob()
+   saveFile(image,file+(image.type==='image/webp'?'.webp':image.type==='image/jpeg'?'.jpg':'.png'))
+  }
+ }
+ return <div className="plans pageScroll designs" ref={panel}><div className="plansbody">
  <div className="planshead">
-  <h1>{preview?t('Preview the fit','预览上身效果'):t('Choose a style','选择设计方向')} <GarmentChoice d={d} switchKind={switchKind}/></h1>
-  <Tabs className="plan-steps" labels={[t('1 · 2D designs','1 · 2D 平铺方案'),t('2 · Live 3D','2 · 实时 3D')]} value={Number(preview)} onSelect={i=>planMode(!!i)}/>
+  <h1>{preview?t('Preview the fit','预览上身效果'):t('Design options','设计方案')} <GarmentChoice d={d} switchKind={switchKind}/></h1>
+  <Tabs className="plan-steps" labels={[t('1 · 2D designs','1 · 2D 平铺方案'),t('2 · Live 3D','2 · 实时 3D')]} value={Number(preview)} onSelect={i=>i?openTrial():planMode(false)}/>
  </div>
  <button className="briefbar" title={t('Edit brief','修改设计想法')} onClick={()=>{write(shownBrief);edit(true)}}>{d.ref?<img src={d.ref} alt={t('Reference image','参考图')}/>:<IconSparkles size={20}/>}<span>{shownBrief}</span><IconEdit size={17}/></button>
  <SampleSizes d={d} size={size} setSize={setSize}/>
  <FinishBar d={d} update={update}>
   {!preview&&<Tabs className="flat-face" labels={[t('Front','正面'),t('Back','背面')]} value={mode} onSelect={setMode}/>}
  </FinishBar>
+ {!preview&&<div className="creative-tools">
+  <div className="creative-pager">
+   <IB label={t('Previous designs','上一组设计')} icon={IconChevronLeft} size={17} disabled={start===0} onClick={()=>browse({seed,start:start-batchSize})}/>
+   <span>{label(0)} – {label(batchSize-1)}</span>
+   <button type="button" className="generate-more" onClick={more}><IconSparkles size={16}/>{t('Generate 4 more','再生成 4 款')}<IconChevronRight size={15}/></button>
+   {activeIndex===null&&<button className="return-choice" onClick={()=>browse(null)}>{t('Show selection','查看已选')}</button>}
+  </div>
+  <DiffusionControls ai={ai}/>
+ </div>}
  {preview?<div className="plan-preview">
   <section className="plan-live" aria-label={t('Try on your design','试穿所选方案')}>
-   <LiveFit d={d} field={field} selectField={select} previewAngle={face}/>
+   <LiveFit d={fitting} field={field} selectField={select} previewAngle={face}/>
   </section>
   <div className="plan-details">
    <div className="mini-designs">
-    {opts.map((p,i)=><button key={i} type="button" aria-label={variations[i].title} aria-pressed={i===d.variant} onClick={()=>choose(i)}>
-     {flatImage(p,i)}<span>{'ABC'[i]}</span>
+    {opts.map((p,i)=><button key={i} type="button" aria-label={label(i)+' '+titles[i]} aria-pressed={i===activeIndex} onClick={()=>choose(i)}>
+     {flatImage(p,i)}<span>{label(i)}</span>
     </button>)}
    </div>
    <div className="dirdata">
-    <h3>{variations[d.variant].title}<span>US {size}</span></h3>
+    <h3>{designTitle(d)}<span>US {size}</span></h3>
     <p>{fabrics[d.mat].name} · {d.weight} g/m²</p>
     <Measurements dims={d.dims}/>
    </div>
+   {print.available&&<label className="preview-print"><input type="checkbox" checked={!print.off} onChange={e=>print.toggle(!e.target.checked)}/>{t('Preview detected chest artwork','试穿时显示识别出的胸前图案')}</label>}
+   {ai.images[activeIndex]&&<small className="muted">{t('The 3D garment uses the selected cut, fabric, dyes and supported trims. Artwork in the AI photo may differ.', '3D 采用所选版型、面料、配色和支持的工艺。AI 图中的图案可能不同。')}</small>}
    <QuickFit d={d} field={field} select={select} update={update}/>
    <button type="button" className="btn" onClick={()=>planMode(false)}><IconArrowLeft size={16}/>{t('Compare 2D designs','返回对比 2D 方案')}</button>
   </div>
  </div>:<div className="directions">
- {variations.map((v,i)=>{
-  const current=i===d.variant,p=opts[i]
-  return <button key={i} className={'direction '+(current?'chosen':'')} onClick={()=>choose(i)} aria-pressed={current}>
-   <div className="dirpic">{flatImage(p,i)}
-   <span className="ptag">{'ABC'[i]}{best===i?t(' · Best match',' · 推荐'):''}</span>
-   {current&&<span className="selectedcheck"><IconCheck size={19} stroke={2.5}/></span>}</div>
-   <div className="dirdata"><h3>{v.title}<span title={colorName(p)}>{p.colorHex?garmentHex(p):colorName(p)}</span></h3>
-   <p>{fabrics[p.mat].name} · {p.weight} g/m²</p>
-   <Measurements dims={p.dims}/></div>
-  </button>})}
+ {opts.map((p,i)=>{
+  const current=i===activeIndex
+  return <div key={seed+'-'+(start+i)} className="design-choice">
+   <button className={'direction '+(current?'chosen':'')} onClick={()=>choose(i)} aria-pressed={current}>
+    <div className="dirpic">{flatImage(p,i)}
+     <span className="ptag">{label(i)}{ai.images[i]?' · AI':''}</span>
+     {current&&<span className="selectedcheck"><IconCheck size={19} stroke={2.5}/></span>}</div>
+    <div className="dirdata"><h3>{titles[i]}<span title={colorName(p)} style={{backgroundColor:garmentHex(p)}}/></h3>
+    <p>{fabrics[p.mat].name} · {p.weight} g/m²</p>
+    <Measurements dims={p.dims}/></div>
+   </button>
+   <IB className="enlarge-photo" label={t('Enlarge design ','放大查看款式 ')+label(i)} icon={IconZoomIn} size={17} onClick={()=>enlarge(i)}/>
+  </div>})}
  </div>}
- <div className="dirfoot"><span>{t('Changing styles resets pattern edits. Your size and any fabric or color you pick stay the same.','切换款式会重置纸样调整，保留尺码和手选的面料与颜色。')}</span><button className="textlink" onClick={()=>preview?go(2):planMode(true)}>{preview?t('Edit pattern','编辑所选款式'):t('Preview in 3D','预览 3D')} <IconArrowRight size={17}/></button></div>
+ <div className="dirfoot">
+  <span>{preview?t('Drag to rotate or pull the fabric. Use the measurements to refine your fit.','旋转人台或拉动布料，调整部位尺寸。'):
+    t('Quick previews use AI-generated cuts and fabric photos. In 3D, the fit and supported design details follow your selection.','快速预览根据 AI 生成的版型与面料图合成。3D 沿用所选版型和已支持的工艺细节。')}</span>
+  <button className="textlink" onClick={()=>preview?go(2):openTrial()}>{preview?t('Edit pattern','编辑所选款式'):t('Try on design ','试穿款式 ')+String(chosenIndex+1).padStart(2,'0')} <IconArrowRight size={17}/></button>
+ </div>
+ {expanded!==null&&<Modal cls="flat-gallery" title={label(expanded)+' · '+titles[expanded]} close={()=>enlarge(null)}>
+  <div className="zoom-flat" ref={photo}>{flatImage(opts[expanded],expanded,true)}</div>
+  <div className="gallery-tools">
+   <Tabs labels={[t('Front','正面'),t('Back','背面')]} value={mode} onSelect={setMode}/>
+   <IB label={t('Download flat image','下载平铺图')} icon={IconDownload} onClick={download}/>
+   <button className="btn primary" onClick={()=>{choose(expanded);enlarge(null);openTrial()}}>{t('Try in 3D','3D 试穿')}<IconArrowRight size={15}/></button>
+  </div>
+ </Modal>}
  {editing&&<Modal title={t('Edit brief','修改设计想法')} close={()=>edit(false)}>
   {d.ref&&<img className="largeRef" src={d.ref} alt={t('Reference image','款式参考图')}/>}<textarea className="field" aria-label={t('Design brief','修改设计想法')} maxLength="260" rows={5} value={val} onChange={e=>write(e.target.value)}/>
-  <p className="muted">{t('Try “'+example+'”. Updating designs resets the color, fabric and pattern.','试试「'+example+'」。重新匹配会重设颜色、面料与版型参数。')}</p>
-  <div className="dialogbtn"><button className="btn" onClick={()=>edit(false)}>{t('Cancel','取消')}</button><button disabled={!val.trim()} className="btn primary" onClick={apply}>{t('Update designs','重新匹配')}</button></div></Modal>}
+  <p className="muted">{t('Try “'+example+'”. New designs keep your fabric and color unless you specify new ones.','试试「'+example+'」。未指定新面料或颜色时会保留当前选择。')}</p>
+  <div className="dialogbtn"><button className="btn" onClick={()=>edit(false)}>{t('Cancel','取消')}</button><button disabled={!val.trim()} className="btn primary" onClick={apply}>{t('Generate new designs','生成新设计')}</button></div></Modal>}
  </div></div>
 }
 

@@ -130,6 +130,16 @@ export function projectData(d){
   ...measurements(d),...studio(d)
  }
  for(const key of ['bodyWaist','bodyHip','bodyCustom','fabricTemplate','matchDye','matchFabric'])if(d[key]!=null)clean[key]=d[key]
+ if(d.design!==undefined){
+  const a=d.design
+  check(record(a)&&integer(a.seed,1,2147483647)&&integer(a.index,0,63)&&typeof a.cord==='boolean'
+   &&['plain','contrast','stripe','raglan'].includes(a.panel)
+   &&['pullover','zip','halfZip'].includes(a.closure)
+   &&(a.closure==='pullover'||d.kind==='hoodie'||d.kind==='sweater')
+   &&(a.accent===undefined||(typeof a.accent==='string'&&/^#[0-9a-f]{6}$/i.test(a.accent))),
+   'Check the design settings.','请检查设计参数。')
+  clean.design={seed:a.seed,index:a.index,closure:a.closure,cord:a.cord,panel:a.panel,...(a.accent?{accent:a.accent.toUpperCase()}:{})}
+ }
  if(d.colorHex)clean.colorHex=d.colorHex.toUpperCase()
  return forSize(clean,d.size)
 }

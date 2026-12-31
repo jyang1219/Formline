@@ -310,7 +310,7 @@ export function Photo({d,update,toast,openLookbook}){
     <aside className="lg-panel" aria-label={t('Studio settings','摄影棚参数')}>
       <section>
         <div className="lg-heading"><h2>{t('Photo studio','摄影棚')}</h2>
-         {d.kind==='hoodie'&&!d.colorHex&&<div className="lg-source" role="group" aria-label={t('Image source','出图来源')}>
+         {d.kind==='hoodie'&&!d.design&&!d.colorHex&&<div className="lg-source" role="group" aria-label={t('Image source','出图来源')}>
           <button type="button" aria-pressed={!reference} onClick={()=>chooseMode('3d')}>{t('3D fit','3D 试穿')}</button>
           <button type="button" aria-pressed={reference} onClick={()=>chooseMode('reference')}>{t('Reference','参考图')}</button>
          </div>}

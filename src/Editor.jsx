@@ -13,7 +13,7 @@ import {saveFile} from './media'
 import './editor.css'
 
 const part={length:'front',chest:'front',shoulder:'back',hem:'front',sleeve:'sleeve',cuff:'band',hood:'hood',pocket:'pocket',band:'band'}
-const subset=d=>({dims:d.dims,size:d.size,sizes:d.sizes,offsets:d.offsets,body:d.body,bodyWaist:d.bodyWaist,bodyHip:d.bodyHip,bodyCustom:!!d.bodyCustom,seam:d.seam,pocket:d.pocket,embroidery:d.embroidery,color:d.color,colorHex:d.colorHex,mat:d.mat,weight:d.weight,matchDye:d.matchDye,matchFabric:d.matchFabric,studioMode:d.studioMode,photo:d.photo,photoCrop:d.photoCrop})
+const subset=d=>({dims:d.dims,size:d.size,sizes:d.sizes,offsets:d.offsets,body:d.body,bodyWaist:d.bodyWaist,bodyHip:d.bodyHip,bodyCustom:!!d.bodyCustom,seam:d.seam,pocket:d.pocket,embroidery:d.embroidery,color:d.color,colorHex:d.colorHex,design:d.design,mat:d.mat,weight:d.weight,matchDye:d.matchDye,matchFabric:d.matchFabric,studioMode:d.studioMode,photo:d.photo,photoCrop:d.photoCrop})
 function FineTune({d,field,selectField,all,edit,base,toast,move,step,setStep}){
  const warnings=gradeWarnings(d,allSizes).filter(w=>w.key===field&&(w.a===d.size||w.b===d.size))
  const [raw,write]=useState(null)

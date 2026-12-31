@@ -2,7 +2,7 @@ import {colorName} from './colorway.js'
 // Print and preview use exactly the same A4 canvas, including warning labels.
 import { jsPDF } from 'jspdf'
 import { strToU8, zipSync } from 'fflate'
-import { fabrics, sizeRows, bomRows, operations, cost, forSize } from './model.js'
+import { fabrics, sizeRows, bomRows, operations, cost, forSize, hasCord, requiresQuote, detailReview, zipLabel, contrastLabel } from './model.js'
 import { t, lang, unit, fmt } from './i18n.js'
 import { dxf, drawPattern } from './geometry.js'
 import { studioJpeg } from './studioImage.js'
@@ -179,10 +179,13 @@ export async function pageCanvas(d,index) {
     const details=pants?[t('Elastic waistband','松紧腰头'),t('No pockets','无口袋'),t('Turned hems','脚口折边')]:
       tee?[t('Crew neck','圆领'),t('Rib neckband','罗纹领口'),t('Short sleeves','短袖'),t('Coverstitched hems','袖口与下摆绷缝')]:
       sweater?[t('Crew neck','圆领'),t('Rib neckband','罗纹领口'),t('Long sleeves','长袖'),t('Ribbed cuffs and hem','罗纹袖口及下摆')]:
-      [d.pocket?t('Kangaroo pocket','袋鼠兜'):t('No pocket','无口袋'),
+      [d.pocket?(d.design?.closure==='zip'?t('Split pocket','分体袋'):t('Kangaroo pocket','袋鼠兜')):t('No pocket','无口袋'),
        d.embroidery?t('Tonal left chest embroidery','左胸同色刺绣'):t('No embroidery','无刺绣'),
        t('Lined hood','双层连帽'),t('Ribbed cuffs and hem','罗纹袖口及下摆')]
-    text(details.join('   /   '),left+95,1018,13.5,450,ink,'left',full-95)
+    if(d.kind==='hoodie')details.push(hasCord(d)?t('Drawcord','抽绳'):t('No drawcord','无抽绳'))
+    if(zipLabel(d))details.push(zipLabel(d))
+    if(contrastLabel(d))details.push(contrastLabel(d))
+    prose(details.join('   /   '),left+95,998,full-95,46,13.5,ink,450,true)
   }
   if (index === 1) {
     title(t('Measurements & grading','成衣尺寸与放码'),subtitle)
@@ -207,18 +210,18 @@ export async function pageCanvas(d,index) {
   }
   if (index === 2) {
     title(t('Materials & cost estimate','物料清单与成本估算'),subtitle)
-    summary([[t('Unit cost','单件估价')+' · '+d.size,cny(cost(d))],[t('Order quantity','询价数量'),quantity],
-      [t('Order estimate','整单估价')+' · CNY',cny(cost(d)*d.qty)]],199)
+    summary([[(requiresQuote(d)?t('Unit subtotal','单件小计'):t('Unit cost','单件估价'))+' · '+d.size,cny(cost(d))],[t('Order quantity','询价数量'),quantity],
+      [(requiresQuote(d)?t('Order subtotal','整单小计'):t('Order estimate','整单估价'))+' · CNY',cny(cost(d)*d.qty)]],199)
     const rows = bomRows(d)
-    const end = table(rows,309,[116,265,94,112,109],['left','left','right','right','right'],49)
-    text((d.kind==='hoodie'?t('Unit subtotal excluding drawcord kit','单件小计（不含帽绳套件）'):t('Unit total','单件合计'))+' · CNY',left+12,end+28,14,650)
+    const end = table(rows,309,[116,265,94,112,109],['left','left','right','right','right'],Math.min(49,424/(rows.length-1)))
+    text((requiresQuote(d)?t('Unit subtotal excluding unquoted items','单件小计（不含另询价项目）'):t('Unit total','单件合计'))+' · CNY',left+12,end+28,14,650)
     text(cny(cost(d)),right-12,end+28,17,700,accent,'right')
     rule(end+54,ink)
     heading(t('Fabric & pricing assumptions','主布与核价说明'),850)
     text([fabric.name,fabric.composition,d.weight+' g/m²',color].join('     /     '),left,892,15,550)
     prose(t('Estimates use size '+d.size+' for every piece. All prices are in Chinese yuan (CNY). Check fabric width, shrinkage, marker layout and waste before quoting. Confirm minimum order, sample fees, tax and shipping with the factory.',
       '表内用量及金额均按 '+d.size+' 码单件估算，币种为人民币。布料用量需根据实测幅宽、缩率、排料及损耗复算。请工厂另行确认起订量、打样费、税费和物流费用。'),left,919,full,85,14,muted)
-    text(t('For inquiry only. Final pricing requires an agreed quote.','估算金额仅用于询价，最终以双方确认的报价单为准。'),left,1015,13,600,accent)
+    text(contrastLabel(d)?t('Gross fabric assumes one color. Confirm the split and extra charges with your supplier.','布料合计按单色估算，分色用量与拼色费用请向供应商确认。'):t('For inquiry only. Final pricing requires an agreed quote.','估算金额仅用于询价，最终以双方确认的报价单为准。'),left,1015,13,600,accent)
   }
   if (index === 3) {
     title(t('Construction & quality checks','制作工艺与质检'),subtitle)
@@ -253,6 +256,7 @@ export async function pageCanvas(d,index) {
     heading(t('Check before approval','交版前逐项确认'),825)
     item(1,t('Patterns','纸样与尺寸'),t('Check seam lengths, notches, cut counts, grainlines and grading.','逐片核对缝合边长、对位记号、裁片数量、丝缕方向及放码。'),870)
     item(2,t('Construction','工艺与辅料'),
+      detailReview(d)?t('Draft selected details separately. Confirm cuts, placement and allowances.','另行制版补齐所选细节，并核对裁片、位置和缝份。'):
       pants?t('Check elastic stretch over hips, rise curves and matching leg lengths.','确认松紧带拉伸后可过臀，复核前后裆弧及左右裤腿长度。'):
       tee?t('Check neckband stretch, shoulder seams and hem turn-ups.','确认领口罗纹伸缩，复核肩缝与袖口、下摆折边。'):
       sweater?t('Check neckband, cuff and hem stretch, recovery and seam allowances.','确认领口、袖口和下摆罗纹的伸缩、回弹及缝份。'):
@@ -260,7 +264,7 @@ export async function pageCanvas(d,index) {
       t('Confirm hood overlap, rib stretch, seam allowances and trim specifications.','复核帽口搭位、罗纹伸缩、缝份及辅料规格。'),909)
     item(3,t('Sample','面料与成衣'),t('Test shrinkage and approve the physical sample before bulk production.','测试缩水率并复核实样。封样确认后再安排量产。'),948)
     box(left,981,full,53,warm)
-    text(t('This diagram and the DXFs are for review only. Do not scale, cut or send directly to production.',
+    text(detailReview(d)?t('Base DXFs omit design-specific splits and placements. Revise and approve a sample before cutting.','基础 DXF 未包含款式分割及工艺定位，请版师补齐、打样并确认后再裁剪。'):t('This diagram and the DXFs are for review only. Do not scale, cut or send directly to production.',
       '本页与配套 DXF 仅供版师二次制版参考。请勿按图缩放裁剪或直接下机生产。'),left+15,1008,13,600,accent,'left',full-30)
   }
   return c

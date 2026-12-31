@@ -5,6 +5,7 @@ import {fabrics} from './model.js'
 import {fabricGroup} from './fabricLibrary.js'
 import {garmentHex} from './fit3d/dye.js'
 import {palette,finishPatch} from './colorway.js'
+import {designAccent} from './fit3d/designColors.js'
 import './finish.css'
 
 const groups=()=>({Knit:t('Knits','针织布'),Fleece:t('Fleece','绒布'),Sweater:t('Sweater knits','毛衫针织'),Woven:t('Wovens','梭织布')})
@@ -57,6 +58,11 @@ export function DyePicker({d,update}){
     aria-invalid={draft!==null&&!/^(?:[A-F\d]{3}|[A-F\d]{6})$/.test(draft)}
     onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){write(null);e.preventDefault()}}}/></label>
   </div>
+  {d.design&&d.design.panel!=='plain'&&<label className="secondary-dye" title={designAccent(d)}>
+   <span style={{background:designAccent(d)}}/>{t('Accent','拼色')}
+   <input type="color" aria-label={t('Accent color','拼接颜色')} value={designAccent(d)}
+    onChange={e=>update(finishPatch(d,{matchDye:true,design:{...d.design,accent:e.target.value.toUpperCase()}}))}/>
+  </label>}
  </div>
 }
 

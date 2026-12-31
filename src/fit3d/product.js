@@ -1,4 +1,5 @@
 import {isFT400} from './terry.js'
+import {productDetails,colorDetails} from './designDetails.js'
 import {dyeFabric,dyeEmbroidery} from './dye.js'
 import {drawcords} from './drawcord.js'
 import * as T from '../native/three.module.js'
@@ -126,6 +127,7 @@ export function productPose(d){
  let cords,emblem
  function recolor(data){
   dyeFabric(mat.color,data)
+  colorDetails(mat,data)
   if(emblem)dyeEmbroidery(emblem.material.color,mat.color,true)
   cords?.style(mat.color)
  }
@@ -137,6 +139,7 @@ export function productPose(d){
   g.userData.fabricIndex=d.mat
   g.userData.terryTrim=isFT400(d)
   g.userData.flatPanel=true
+  productDetails(g,p,d)
   add(p.name,new T.Mesh(g,mat))
   for(const line of p.trim)trim.line(point,line)
   if(p.name==='front'&&d.embroidery){
@@ -144,7 +147,7 @@ export function productPose(d){
    add('Embroidery',emblem)
   }
  }
- if(d.kind==='hoodie'){
+ if(d.kind==='hoodie'&&d.design?.cord!==false){
   const eyes=[-1,1].map(side=>{
    const name='hood '+side+' 0',panel=parts.panels.find(p=>p.name===name)
    const cols=panel.X*2+1

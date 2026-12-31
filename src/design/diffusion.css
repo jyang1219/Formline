@@ -1,0 +1,15 @@
+.diffusion-controls{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;color:#65656a;margin:0 0 15px;font-size:12px;line-height:1.45}
+.diffusion-controls .diffusion-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.diffusion-controls button{padding:6px 11px;background:#fff;border:1px solid #dcdce0;border-radius:8px;font-weight:550;color:var(--ink);font-size:13px;white-space:nowrap}
+.diffusion-controls button:hover{border-color:var(--accent);color:var(--hot)}
+.diffusion-controls>span{flex:1 1 245px;overflow-wrap:anywhere}
+.diffusion-controls>a{font-size:12px;color:inherit;text-decoration:none}
+.diffusion-controls>a:hover{text-decoration:underline}
+.diffusion-controls .diffusion-error{color:#a83314}
+.diffusion-controls .diffusion-stop{color:var(--hot);border-color:#eac7b9}
+@media(max-width:720px){
+ .diffusion-controls{gap:6px 9px;margin-bottom:11px}
+ .diffusion-controls>span{flex-basis:100%;order:2}
+ .diffusion-controls button{font-size:12px;min-height:34px}
+ .diffusion-controls>a{font-size:11px}
+}

@@ -4,7 +4,8 @@ import {IconArrowUp,IconCheck,IconChevronDown,IconChevronUp,IconX,IconArrowBackU
 import {t,lang} from '../i18n.js'
 import {sameProject} from '../cloudMerge.js'
 import {kindName,localizedProject} from '../model.js'
-import {FlatGarment} from '../FlatGarment.jsx'
+import {PhotoFlat} from '../design/PhotoFlat.jsx'
+import {beginDesign} from '../design/choices.js'
 import {starters,plan,describeChanges} from './plan.js'
 import {installNative,checkNative,askNative} from './native.js'
 import './panel.css'
@@ -24,7 +25,7 @@ function Preview({change,cancel,commit,staleDraft}){
  const visible=original&&before?before:next
  return <section className="assist-preview" aria-label={t('Design preview','设计预览')}>
   <div className="assist-visual">
-   <div className="picture flat-thumb"><FlatGarment d={visible} alt={kindName(visible.kind)+' · '+colorName(visible)+' · US '+visible.size}/></div>
+   <div className="picture flat-thumb"><PhotoFlat small d={visible} alt={kindName(visible.kind)+' · '+colorName(visible)+' · US '+visible.size}/></div>
    <div>
     <span className="assist-state">{created?t('New design','新款预览'):original?t('Before','原版'):t('Preview','修改预览')}</span>
     <h3>{visible.name}</h3>
@@ -148,7 +149,7 @@ export function Assistant({active,close,d,page,go,exportPack,stages,home}){
    }
    if(res.type==='proposal'){
     const created=!!res.created||(!invalid&&pending?.created)||!d
-    const next={...res,base:d,next:res.next,created,all:res.all||(!invalid&&pending?.all)}
+    const next={...res,base:d,next:created?beginDesign(res.next):res.next,created,all:res.all||(!invalid&&pending?.all)}
     if(!created&&unchanged(next.next,d))return result(t('That brings you back to the original design.','这样就回到了原来的设计。'),{pending:null,memory})
     const refining=!invalid&&pending&&!res.created
     const edits=refining?describeChanges(current,res.next,res.all):[]

@@ -3,6 +3,7 @@ import {IconSparkles,IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,Icon
 import {Brand,Modal,IB} from './kit'
 import {Home,Library,Plans,Materials} from './Collection'
 import {deferred} from './Deferred'
+import {beginDesign} from './design/choices.js'
 import {tryOn,publicPage,publicPath} from './routes.js'
 import {storeKey,storedProjects,mergedProjects} from './projectStore.js'
 import {projectFile,readProject} from './projectFile.js'
@@ -21,7 +22,7 @@ const Photo=deferred(()=>import('./Look.jsx'),'Photo')
 const Production=deferred(()=>import('./Production.jsx'),'Production')
 const ExportDialog=deferred(()=>import('./Production.jsx'),'ExportDialog')
 const stagesZh=['设计方案','纸样制版','面料','试穿','摄影棚','生产资料']
-const guidesZh=['对比三款 2D 平铺图，选择面料和颜色，再预览 3D 上身效果。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
+const guidesZh=['根据描述生成多款平铺图，选择面料和颜色，再预览所选设计的 3D 上身效果。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
 const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
 const guideIcons=[IconPhoto,IconScissors,IconStack2,IconShirt,IconCamera,IconFileText]
 const panels=[Plans,Editor,Materials,Fitting,Photo,Production]
@@ -34,7 +35,7 @@ export function App(){
  const [,refresh]=useState(0)
  const stages=t(['Design','Pattern','Fabric','Fitting','Studio','Production'],stagesZh)
  const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
- const guides=t(['Compare three flat designs, choose a fabric and color, then preview the fit in 3D.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
+ const guides=t(['Generate flat designs from your brief, choose fabric and color, then try on your favorite in 3D.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
  const askOnOpen=new URLSearchParams(location.search).get('assistant')==='1'
  const [assistantOpen,showAssistant]=useState(askOnOpen),[assistantLoaded,loadAssistant]=useState(askOnOpen)
  const toggleAssistant=()=>{loadAssistant(true);showAssistant(v=>!v)}
@@ -180,7 +181,7 @@ export function App(){
   const existing=saved.find(p=>p.kind===kind&&(p.family||p.id)===family)
   if(existing){go(page,existing);return}
   const p=create(stylesFor(kind)[0].text,'',d.size),ref=usSizes[recommend(d.body)||d.size]
-  go(page,{...p,family,body:d.body,bodyCustom:d.bodyCustom,bodyWaist:d.bodyWaist??ref.waist,bodyHip:d.bodyHip??ref.hip})
+  go(page,{...beginDesign(p),family,body:d.body,bodyCustom:d.bodyCustom,bodyWaist:d.bodyWaist??ref.waist,bodyHip:d.bodyHip??ref.hip})
  }
  const setSize=(size,body)=>{
   const values=Number.isFinite(body)?{[d.kind==='pants'?'bodyWaist':'body']:body}:body
@@ -197,7 +198,12 @@ export function App(){
    say('')
    refresh(x=>x+1)
  }
- const start=(text,img='',mat=null,size,stage=1)=>{const p=create(text.trim()||sample,img,size);go(stage,mat===null?p:{...p,...mat})}
+ const photoLaunch=useRef(null)
+ const start=(text,img='',mat=null,size,stage=1,withPhotos=false)=>{
+  const p={...create(text.trim()||sample,img,size),...mat}
+  photoLaunch.current=withPhotos&&stage===1?p.id:null
+  go(stage,beginDesign(p))
+ }
  function fresh(){chooseSize(null);type('');attach('');bump(a=>a+1);go(0);requestAnimationFrame(()=>document.querySelector('.compose textarea')?.focus())}
  function backup(item){
   try{
@@ -217,7 +223,7 @@ export function App(){
    toast(copy?t('Copy opened. The original is unchanged.','已打开副本，原项目已保留。'):t('Project imported as a new copy.','已导入为独立项目。'))
   }catch(error){toast(error.message)}
  }
- const shared={d,preview,planMode,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ const shared={d,preview,photoLaunch,planMode,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
  const assistantLabel=t('Ask Formline','问问 Formline')
@@ -235,7 +241,7 @@ export function App(){
     <button className="unitbtn" aria-label={unit()==='in'?t('Switch to centimeters','切换为厘米'):t('Switch to inches','切换为英寸')} title={t('Switch units','切换单位')} onClick={()=>{setUnit(unit()==='in'?'cm':'in');refresh(x=>x+1)}}><span className={unit()==='in'?'on':''}>in</span><small>/</small><span className={unit()==='cm'?'on':''}>cm</span></button>
     <button className="langbtn" aria-label={t('Switch to Chinese','切换为英文')} title={t('Switch to Chinese','切换为英文')} onClick={toggleLanguage}><IconWorld size={17}/>{t('中文','EN')}</button>
    </div>
-   {inApp?<><IB className="back" label={flat?t('Back to home','返回首页'):t('Previous step','上一步')} icon={IconChevronLeft} onClick={()=>page===1&&preview?planMode(false):go(page-1)}/><button className="btn primary next" onClick={()=>flat?planMode(true):page===6?pop('export'):go(page+1)}>{page===6&&<IconDownload size={17}/>}{flat?t('Preview in 3D','预览 3D'):next[page-1]}{page!==6&&<IconArrowRight size={17}/>}</button></>:
+   {inApp?<><IB className="back" label={flat?t('Back to home','返回首页'):t('Previous step','上一步')} icon={IconChevronLeft} onClick={()=>page===1&&preview?planMode(false):go(page-1)}/><button className="btn primary next" onClick={()=>flat?planMode(true):page===6?pop('export'):go(page+1)}>{page===6&&<IconDownload size={17}/>}{flat?t('Try selected in 3D','试穿所选款'):next[page-1]}{page!==6&&<IconArrowRight size={17}/>}</button></>:
     <>{cloud&&<CloudButton cloud={cloud} open={openCloud}/>}<button className="guide" onClick={()=>pop('guide')} title={t('Workflow guide','流程指南')}><IconBook2 size={19}/><span>{t('Guide','流程指南')}</span></button><button className="btn dark new" aria-label={t("New project","新建项目")} onClick={fresh}><IconPlus size={17}/><span>{t('New project','新建项目')}</span></button></>}
   </div>
  </header>
@@ -245,7 +251,7 @@ export function App(){
  {assistantLoaded&&<Assistant active={assistantOpen&&!modal} close={()=>showAssistant(false)} d={inApp?d:null} page={page} stages={stages} go={go} home={{size:chosenSize,reference:page===0?ref:''}} exportPack={()=>{if(page!==6)go(6,d);pop('export')}}/>}
  {modal==='lookbook'&&inApp&&d.kind==='hoodie'&&<Lookbook project={d} close={close} go={go}/>}
  {modal==='cloud'&&cloud&&<CloudDialog cloud={cloud} close={()=>{syncRef.current?.clearConflicts();close()}}/>}
- {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('Studio renders your 3D design. Hoodies also offer reference images. Check a physical sample before production. Projects save locally. Open Projects on the public site to enable automatic cloud sync or download an editable copy.','摄影棚根据当前 3D 款式出图，连帽卫衣还可选择参考图。投产前请先打样核对。项目默认保存在当前浏览器。可在公开网站的「我的项目」开启自动云同步或下载可编辑的副本。')}</p></Modal>}
+ {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:beginDesign(create(draft.trim()||sample,ref,chosenSize)))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('Studio renders your 3D design. See the lookbook for original hoodie references. Check a physical sample before production. Projects save locally. Open Projects on the public site to enable automatic cloud sync or download an editable copy.','摄影棚根据当前 3D 款式出图，可在画册查看卫衣原款参考图。投产前请先打样核对。项目默认保存在当前浏览器。可在公开网站的「我的项目」开启自动云同步或下载可编辑的副本。')}</p></Modal>}
  {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>
  <div className="formfield"><label>{t('Style name','款式名称')}</label><input className="field" autoFocus maxLength={64} value={title} onChange={e=>rename(e.target.value)}/></div>
  <button type="button" className="project-backup" onClick={()=>backup({...d,name:title.trim()||d.name})}>

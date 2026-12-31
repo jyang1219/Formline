@@ -5,13 +5,14 @@ import {createSolver} from './solver.js'
 import {garmentSurface} from './surface.js'
 import {softwareRenderer} from './software.js'
 import {productPose} from './product.js'
+import {designKey,designAccent} from './designColors.js'
 import {garmentHex} from './dye.js'
 
 const products=new Map(), drapes=new Map(), poses=new Map()
 const later=()=>new Promise(done=>setTimeout(done,0))
 export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
-const poseKey=d=>JSON.stringify([drapeKey(d),d.pocket,d.embroidery])
-export const photoKey=(d,view,ratio)=>JSON.stringify([poseKey(d),garmentHex(d).toLowerCase(),view,ratio])
+const poseKey=d=>JSON.stringify([drapeKey(d),d.pocket,d.embroidery,...designKey(d)])
+export const photoKey=(d,view,ratio)=>JSON.stringify([poseKey(d),garmentHex(d).toLowerCase(),designAccent(d),view,ratio])
 function cached(map,key,count,create){
  if(!map.has(key)){
   if(map.size>=count)map.delete(map.keys().next().value)

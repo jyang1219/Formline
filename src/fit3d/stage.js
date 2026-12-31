@@ -218,10 +218,11 @@ export function mountStage(host,d,respond){
    // width edit should never restart gravity on the whole sweatshirt.
    outfit.style(next,spec)
    dirty=true;request()
-  }else if(previous.embroidery!==next.embroidery||previous.pocket!==next.pocket){
+  }else if(previous.embroidery!==next.embroidery||previous.pocket!==next.pocket||previous.artwork!==next.artwork
+   ||previous.design?.closure!==next.design?.closure||previous.design?.panel!==next.design?.panel||previous.design?.cord!==next.design?.cord){
    outfit.style(next)
    dirty=true;request()
-  }else if(previous.color!==next.color||previous.colorHex!==next.colorHex){
+  }else if(previous.color!==next.color||previous.colorHex!==next.colorHex||previous.design?.accent!==next.design?.accent){
    outfit.recolor(next)
    request()
   }

@@ -5,7 +5,7 @@ import {
   IconArrowsHorizontal,IconDownload,IconFileTypePdf,IconCircleCheck,IconFileZip,
   IconLoader2,IconLock,IconInfoCircle,IconTable,IconPhoto,IconVectorBezier2,IconReload
 } from '@tabler/icons-react'
-import {gradeWarnings} from './model.js'
+import {gradeWarnings,requiresQuote,quoteNote,detailReview} from './model.js'
 import {IB,Modal,Numeric} from './kit.jsx'
 import {ProductPicture} from './ProductPicture.jsx'
 import {allSizes,clamp,cost,fabrics,forSize} from './model.js'
@@ -41,7 +41,7 @@ function exportOptions(d) {
 function Thumbnail({d,index}) {
   const canvas=useRef(null)
   const key = [lang(),unit(),d.kind,d.name,d.code,d.color,d.colorHex,d.mat,d.weight,d.size,d.sizes,d.seam,d.embroidery,
-    d.pocket,JSON.stringify(d.dims),index===1?JSON.stringify(d.offsets):'',index===0||index===2?d.qty:'',index===0||index===3?[d.body,d.bodyWaist,d.bodyHip]:'',index===3?[d.notes,d.instructions]:''].join('|')
+    d.pocket,JSON.stringify(d.design),JSON.stringify(d.dims),index===1?JSON.stringify(d.offsets):'',index===0||index===2?d.qty:'',index===0||index===3?[d.body,d.bodyWaist,d.bodyHip]:'',index===3?[d.notes,d.instructions]:''].join('|')
   useEffect(()=>{
     let alive=true
     const paint=async()=>{
@@ -133,8 +133,8 @@ function DocumentViewer({d,page,select}) {
   </section>
 }
 
-function DraftNote(){
-  return <div className="pr-note"><IconInfoCircle size={16}/><span>{t('Draft for sampling. Have a patternmaker review it before cutting or production.','打样草案需版师复核，请勿直接裁剪或投产。')}</span></div>
+function DraftNote({d}){
+  return <div className="pr-note"><IconInfoCircle size={16}/><span>{detailReview(d)?t('Base patterns only. Have a patternmaker draft the selected details and check seam allowances before sampling.','仅含基础纸样。请版师补齐所选工艺分割并核对缝份后再打样。'):t('Draft for sampling. Have a patternmaker review it before cutting or production.','打样草案需版师复核，请勿直接裁剪或投产。')}</span></div>
 }
 
 export function Production({d,update,toast}) {
@@ -220,16 +220,16 @@ export function Production({d,update,toast}) {
       </div>
       <div className="pr-cost">
         <div className="pr-row"><h3>{t('Cost estimate','成本估算')} <small>CNY</small></h3><button onClick={()=>select(2)}>{t('Details','查看明细')}<IconArrowRight size={14}/></button></div>
-        <div className="pr-row"><span>{t('Unit cost','单件成本')}</span><b>{price(cost(d))}</b></div>
-        <div className="pr-row"><span>{t('Est. total','预计合计')}</span><strong>{price(cost(d)*d.qty)}</strong></div>
-        <small>{t('Based on size '+d.size+'. Excludes tax and shipping.','按 '+d.size+' 码估算，不含税费及物流。')}{d.kind==='hoodie'&&t(' Drawcord kit quoted separately.','帽绳套件另询价。')}</small>
+        <div className="pr-row"><span>{requiresQuote(d)?t('Unit subtotal','单件小计'):t('Unit cost','单件成本')}</span><b>{price(cost(d))}</b></div>
+        <div className="pr-row"><span>{requiresQuote(d)?t('Order subtotal','订单小计'):t('Est. total','预计合计')}</span><strong>{price(cost(d)*d.qty)}</strong></div>
+        <small>{t('Based on size '+d.size+'. Excludes tax and shipping.','按 '+d.size+' 码估算，不含税费及物流。')}{quoteNote(d)}</small>
       </div>
       <label className="pr-memo">
         <span className="pr-row"><b>{t('Factory notes','工厂备注')}</b><small>{d.instructions.length} / 150</small></span>
         <textarea value={d.instructions} maxLength={150} onFocus={()=>select(3)} onChange={e=>update({instructions:e.target.value})}
           placeholder={t('Send a size '+d.size+' sample with the wash shrinkage report.','例如，先寄一件 '+d.size+' 码样衣，附洗后缩率测试结果。')}/>
       </label>
-      <DraftNote/>
+      <DraftNote d={d}/>
     </aside>
   </div>
 }
@@ -271,7 +271,7 @@ export function ExportDialog({d,close,go}) {
         <div><b>{name}</b><small>{fileCount(count)} · {size}</small></div>
         <button onClick={download}><IconDownload size={16}/>{t('Download again','再次下载')}</button>
       </div>
-      <DraftNote/>
+      <DraftNote d={d}/>
       {error&&<p className="pr-error" role="alert">{error}</p>}
       <div className="pr-actions"><button className="btn" onClick={()=>go(0)}>{t('Back home','回到首页')}</button><button className="btn primary" onClick={close}>{t('Back to project','返回项目')}</button></div>
     </div>:<>
@@ -288,7 +288,7 @@ export function ExportDialog({d,close,go}) {
           <em>{format}</em>
         </label>)}
       </div>
-      <DraftNote/>
+      <DraftNote d={d}/>
       {error&&<p className="pr-error" role="alert">{error}</p>}
       <div className="pr-actions">
         <span aria-live="polite">{count?t(fileCount(count)+' selected','已选 '+count+' 份文件'):t('Select at least one item','请至少选择一项')}</span>

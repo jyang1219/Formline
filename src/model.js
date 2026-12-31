@@ -1,3 +1,4 @@
+import {designAccent} from './fit3d/designColors.js'
 import {briefColor,colorName} from './colorway.js'
 import {t,fmt,unit,onLocale} from './i18n.js'
 import {fabricCatalog,fabricKind,matchFabric} from './fabricLibrary.js'
@@ -203,6 +204,37 @@ export function sizeRows(d){
  const measures=measuresFor(d)
  return [[t('Measurement','测量部位'),t('Method','测量方法'),...d.sizes,t('Tol. ±','公差 ±')],...Object.entries(measures).filter(([k])=>k!=='pocket'||d.pocket).map(([k,[n,,,desc]])=>[n,desc,...d.sizes.map(size=>fmt(sizeValue(d,k,size))),fmt(measures[k][5])])]
 }
+// Cloth usage is the gross estimate before the marker is split by dye.
+// Keep all unpriced additions separate, including their extra operations.
+export const hasCord=d=>d.kind==='hoodie'&&d.design?.cord!==false
+const opening=d=>['hoodie','sweater'].includes(d.kind)?d.design?.closure:undefined
+export const zipLabel=d=>opening(d)==='zip'?t('Full zip','全拉链'):opening(d)==='halfZip'?t('Half zip','半拉链'):''
+export function contrastLabel(d){
+ const panel=d.design?.panel,pants=d.kind==='pants'
+ if(panel==='stripe')return pants?t('4 cm outseam tape','4 cm 外侧缝饰条'):t('6 cm chest stripe','6 cm 胸前横条')
+ if(panel==='contrast')return pants?t('Contrast waistband','撞色腰头'):t('Contrast sleeves','撞色衣袖')
+ if(panel==='raglan'&&!pants)return t('Raglan color block','插肩撞色')
+ return ''
+}
+export const detailReview=d=>!!(zipLabel(d)||contrastLabel(d))
+export const requiresQuote=d=>hasCord(d)||detailReview(d)
+export function quoteNote(d){
+ const labels=[hasCord(d)&&t('drawcord kit','帽绳套件'),zipLabel(d)&&t('zipper','拉链'),contrastLabel(d)&&t('color split','拼色工艺')].filter(Boolean)
+ if(!labels.length)return ''
+ return t(' Request a separate quote for '+labels.join(', ')+'.',labels.join('、')+'另询价。')
+}
+function contrastStep(d){
+ const label=contrastLabel(d)
+ if(!label)return []
+ const check=t('Approve swatch ','核对实物色样 ')+designAccent(d)
+ const instruction=d.design.panel==='stripe'?(d.kind==='pants'
+  ?t('Center tape on each outer leg seam below the waistband.','腰头以下，饰条居中对齐两侧外缝。')
+  :t('Match front and back bands. Place centers at ⅓ length from high shoulder.','前后幅横条对齐，中心距肩颈高点为衣长的三分之一。')):
+  d.kind==='pants'?t('Cut waistband in the approved contrast shade.','腰头按确认的撞色色样裁剪。'):
+  d.design.panel==='raglan'?t('Use contrast sleeves and cuffs. Mark diagonal splits from neck to armholes.','衣袖及袖口用撞色布，从领口至袖窿标明斜向分割。'):
+  t('Use contrast fabric for both sleeves and any cuffs.','左右袖及袖口均用撞色布。')
+ return [[label,instruction,check]]
+}
 export function bomRows(d){
  const f=fabrics[d.mat],m=d.dims
  const pants=d.kind==='pants', tee=d.kind==='tee', trim=tee?0:m.band
@@ -210,11 +242,14 @@ export function bomRows(d){
   (m.length-trim)*(m.chest+m.hem)/2+(m.sleeve-trim)*(m.chest*.38+m.cuff*2)+(m.hood||0)*32*4+(d.pocket?m.pocket*22:0)
  const kg=+(area*1.18*d.weight/1e7).toFixed(3)
  const rib=(tee?0:(m.hem*.86+m.cuff*4)*m.band)+(m.neck||0)*2.55*(tee?m.band:2)
+ const accentCuffs=!pants&&!tee&&['contrast','raglan'].includes(d.design?.panel)
  const items=[
- [t('Main fabric','主布'),colorName(d)+' '+f.name+' '+d.weight+'g/m²',kg,'kg',f.price],
+ [contrastLabel(d)?t('Gross fabric','布料合计'):t('Main fabric','主布'),colorName(d)+' '+f.name+' '+d.weight+'g/m²',kg,'kg',f.price],
  pants?[t('Elastic','松紧带'),t('Waist, relaxed length','自然腰围参考长度'),+(m.waist/100).toFixed(3),'m',4.6]:
- [t('Rib knit','罗纹'),colorName(d)+t(' stretch rib',' 弹力罗纹'),+(rib*.000105).toFixed(3),'kg',62],
- ...(d.kind==='hoodie'?[[t('Drawcord kit','帽绳套件'),t('6 mm cotton cord, two 15 mm tips, two 7 mm ID gunmetal eyelets','6 mm 纯棉绳，15 mm 绳头 ×2，内径 7 mm 枪色鸡眼 ×2'),1,t('set','套'),null]]:[]),
+ [t('Rib knit','罗纹'),colorName(d)+t(' stretch rib',' 弹力罗纹')+(accentCuffs?t(' · Cuffs ',' · 袖口 ')+designAccent(d):''),+(rib*.000105).toFixed(3),'kg',62],
+ ...(contrastLabel(d)?[[t('Color split','拼色工艺'),contrastLabel(d)+' · '+designAccent(d)+t(' · Confirm marker split',' · 复核分色排料'),1,t('set','套'),null]]:[]),
+ ...(zipLabel(d)?[[zipLabel(d),opening(d)==='zip'?t('Separating zipper. Confirm front opening length.','开尾拉链，长度按前中开口复核。'):t('Closed end. Stop at 40% of body length from high shoulder.','闭尾拉链，下止距肩颈高点为衣长的 40%。'),1,t('pc','条'),null]]:[]),
+ ...(hasCord(d)?[[t('Drawcord kit','帽绳套件'),t('6 mm cotton cord, two 15 mm tips, two 7 mm ID gunmetal eyelets','6 mm 纯棉绳，15 mm 绳头 ×2，内径 7 mm 枪色鸡眼 ×2'),1,t('set','套'),null]]:[]),
  [t('Thread','缝纫线'),t('Matching 40s/2','同色 40s/2'),1,t('set','套'),1.2],
  ...(d.embroidery?[[t('Embroidery','胸前绣花'),t('Tonal mark, artwork pending','同色小标 · 图稿待确认'),1,t('pc','处'),3.5]]:[]),
  [t('Labels','标识'),d.kind==='pants'?t('Main and care labels','主标、洗标'):t('Neck and care labels','领标、洗标'),1,t('set','套'),1.4],
@@ -226,19 +261,21 @@ export const cost=d=>+bomRows(d).slice(1).reduce((sum,r)=>sum+Number(r[4]),0).to
 const topOperations=d=>[
  t(['Operation','Instructions','Quality check'],['工序','工艺要求','检查重点']),
  t(['Preparation','Inspect and relax fabric before cutting. Test wash shrinkage.','Shade and shrinkage'],['预处理','验布并测试洗后缩率，静置后排料','确认色差与缩水率']),
+ ...contrastStep(d),
  ...(d.embroidery?[t(['Embroidery','Apply approved tonal artwork on left chest.','Test for puckering'],['绣花','左胸同色绣花，按确认图稿定位','先试绣，检查起皱'])]:[]),
- ...(d.pocket?[t(['Pocket','Finish openings. Center and topstitch pocket.','Even openings'],['贴袋','先收袋口，再居中压线固定袋鼠兜','两侧袋口等长'])]:[]),
+ ...(d.pocket&&opening(d)==='zip'?[t(['Split pocket','Divide pocket at center front and finish both openings.','Match both sides at zip'],['分体袋','袋鼠兜前中分开，两侧袋口分别收边。','拉链两侧袋口对称'])]:d.pocket?[t(['Pocket','Finish openings. Center and topstitch pocket.','Even openings'],['贴袋','先收袋口，再居中压线固定袋鼠兜','两侧袋口等长'])]:[]),
  t(['Shoulder & sleeve','Four-thread overlock with '+fmt(d.seam)+' '+unit()+' seam allowance.','Align sleeve cap'],['拼肩上袖','四线包缝，主体缝份 '+fmt(d.seam)+' '+unit(),'对齐肩点和袖山']),
  t(['Side seams','Overlock from sleeve to hem on both sides.','Match underarm seams'],['合侧缝','袖底至下摆连续包缝，左右对称','检查腋下十字缝']),
- ...(d.kind==='tee'||d.kind==='sweater'?[t(['Neckband','Join rib ends, quarter-mark and attach at neck.','Check neck stretch'],['领口','拼合罗纹，四等分对位后绱领。','检查领口回弹'])]:[t(['Hood','Join both layers. Match center back to neckline.','Check front overlap'],['装帽','双层帽合缝，后中点对准后领中','前中搭位待确认'])]),
- ...(d.kind==='hoodie'?[t(['Drawcord','Reinforce eyelets. Thread cord and crimp both tips.','Fit to channel + 42 cm exposed'],['帽绳','加固鸡眼位，穿绳，压紧两端绳头','绳长按帽口通道加外露共 42 cm'])]:[]),
+ ...(zipLabel(d)?[d.kind==='hoodie'?t(['Hood','Join hood layers. Match center back and finish at the front opening.','Verify hood ends'],['装帽','帽片双层车合，后中对齐，帽口止于前中开口。','检查两侧帽口']):t(['Neckband','Apply rib with open ends at center front.','Check neck stretch'],['领口','绱罗纹领口，前中留拉链开口。','检查领口回弹'])]:d.kind==='tee'||d.kind==='sweater'?[t(['Neckband','Join rib ends, quarter-mark and attach at neck.','Check neck stretch'],['领口','拼合罗纹，四等分对位后绱领。','检查领口回弹'])]:[t(['Hood','Join both layers. Match center back to neckline.','Check front overlap'],['装帽','双层帽合缝，后中点对准后领中','前中搭位待确认'])]),
+ ...(hasCord(d)?[t(['Drawcord','Reinforce eyelets. Thread cord and crimp both tips.','Fit to channel + 42 cm exposed'],['帽绳','加固鸡眼位，穿绳，压紧两端绳头','绳长按帽口通道加外露共 42 cm'])]:[]),
  d.kind==='tee'?t(['Hems','Turn and coverstitch both sleeves and the lower edge.','Even hem depth'],['下摆袖口','袖口与下摆折边绷缝。','核对折边宽度']):t(['Ribbing','Quarter-mark cuffs and hem, stretch evenly to sew.','Stretch and recovery'],['绱罗纹','袖口与下摆四等分，均匀拉伸车缝','确认弹性和回缩']),
+ ...(zipLabel(d)?[[zipLabel(d),opening(d)==='zip'?t('Install separating zip from neckline through the hem.','领口至下摆前中绱开尾拉链。'):t('Reinforce the lower stop at 40% of body length from high shoulder.','下止距肩颈高点为衣长的 40%，止口处加固。'),t('Check alignment and travel','检查对位及拉合')]]:[]),
  t(['Finishing','Press, verify measurements and bag by size.','Trim threads, check labels'],['整烫包装','复测成衣尺寸，按尺码折叠装袋','清理线头，核对标识'])]
 
 export function operations(d){
  const ops=topOperations(d)
  if(d.kind!=='pants')return ops
- return [ops[0],ops[1],
+ return [ops[0],ops[1],...contrastStep(d),
   t(['Legs','Match inseams and side seams. Allow '+fmt(d.seam)+' '+unit()+'.','Compare left and right'],['裤腿','对齐内外侧缝并车合，缝份 '+fmt(d.seam)+' '+unit(),'核对左右对称']),
   t(['Rise','Join front and back rises. Reinforce the crotch.','Check rise length'],['合裆','前后裆弧对齐车合，裆底加固。','复核前后浪']),
   t(['Waistband','Fold casing and insert elastic. Test the relaxed waist.','Stretch over hips'],['腰头','翻折腰头后穿入松紧带，调整至自然腰围。','确认拉伸可过臀']),

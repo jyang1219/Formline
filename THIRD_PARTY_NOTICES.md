@@ -23,3 +23,9 @@ The exact versions and dependency tree are recorded in [package-lock.json](packa
 ## Illustrations and references
 
 The six WebP images under `src/art/` are AI-generated garment and fabric illustrations. The garment previews in `docs/` were rendered from the included Formline templates. [Nike's US unisex size guide](https://www.nike.com/size-fit/gender-neutral-clothing-mens-based-alpha/) is the reference for the default body ranges. Measurements and ease vary by brand.
+
+## Optional on-device image model
+
+When requested, the browser downloads [Diffusers.js](https://github.com/huggingface/diffusers.js) by Hugging Face and [Bonsai Image](https://huggingface.co/prism-ml/bonsai-image-ternary-4B-mlx-2bit) by Prism ML directly from jsDelivr and Hugging Face. Both are offered under Apache 2.0. Bonsai Image builds on FLUX.2 [klein] 4B by Black Forest Labs and Qwen3-4B by Alibaba Cloud. Model weights are separate from this repository and its hosted build.
+
+The front and back texture sheets under `src/art/atlas` are AI-generated illustrations.

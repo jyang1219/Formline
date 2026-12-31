@@ -211,7 +211,19 @@ export function wrinkleSurface(spec,source){
   const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2]
   return sqrt(x*x+y*y+z*z)
  }
- function style(d,next){
+ function style(d,next,printed){
+  if(printed&&!g.attributes.chestPanel){
+   // Mark only the front panel, including its subdivision vertices.
+   // The pocket, sleeves, back and hood can overlap it in rest space.
+   const mask=new Float32Array(size)
+   for(const row of spec.torso)for(let j=0;j<=8;j++){
+    if(row[j]>=0)mask[row[j]]=1
+   }
+   source.setAttribute('chestPanel',new BufferAttribute(mask,1))
+   g.setAttribute('chestPanel',new BufferAttribute(new Float32Array(count),1))
+   interpolate('chestPanel')
+  }
+  if(g.attributes.tailoring&&g.userData.detailed)interpolate('tailoring')
   if(next){
    interpolate('flatPos')
    if(g.attributes.sewing)interpolate('sewing')

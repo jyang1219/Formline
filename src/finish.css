@@ -32,3 +32,8 @@
 .fabric-empty{padding-block:12px;display:grid;gap:10px;font-size:13px}
 .fabric-empty button{color:var(--hot)}
 .materialInfo .dye-picker{margin-top:12px}
+
+.secondary-dye{position:relative;display:flex;align-items:center;gap:7px;border:1px solid #dedede;border-radius:8px;padding:0 10px;height:36px;font-size:12px;background:white}
+.secondary-dye span{width:16px;height:16px;box-shadow:inset 0 0 0 1px #0002;border-radius:50%}
+.secondary-dye input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.secondary-dye:focus-within{outline:2px solid var(--accent);outline-offset:2px}

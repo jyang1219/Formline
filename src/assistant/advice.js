@@ -1,7 +1,7 @@
 import {colorName} from '../colorway.js'
 import {fmt,signed,t,unit} from '../i18n.js'
 import {
- allSizes,bomRows,colors,cost,detectKind,fabrics,forSize,gradeWarnings,
+ allSizes,bomRows,contrastLabel,quoteNote,colors,cost,detectKind,fabrics,forSize,gradeWarnings,
  measureBounds,measuresFor,recommend,recommendPants,sizeValue
 } from '../model.js'
 import {fieldIn} from './measure.js'
@@ -51,14 +51,15 @@ function costAnswer(s,d,size){
  const qty=m?Number(m[1]):d.qty
  if(!Number.isInteger(qty)||qty<1||qty>9999)return answer(t('Choose a quantity between 1 and 9,999.','数量请填 1 至 9,999。'))
  const design={...forSize(d,size),qty},price=cost(design),amount=bomRows(design)[1][2]
+ const fabric=contrastLabel(d)?t('gross fabric across both colors','主布及拼色布合计'):t('main fabric','主布')
  if(/how much (?:fabric|material)|usage|yardage|yards?|met(?:er|re)s?|用量|用布|布料用多少|多少布|多少[码米]布/.test(s)&&!/cost|price|成本|价格/.test(s)){
   const total=(parseFloat(amount)*qty).toFixed(3)+' kg'
-  return answer(t('US '+size+' uses about '+amount+' of main fabric per piece, or '+total+' for '+qty+'. Check fabric width and marker layout to estimate length.','US '+size+' 码每件主布约 '+amount+'，'+qty+' 件共约 '+total+'。换算米数还要确认门幅和排料。'),[estimate(),pack()])
+  return answer(t('US '+size+' uses about '+amount+' of '+fabric+' per piece, or '+total+' for '+qty+'. Check fabric width and marker layout to estimate length.','US '+size+' 码每件'+fabric+'约 '+amount+'，'+qty+' 件共约 '+total+'。换算米数还要确认门幅和排料。'),[estimate(),pack()])
  }
  return answer(t(
-  'US '+size+' · '+money(price)+' per piece, '+money(price*qty)+' for '+qty+'. Main fabric per piece is about '+amount+'. These are CNY estimates for one size.',
-  '按 US '+size+' 码估算，每件 '+money(price)+'，'+qty+' 件合计 '+money(price*qty)+'。每件主布约 '+amount+'，价格按人民币估算。'
- )+(d.kind==='hoodie'?t(' The drawcord kit is priced separately.','帽绳套件另询价。'):''),[pack(),t('How do I export?','怎么导出？')])
+  'US '+size+' · '+money(price)+' per piece, '+money(price*qty)+' for '+qty+'. Each piece uses about '+amount+' of '+fabric+'. These are CNY estimates for one size.',
+  '按 US '+size+' 码估算，每件 '+money(price)+'，'+qty+' 件合计 '+money(price*qty)+'。每件'+fabric+'约 '+amount+'，价格按人民币估算。'
+ )+quoteNote(d),[pack(),t('How do I export?','怎么导出？')])
 }
 
 // An explicit body measurement is used only for this question. It should
