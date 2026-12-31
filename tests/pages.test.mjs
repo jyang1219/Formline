@@ -40,3 +40,30 @@ test('Studio links start in a real product view with the requested grade',()=>{
  assert.equal(tryOn('#studio/hoodie').size,'M')
  for(const hash of ['#studio','x#studio/tee','#studio/pants/4XL','#studio/__proto__','#studio/tee/XS/1'])assert.equal(tryOn(hash),null)
 })
+
+test('Browsing the hoodie set has a stable public link and cannot create a project',async()=>{
+ const {publicPage,publicPath}=await import('../src/routes.js')
+ for(const [name,id] of [['home',0],['projects',-1],['materials',-2],['lookbook/hoodie',-3]]){
+  assert.equal(publicPage('#'+name),id)
+  assert.equal(publicPath(id),name)
+  assert.equal(tryOn('#'+name),null)
+ }
+ for(const hash of ['#lookbook/hoodie/L','#lookbook/other','#lookbook','#unknown',''])assert.equal(publicPage(hash),0)
+})
+
+test('All six individual sample views are shipped as full-resolution WebP images',async()=>{
+ const {readdir}=await import('node:fs/promises')
+ const dir=new URL('../dist/client/assets/',import.meta.url)
+ const assets=await readdir(dir)
+ for(const subject of ['flat','worn'])for(const angle of ['front','side','back']){
+  const name=subject+'-'+angle
+  const file=assets.find(s=>s.startsWith(name+'-')&&s.endsWith('.webp'))
+  assert.ok(file,name)
+  const b=await readFile(new URL(file,dir))
+  assert.equal(b.toString('ascii',8,12),'WEBP')
+  const offset=b.indexOf(Buffer.from([0x9d,0x01,0x2a]))
+  assert.ok(offset>0)
+  assert.equal(b.readUInt16LE(offset+3),1122)
+  assert.equal(b.readUInt16LE(offset+5),1402)
+ }
+})

@@ -13,6 +13,8 @@ Formline is a browser-based garment design workspace. It takes a design brief th
 
 ### [Black oversized hoodie · 400 GSM](https://jyang1219.github.io/Formline/#try/hoodie/M)
 
+The [hoodie lookbook](https://jyang1219.github.io/Formline/#lookbook/hoodie) pairs smooth flat lays with on-model views from the front, side and back. These six AI images show the original US M design. Switch to **Live 3D** to compare the simulated garment, then choose **Edit fit** to open the workspace. Opening the lookbook from Fitting or Studio keeps your current project for the live comparison. The reference images stay separate from the factory pack.
+
 Start on the US M form with a 124 cm garment chest. Use **Chest**, **Shoulder**, **Sleeve**, **Length** or **Hem** to adjust the cut. Switch sizes on the same form and return to see your edits. The measurement menu also controls the hood, cuff, pocket and ribbing.
 
 The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses sewn panels from the graded pattern. Fitting uses a body-constrained cloth simulation with shaped guides for the hood, sleeves and hems. Open **Live 3D** for the [fabric and fit references](docs/calibration.md). The 400 g/m² cotton terry uses supplier stretch figures and drape measurements from a similar 389 g/m² swatch. Confirm drape, fit and trim placement with a sewn sample. The drawcord kit needs a separate quote.

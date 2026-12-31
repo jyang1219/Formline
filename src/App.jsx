@@ -3,7 +3,7 @@ import {IconSparkles,IconWorld,IconChevronDown,IconArrowRight,IconArrowLeft,Icon
 import {Brand,Modal,IB} from './kit'
 import {Home,Library,Plans,Materials} from './Collection'
 import {deferred} from './Deferred'
-import {tryOn} from './routes.js'
+import {tryOn,publicPage,publicPath} from './routes.js'
 import {storeKey,storedProjects,mergedProjects} from './projectStore.js'
 import {projectFile,readProject} from './projectFile.js'
 import {CloudButton,CloudDialog} from './CloudUI.jsx'
@@ -15,6 +15,7 @@ import {t,lang,unit,setLanguage,setUnit} from './i18n'
 const canSync=location.origin==='https://jyang1219.github.io'
 const Assistant=deferred(()=>import('./assistant/Assistant.jsx'),'Assistant')
 const Editor=deferred(()=>import('./Editor.jsx'),'Editor')
+const Lookbook=deferred(()=>import('./Lookbook.jsx'),'Lookbook')
 const Fitting=deferred(()=>import('./Look.jsx'),'Fitting')
 const Photo=deferred(()=>import('./Look.jsx'),'Photo')
 const Production=deferred(()=>import('./Production.jsx'),'Production')
@@ -48,7 +49,7 @@ export function App(){
  },[])
  const [saved,setSaved]=useState(records)
  const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||tryOn(location.hash))
- const [page,view]=useState(()=>d?step(parse()[1],d):({projects:-1,materials:-2}[parse()[0]]||0))
+ const [page,view]=useState(()=>d?step(parse()[1],d):publicPage(location.hash))
  const [modal,pop]=useState(''),[msg,say]=useState(''),[title,rename]=useState(''),[ok,flag]=useState(true)
  const [chosenSize,chooseSize]=useState(null)
  const [draft,type]=useState(sample),[ref,attach]=useState(''),[gen,bump]=useState(0)
@@ -147,13 +148,13 @@ export function App(){
  },[d])
  useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)||tryOn(location.hash)
   pop('');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
-  else view(id==='projects'?-1:id==='materials'?-2:0)
+  else view(publicPage(location.hash))
  };window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back)},[saved])
- useEffect(()=>{document.title=page>0?stages[page-1]+' · '+d.name+' — Formline':t('Formline · From idea to garment','Formline · 从灵感到成衣');window.scrollTo(0,0)},[page,d?.name,lang()])
+ useEffect(()=>{document.title=page>0?stages[page-1]+' · '+d.name+' — Formline':page===-3?t('Oversized Hoodie · FT–400 — Formline','宽松落肩连帽卫衣 · FT–400 — Formline'):t('Formline · From idea to garment','Formline · 从灵感到成衣');window.scrollTo(0,0)},[page,d?.name,lang()])
  function go(n,project=d){
   pop('')
   if(n>0&&!project)return
-  const hash=n>0?project.id+'/'+n:n===-1?'projects':n===-2?'materials':'home'
+  const hash=n>0?project.id+'/'+n:publicPath(n)
   if(location.hash!=='#'+hash){
    try{history.pushState(null,'','#'+hash)}catch{ /* file viewer with restricted history */ }
   }
@@ -207,11 +208,11 @@ export function App(){
    toast(copy?t('Copy opened. The original is unchanged.','已打开副本，原项目已保留。'):t('Project imported as a new copy.','已导入为独立项目。'))
   }catch(error){toast(error.message)}
  }
- const shared={d,cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ const shared={d,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
  const assistantLabel=t('Ask Formline','问问 Formline')
- const launcher=<button type="button" className={'agent-launch'+(inApp?' in-panel':' floating')} title={assistantLabel+' · ⌘ / Ctrl K'} aria-label={assistantLabel} aria-haspopup="dialog" aria-expanded={assistantOpen} onClick={toggleAssistant}><IconSparkles size={19}/><span>{assistantLabel}</span></button>
+ const launcher=<button type="button" className={'agent-launch'+(inApp||page===-3?' in-panel':' floating')} title={assistantLabel+' · ⌘ / Ctrl K'} aria-label={assistantLabel} aria-haspopup="dialog" aria-expanded={assistantOpen} onClick={toggleAssistant}><IconSparkles size={19}/><span>{assistantLabel}</span></button>
  return <>
  <header className={inApp?'head in':'head homehead'}>
   <div className="headstart"><Brand home={()=>go(0)} compact={inApp}/>
@@ -229,10 +230,11 @@ export function App(){
     <>{cloud&&<CloudButton cloud={cloud} open={openCloud}/>}<button className="guide" onClick={()=>pop('guide')} title={t('Workflow guide','流程指南')}><IconBook2 size={19}/><span>{t('Guide','流程指南')}</span></button><button className="btn dark new" aria-label={t("New project","新建项目")} onClick={fresh}><IconPlus size={17}/><span>{t('New project','新建项目')}</span></button></>}
   </div>
  </header>
- {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id),item.id,null);if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
+ {inApp?<main className={'workspace stage'+page} key={d.id+'-'+d.kind+'-'+page}><Screen {...shared}/></main>:page===-3?<Lookbook go={go} launcher={launcher}/>:page===0?<Home chosenSize={chosenSize} chooseSize={chooseSize} key={gen} {...shared} text={draft} type={type} reference={ref} attach={attach}/>:<Library {...shared} materials={page===-2} remove={item=>{store(saved.filter(x=>x.id!==item.id),item.id,null);if(item.id===d?.id)set(null);toast(t('Project removed','已移除项目'))}}/>}
  {inApp&&<div className="footer"><button onClick={()=>go(-1)}><IconFolder size={15}/>{d.code}</button><span>{page} / 6　{stages[page-1]}</span><div/>{cloud?.active&&ok?<button className="footer-cloud" onClick={openCloud}>{cloud.error?t('Cloud sync needs attention','云同步需要处理'):cloud.state==='synced'?t('Synced to cloud','已同步到云端'):t('Cloud sync pending','等待同步')}</button>:<span className={!ok?'issue':''}>{ok?<IconCheck size={14}/>:null}{ok?t('Saved in this browser','已保存在此浏览器'):t('Storage full. Session only.','存储空间不足，仅本次有效')}</span>}<button onClick={()=>pop('guide')}><IconBook2 size={14}/> {t("Guide","流程指南")}</button></div>}
- {!inApp&&!assistantOpen&&!modal&&launcher}
+ {!inApp&&page!==-3&&!assistantOpen&&!modal&&launcher}
  {assistantLoaded&&<Assistant active={assistantOpen&&!modal} close={()=>showAssistant(false)} d={inApp?d:null} page={page} stages={stages} go={go} home={{size:chosenSize,reference:page===0?ref:''}} exportPack={()=>{if(page!==6)go(6,d);pop('export')}}/>}
+ {modal==='lookbook'&&inApp&&d.kind==='hoodie'&&<Lookbook project={d} close={close} go={go}/>}
  {modal==='cloud'&&cloud&&<CloudDialog cloud={cloud} close={()=>{syncRef.current?.clearConflicts();close()}}/>}
  {modal==='guide'&&<Modal title={t('From idea to sample','从灵感到打样')} close={close} cls="guidebox"><p className="muted">{t('Develop a garment in six steps.','从款式设计到打样交付。')}</p><div>{stages.map((k,i)=>{const Icon=guideIcons[i];return <button key={k} onClick={()=>go(i+1,inApp?d:create(draft.trim()||sample,ref,chosenSize))}><Icon size={22}/><div><b>0{i+1}　{k}</b><p>{guides[i]}</p></div><IconArrowRight size={16}/></button>})}</div><p className="guidefoot">{t('Studio renders your 3D design. Hoodies also offer reference images. Check a physical sample before production. Projects save locally. Open Projects on the public site to enable automatic cloud sync or download an editable copy.','摄影棚根据当前 3D 款式出图，连帽卫衣还可选择参考图。投产前请先打样核对。项目默认保存在当前浏览器。可在公开网站的「我的项目」开启自动云同步或下载可编辑的副本。')}</p></Modal>}
  {modal==='rename'&&<Modal close={close} title={t('Project settings','项目设置')}><form onSubmit={e=>{e.preventDefault();if(!title.trim())return;update({name:title.trim()});close()}}>

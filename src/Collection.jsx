@@ -10,6 +10,8 @@ import {referenceFile} from './media'
 import {fabrics,colors,sample,option,parseBrief,bomRows,allSizes,forSize,styleName,fabricBrief,stylesFor,detectKind,kinds,kindName} from './model'
 import {t,lang,unit,fmt} from './i18n'
 import hero from './art/hero.webp'
+import hoodieFlat from './art/ft400/flat-front.webp'
+import hoodieWorn from './art/ft400/worn-front.webp'
 import './collection.css'
 
 const ProductPicture=deferred(()=>import('./ProductPicture.jsx'),'ProductPicture',true)
@@ -65,6 +67,16 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
      </div>
     </div>
     <div className="prompts">{kinds.map(kind=><button key={kind} aria-pressed={detectKind(text)===kind} className={detectKind(text)===kind?'current':''} onClick={()=>pick(kind)}>{kindName(kind)}</button>)}<button className="direct-fit" onClick={()=>launch(4)}>{t('Try in 3D','3D 试穿')}<IconArrowUpRight size={14}/></button></div>
+    <a className="home-lookbook" href="#lookbook/hoodie">
+     <span className="home-lookbook-pair">
+      <img src={hoodieFlat} alt="" width="48" height="60" decoding="async"/>
+      <img src={hoodieWorn} alt="" width="48" height="60" decoding="async"/>
+     </span>
+     <span>
+      <strong>{t('Hoodie lookbook','卫衣图册')}<IconArrowUpRight size={16} aria-hidden="true"/></strong>
+      <small><span>400 GSM · </span>{t('Flat lay, on model & live 3D','平铺、模特上身与实时 3D')}</small>
+     </span>
+    </a>
    </div>
    <div className="heronote">
     <button className="pin" aria-expanded={detail} aria-label={t('View embroidery detail','查看胸前刺绣')} onClick={()=>setDetail(!detail)}>{detail?<IconX/>:<IconPlus/>}</button>

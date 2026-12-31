@@ -129,6 +129,21 @@
 .lg-fitting .lg-heading{margin-bottom:10px;gap:10px}
 .lg-fitting .lg-guide{font-size:12px;color:#494a4f;gap:5px;font-weight:550;min-height:26px}
 .lg-fitting .lg-guide:hover{color:var(--hot)}
+.lg-garment .lg-heading{flex-wrap:wrap;row-gap:7px}
+.lg-garment .lg-guide{margin-left:auto}
+.lg-root .lg-sample{
+  width:100%;min-height:36px;padding:4px 7px 4px 5px;gap:8px;
+  border-radius:7px;background:#f5f3f1;font-size:12px;font-weight:550;
+  color:#43413f;letter-spacing:-.01em;text-align:left;
+}
+.lg-sample span{display:flex;gap:2px}
+.lg-sample img{display:block;width:22px;height:28px;border-radius:3px;object-fit:cover}
+.lg-sample svg{margin-left:auto;color:#786e66}
+.lg-sample:hover,.lg-sample:hover svg{background:#f9ece6;color:var(--hot)}
+.lg-studio .lg-sample{margin-top:13px}
+@media(min-width:465px) and (max-width:639px){
+  .lg-fitting .lg-sample{width:auto;margin-left:5px}
+}
 .lg-fitting .lg-sizes{margin-bottom:13px;gap:5px}
 .lg-fitting .lg-sizes button{
   position:relative;font-size:12px;height:33px;min-width:0;border-radius:6px;

@@ -15,6 +15,8 @@ import {SizeGuide} from './SizeGuide.jsx'
 import {saveFile} from './media.js'
 import {allSizes, colors, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize, measuresFor} from './model.js'
 import {t, unit, fmt, fromDisplay, signed} from './i18n.js'
+import flatFront from './art/ft400/flat-front.webp'
+import wornFront from './art/ft400/worn-front.webp'
 import './look.css'
 
 function Shot({d,view,...props}) {
@@ -22,6 +24,15 @@ function Shot({d,view,...props}) {
   return reference?<Picture color={d.color} view={view} {...props}/>:<ProductPicture d={d} view={view} {...props}/>
 }
 const small = {size: 17, stroke: 1.7, 'aria-hidden': true}
+
+function SampleViews({openLookbook}){
+  return <button type="button" className="lg-sample" aria-haspopup="dialog" onClick={openLookbook}
+    title={t('Compare the black 400 GSM sample flat and on a model. Sample images stay the same as you edit.','查看黑色 400 克卫衣平铺与模特上身效果。美码 M 样衣图不随编辑变化。')}>
+    <span aria-hidden="true"><img src={flatFront} alt=""/><img src={wornFront} alt=""/></span>
+    {t('US M sample lookbook','美码 M 样衣 · 平铺与上身')}
+    <IconChevronRight {...small}/>
+  </button>
+}
 
 function Tool({label, action, children, disabled = false, className = ''}){
   return <button type="button" className={'lg-tool '+className} title={label}
@@ -169,7 +180,7 @@ function range(size,lower=false) {
   return fmt(min)+'–'+fmt(max)+' '+unit()
 }
 
-export function Fitting({d,update,setSize,go,toast,switchKind}){
+export function Fitting({d,update,setSize,go,toast,switchKind,openLookbook}){
   const lower=d.kind==='pants'
   const [active,setActive]=useState(lower?'hip':'chest')
   const [guide,showGuide]=useState(false)
@@ -195,6 +206,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind}){
         <div className="lg-heading">
           <GarmentChoice d={d} switchKind={switchKind}/>
           <button className="lg-guide" aria-haspopup="dialog" onClick={()=>showGuide(true)}><IconRulerMeasure {...small}/>{t('Size guide','尺码表')}</button>
+          {d.kind==='hoodie'&&<SampleViews openLookbook={openLookbook}/>}
         </div>
         <div className="lg-choice lg-sizes" role="group" aria-label={t('US size','美版尺码')}>
           {allSizes.map(s=><button type="button" key={s} onClick={()=>setSize(s)} aria-pressed={size===s}
@@ -247,7 +259,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind}){
   </div>
 }
 
-export function Photo({d,update,toast}){
+export function Photo({d,update,toast,openLookbook}){
   const [preparing,setPreparing]=useState(false)
   const [image,setImage]=useState(null),[attempt,tryAgain]=useState(0)
   const {reference,view,ratio,angles,product}=studioSettings(d)
@@ -311,6 +323,7 @@ export function Photo({d,update,toast}){
             {reference?<p>{t('Preset image. Fit edits are excluded.','预置样图，不反映尺寸及工艺调整。')}</p>:<p>US {d.size} · {d.weight} g/m²</p>}
           </div>
         </div>
+        {d.kind==='hoodie'&&<SampleViews openLookbook={openLookbook}/>}
       </section>
       <section>
         <div className="lg-heading"><h2>{t('Aspect ratio','画幅')}</h2><small>{zoom>100?t('Crop ','裁切 ')+zoom+'%':reference?t('Center crop','居中裁切'):t('Fit to frame','完整入画')}</small></div>

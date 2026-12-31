@@ -57,7 +57,7 @@ function FabricReference({d}){
  </section>
 }
 
-export function LiveFit({d,field,selectField,layout,changeLayout,compare=false}){
+export function LiveFit({d,field,selectField,layout,changeLayout,compare=false,previewAngle}){
  const measures=measuresFor(d)
  if(!measures[field])field=d.kind==='pants'?'hip':'chest'
  const marker=useRef(null),last=useRef(null)
@@ -91,7 +91,14 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false})
   return ()=>clearTimeout(timer)
  },[field,d.dims[field],d.size,compare])
  const chooseMode=v=>{setMode(v);control('tool',v)}
- const reset=()=>{chooseMode('rotate');control('reset')}
+ const reset=()=>{
+  chooseMode('rotate');control('reset')
+  if(previewAngle){
+   turn(previewAngle)
+   control('angle',{front:0,side:Math.PI/2,back:Math.PI}[previewAngle])
+  }
+ }
+ useLayoutEffect(()=>{if(previewAngle)reset()},[previewAngle,d.kind])
  const views={front:t('Front','正面'),angle:t('Angle','斜侧'),side:t('Side','侧面'),back:t('Back','背面')}
  const grabLabel=t('Pull fabric','拖拽布料'),turnLabel=t('Rotate form','旋转人台')
  const panLabel=t('Pan view','平移视图')

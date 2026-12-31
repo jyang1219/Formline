@@ -8,3 +8,12 @@ export function tryOn(hash){
  const d=create(stylesFor(kind)[0].text,'',size)
  return prefix==='studio'?{...d,stage:5,photo:4,studioMode:'3d'}:{...d,stage:4}
 }
+
+// Opening the collection never creates a project. Only "Edit fit" clones
+// the US M sample, grading the clothes on the same form used for preview.
+const destinations=['home','projects','materials','lookbook/hoodie']
+export const publicPath=page=>destinations[-page]||'home'
+export function publicPage(hash){
+ const index=destinations.indexOf(hash.slice(1))
+ return index>0?-index:0
+}
