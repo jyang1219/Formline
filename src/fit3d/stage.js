@@ -218,9 +218,12 @@ export function mountStage(host,d,respond){
    // width edit should never restart gravity on the whole sweatshirt.
    outfit.style(next,spec)
    dirty=true;request()
-  }else if(previous.color!==next.color||previous.embroidery!==next.embroidery||previous.pocket!==next.pocket){
+  }else if(previous.embroidery!==next.embroidery||previous.pocket!==next.pocket){
    outfit.style(next)
    dirty=true;request()
+  }else if(previous.color!==next.color||previous.colorHex!==next.colorHex){
+   outfit.recolor(next)
+   request()
   }
  }
  const ray=new T.Raycaster()

@@ -31,13 +31,6 @@ export function variantBlocks(kind,fallback){
  return blocks[kind]?.map(([en,zh,s,q,dims],i)=>({title:t(en,zh),text:t(s,q),dims,desc:t(['Relaxed fit','Classic fit','Statement fit'][i],['宽松','经典','廓形'][i])}))||fallback
 }
 export const defaultMat={tee:4,sweater:5,pants:6}
-export function newFabrics(){
- return [
- {name:t('Cotton jersey','纯棉平纹针织'),composition:t('100% cotton','100% 棉'),weight:190,code:'JS-190',price:48,feel:t('Light · Supple','轻薄 · 柔软'),desc:t('Fine jersey with gentle stretch and a soft drape for everyday tees.','手感柔软，轻微横向弹性，适合日常短袖。')},
- {name:t('Merino blend','羊毛混纺针织'),composition:t('60% merino, 40% acrylic','60% 美利奴羊毛 40% 腈纶'),weight:330,code:'MK-330',price:138,feel:t('Lofty · Elastic','蓬松 · 有弹性'),desc:t('A soft knit with a pronounced stitch for cozy pullovers.','针脚清晰，蓬松回弹，适合套头毛衣。')},
- {name:t('Stretch twill','弹力斜纹布'),composition:t('97% cotton, 3% elastane','97% 棉 3% 氨纶'),weight:280,code:'TW-280',price:59,feel:t('Firm · Flexible','挺括 · 微弹'),desc:t('A diagonal weave that holds a trouser crease with room for movement.','清晰斜纹，挺括微弹，适合长裤。')}
- ]
-}
 export function measurementSets(m){
  const neck=[t('Neck width','领宽'),14,28,t('Inside neck, flat','领口内侧平量'),.5,.5]
  const common={length:m.length,chest:m.chest,hem:m.hem,shoulder:m.shoulder,neck}

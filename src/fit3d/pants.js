@@ -1,3 +1,4 @@
+import {fabricBase} from '../fabricLibrary.js'
 import {fabricResponse} from './calibration.js'
 import {bodyProfile} from './body.js'
 import {oval,hipLevel} from './lower.js'
@@ -62,7 +63,7 @@ export function pantsSpec(d,form){
  // Stretch of the elastic flattens its gathers. A larger relaxed waist
  // shows more gathering even while the garment still hugs the mannequin.
  const fullness=smooth((m.waist-profile.waist+4)/12)
- const yieldFactor=[.88,.96,.83,.91,1.11,1.16,1][d.mat]??1
+ const yieldFactor=[.88,.96,.83,.91,1.11,1.16,1][fabricBase(d.mat)]
  const response=fabricResponse(d)
  const material=max(.64,min(1.36,(1-(d.weight-300)/670)*yieldFactor*(.45+.55*response.softness)))
  const hipEase=smooth((m.hip-profile.hip+2)/18)

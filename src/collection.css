@@ -125,9 +125,6 @@
 .direction:hover{box-shadow:0 0 0 1px #989898}
 .direction.chosen{box-shadow:0 0 0 2px var(--accent),0 6px 18px #4f270813}
 .dirpic{position:relative;height:clamp(230px,calc(100dvh - 524px),455px);background:#c8c3c0}
-.dirpic .picture{background:#cbc6c3}
-.dirpic .picture img{object-fit:contain;transition:transform .22s}
-.direction:hover img{transform:scale(1.01)}
 .ptag,.selectedcheck{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:15px;font-size:12px;line-height:1;border-radius:16px;font-weight:580}
 .ptag{left:14px;padding:7px 11px;background:#ffffffec}
 .selectedcheck{right:14px;background:var(--accent);color:white;width:27px;height:27px}
@@ -213,7 +210,6 @@
  .sizeChoices{order:3;width:100%;gap:4px}
  .sizeChoices button{font-size:12px;height:38px}
  .direction{display:grid;grid-template-columns:35% minmax(0,1fr);align-items:stretch}.dirpic{height:auto;min-height:146px}
- .dirpic .picture{position:absolute;inset:0}
  .dirdata{padding:12px;justify-content:center}.dirdata h3{font-size:16px}.dirdata p{margin-bottom:8px}
  .ptag{display:none}.reading{gap:4px;font-size:11px;padding-top:8px;margin-top:0}.reading b{font-size:12px}.reading small{font-size:10px}.selectedcheck{top:6px;right:6px;width:21px;height:21px}
  .dirfoot{align-items:flex-end}.dirfoot span{font-size:11px}
@@ -256,9 +252,103 @@
 .lg-garment .garment-choice:after{content:"US";font-size:11px;font-weight:600;letter-spacing:.06em;color:#757679;position:absolute;left:calc(100% + 8px)}
 .prompts button.current{color:#242424;background:#fff;border-color:#bcb7b2}
 @media(max-width:620px){.planshead h1{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px}.planshead .seg{flex:none}.garment-choice select{font-size:12px;padding:4px 24px 4px 8px}}
-.dirpic .model-render,.fabricStage.onGarment .model-render{background:linear-gradient(to bottom,#efedeb,#dfdddb)}
+.fabricStage.onGarment .model-render{background:linear-gradient(to bottom,#efedeb,#dfdddb)}
 @media(max-width:390px){.prompts{gap:5px}.prompts button{padding-inline:8px}}
 
 .prompts button.direct-fit{display:inline-flex;align-items:center;gap:3px;background:#282724;color:white;font-weight:550;white-space:nowrap}
 .prompts button.direct-fit:hover{background:#10100f}
 @media(max-width:410px){.prompts button.direct-fit{padding-inline:8px}.direct-fit svg{display:none}}
+
+/* Design stays in the same project when switching from flat lays to live fit. */
+.plansbody{padding-top:clamp(14px,2.6vh,32px)}
+.planshead .plan-steps .selected{background:var(--ink);color:white}
+.plans .briefbar{margin:14px 0}
+.plans .sampleSizes{margin:0 0 12px}
+.plans .finish-bar{margin-bottom:18px}
+.plans .flat-face{flex:none;margin-left:auto}
+.plans .flat-face button{font-size:13px;height:30px}
+.plans .direction .dirpic,.mini-designs button,.picture.flat-thumb{background:#efeeec}
+.picture.flat-thumb{display:grid;place-items:center;padding:8px}
+.plans .direction .dirpic{padding:30px 12px 10px;height:clamp(228px,calc(100dvh - 535px),455px)}
+.direction .dirdata h3{gap:6px;flex-wrap:wrap;font-size:clamp(15px,1.4vw,18px)}
+.direction .dirdata h3 span{font-size:12px}
+.plans .dirfoot{margin-top:17px}
+.plan-preview{display:grid;grid-template-columns:minmax(0,1fr) minmax(294px,28%);gap:18px}
+.plan-live{position:relative;isolation:isolate;min-height:clamp(391px,calc(100dvh - 380px),760px);border-radius:15px;overflow:hidden;background:#efeeec}
+.plan-details{min-width:0;display:flex;flex-direction:column;padding:16px;border-radius:15px;border:1px solid var(--line);background:white;gap:16px}
+.mini-designs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.mini-designs button{position:relative;min-width:0;overflow:hidden;border-radius:9px;height:clamp(75px,10vh,115px);padding:12px 5px 2px}
+.mini-designs button span{position:absolute;top:4px;left:7px;font-size:11px;font-weight:620}
+.mini-designs button[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}
+.mini-designs button:hover:not([aria-pressed=true]){box-shadow:0 0 0 1px #999}
+.plan-details .dirdata{padding:0;flex:0}
+.plan-details .dirdata h3{font-size:16px}
+.quick-fit{border-top:1px solid var(--line);padding-top:13px;display:grid;gap:8px}
+.quick-fit>label{font-size:12px;color:#666}
+.quick-fit>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.quick-fit select{min-width:0;flex:1;border:1px solid #ddd;background:white;border-radius:7px;height:34px;padding:0 7px;font-size:13px}
+.plan-details>.btn{margin-top:auto}
+.fabricChoices .fabric-results{grid-column:1/-1}
+.fabricChoices .fabric-filter{margin-top:4px}
+.fabricChoices .fabric-filter svg{margin:0;color:#707070}
+@media(min-width:761px) and (max-width:1020px){
+ .plansbody{width:95%}
+ .plans .finish-bar{column-gap:12px}
+ .plans .finish-bar .fabric-menu{width:220px}
+ .plans .dye-picker{flex-wrap:nowrap;gap:10px}
+ .plans .dye-swatches{flex:1;max-width:303px}
+ .plans .dye-swatches button{max-width:5.5cqi}
+ .plans .ptag,.plans .selectedcheck{top:8px}
+ .plans .finish-bar .dye-picker{flex-basis:320px}
+ .plans .flat-face button{padding:0 9px}
+ .plans .dirdata{padding:12px}
+ .plans .dirdata h3{font-size:15px}
+ .plans .reading b{font-size:12px}
+ .plans .direction .dirpic{padding:37px 8px 9px}
+}
+@media(max-width:760px){
+ .plans .planshead{display:flex;gap:10px;flex-wrap:wrap}
+ .plans .planshead h1{font-size:20px}
+ .plans .planshead .seg button{height:29px;font-size:12px;padding-inline:10px}
+ .plans .finish-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 8px;margin-bottom:14px}
+ .plans .finish-bar .fabric-menu{grid-column:1;width:100%;font-size:12px;padding:0 7px;gap:3px}
+ .plans .finish-bar .fabric-menu:only-child,.plans .finish-bar:not(:has(.flat-face)) .fabric-menu{grid-column:1/-1}
+ .plans .finish-bar .dye-picker{grid-column:1/-1;grid-row:2}
+ .plans .flat-face{grid-row:1;grid-column:2}
+ .plans .flat-face button{font-size:12px;height:29px;padding:0 10px}
+ .plans .briefbar{margin:10px 0;padding:8px 11px;font-size:13px}
+ .plans .direction{grid-template-columns:40% minmax(0,1fr)}
+ .plans .direction .dirpic{min-height:142px;position:relative;height:auto;padding:0}
+ .plans .direction .dirpic>svg{position:absolute;inset:0;padding:24px 4px 5px}
+ .plans .dirdata h3{font-size:15px}
+ .plans .dirdata{padding:10px}
+ .plans .dirdata p{font-size:12px;margin:5px 0 8px}
+ .plans .reading{padding-top:8px}
+ .plans .reading b{font-size:12px}
+ .plans .ptag,.plans .selectedcheck{top:7px}
+ .plans .ptag{display:inline-flex;font-size:10px;left:6px;padding:5px 7px}
+ .plans .selectedcheck{width:19px;height:19px;right:6px}
+ .plans .selectedcheck svg{width:13px}
+ .plan-preview{grid-template-columns:minmax(0,1fr);gap:12px}
+ .plan-live{min-height:clamp(326px,51dvh,510px)}
+ .plan-details{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .plan-details .dirdata{padding:3px 0}
+ .plan-details .mini-designs button{height:76px}
+ .fabricChoices .fabric-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:auto;max-height:216px;padding:1px}
+ .fabricChoices .fabric-filter{margin:4px 0}
+ .fabricChoices .fabric-filter label{flex-basis:140px}
+}
+@media(max-width:445px){
+ .plans .dye-picker{gap:8px;justify-content:space-between;flex-wrap:nowrap}
+ .plans .dye-picker .dye-swatches{max-width:calc(100% - 122px)}
+ .plans .dye-swatches button:nth-child(n+8){display:none}
+ .plans .dye-swatches button{max-width:6vw}
+ .plans .dye-custom{gap:4px}
+ .plans .dye-custom label:first-child{width:29px}
+ .plans .dye-custom>span{width:10px;height:10px}
+ .plans .dirdata h3 span{font-size:11px}
+ .plans .reading small{display:block;font-size:9px}
+ .plans .reading b{font-size:12px}
+ .plans .reading{gap:1px;font-size:11px}
+ .plans .dirdata{padding:9px 8px}
+}

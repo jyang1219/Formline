@@ -1,7 +1,8 @@
+import {colorName} from './colorway.js'
 // Print and preview use exactly the same A4 canvas, including warning labels.
 import { jsPDF } from 'jspdf'
 import { strToU8, zipSync } from 'fflate'
-import { colors, fabrics, sizeRows, bomRows, operations, cost, forSize } from './model.js'
+import { fabrics, sizeRows, bomRows, operations, cost, forSize } from './model.js'
 import { t, lang, unit, fmt } from './i18n.js'
 import { dxf, drawPattern } from './geometry.js'
 import { studioJpeg } from './studioImage.js'
@@ -140,7 +141,7 @@ export async function pageCanvas(d,index) {
   if (document.fonts) await document.fonts.ready
   const {c,g,box,text,prose,title,heading,summary,table,rule,item} = sheet(d,index)
   const fabric = fabrics[d.mat]
-  const color = colors[d.color]
+  const color = colorName(d)
   const sizes = t('US sizes ','美版尺码 ')+d.sizes.join(' / ')
   const subtitle = [d.name,color,sizes].join('    ·    ')
   const sample = t('Sample size '+d.size,'样衣码 '+d.size)

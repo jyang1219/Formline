@@ -82,10 +82,6 @@ button:disabled{opacity:.38;cursor:default}
 .num button:hover{background:#f4f4f4}
 .num input{background:transparent;min-width:0;text-align:center;outline:none;font-weight:530;border:0;flex:1;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
 .num input::-webkit-inner-spin-button,.num input::-webkit-outer-spin-button{appearance:none}
-.colors{display:flex;gap:12px;align-items:center}
-.colors button{width:33px;height:33px;border-radius:7px;box-shadow:inset 0 0 0 1px #0909090e}
-.colors .picked{outline:1.5px solid var(--accent);outline-offset:2px}
-.colors span{font-size:13px;color:#626366;margin-left:3px}
 .switch{height:22px;width:38px;border-radius:20px;background:#cccdcf;justify-content:flex-start;padding:3px}
 .switch i{display:block;border-radius:50%;width:16px;height:16px;background:white;box-shadow:0 1px 3px #0002;transition:transform .18s}
 .switch[aria-checked=true]{background:var(--accent)}.switch[aria-checked=true] i{transform:translateX(16px)}

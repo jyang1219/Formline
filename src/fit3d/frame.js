@@ -5,11 +5,13 @@ import {createSolver} from './solver.js'
 import {garmentSurface} from './surface.js'
 import {softwareRenderer} from './software.js'
 import {productPose} from './product.js'
+import {garmentHex} from './dye.js'
 
 const products=new Map(), drapes=new Map(), poses=new Map()
 const later=()=>new Promise(done=>setTimeout(done,0))
 export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
-export const photoKey=(d,view,ratio)=>JSON.stringify([drapeKey(d),d.color,d.pocket,d.embroidery,view,ratio])
+const poseKey=d=>JSON.stringify([drapeKey(d),d.pocket,d.embroidery])
+export const photoKey=(d,view,ratio)=>JSON.stringify([poseKey(d),garmentHex(d).toLowerCase(),view,ratio])
 function cached(map,key,count,create){
  if(!map.has(key)){
   if(map.size>=count)map.delete(map.keys().next().value)
@@ -29,7 +31,7 @@ async function settle(spec,profile,d){
 // Product photography uses its own flat pattern assembly. Fitted views
 // and their PDF exports still share the settled on-body geometry.
 function pose(d){
- return cached(poses,photoKey(d),3,async()=>{
+ return cached(poses,poseKey(d),3,async()=>{
   await later()
   const {group,profile}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
   const spec=garmentSpec(d,profile)
@@ -39,12 +41,12 @@ function pose(d){
   outfit.update(p,profile,true)
   group.traverse(node=>node.layers.set(1))
   scene.add(outfit.group,group)
-  return {scene,box:new T.Box3().setFromObject(outfit.main,true)}
+  return {scene,box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}
  })
 }
 export async function renderPhoto(d,view,ratio,canvas,thumbnail=false){
-  const {scene,box}=view===4
-   ?await cached(products,photoKey(d),2,async()=>{await later();return productPose(d)})
+  const {scene,box,recolor}=view===4
+   ?await cached(products,poseKey(d),2,async()=>{await later();return productPose(d)})
    :await pose(d)
   await later()
   const [w,h]=ratio.split(':').map(Number),aspect=w/h
@@ -60,6 +62,9 @@ export async function renderPhoto(d,view,ratio,canvas,thumbnail=false){
   camera.lookAt(0,y,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   const renderer=softwareRenderer(canvas,{antialias:true,backdrop:view===4})
   const pixels=thumbnail?480:aspect<=.8?1300:1200
+  // Dyes share the same settled scene. Apply this shot's dye after the
+  // last await, so concurrent shots cannot change it before rendering.
+  recolor(d)
   renderer.setSize(pixels*aspect,pixels);renderer.render(scene,camera)
   const ctx=canvas.getContext('2d'),bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height)
   bg.addColorStop(0,'#efedeb');bg.addColorStop(1,'#dfdddb')

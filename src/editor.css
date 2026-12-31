@@ -47,10 +47,6 @@
 .dimrow small{display:block;text-align:right;margin-top:5px;font-size:11px;color:#737477;font-variant-numeric:tabular-nums}
 .dimrow em{font-style:normal;color:var(--accent)}
 .propblock .dimline+.dimrow .num{border-color:#f5936b}
-.propMat{text-align:left;width:100%;justify-content:flex-start;gap:13px;margin-bottom:20px}
-.propMat .picture{height:51px;width:51px;border-radius:7px}
-.propMat p{font-size:12px;color:var(--muted);margin-top:4px}
-.propMat svg{margin-left:auto}
 .oprow{margin-top:18px;font-size:13px}.oprow .note:not(:empty){margin-top:4px}
 .compare{padding:14px 18px;border-top:1px solid var(--line)}
 .compare button{width:100%}

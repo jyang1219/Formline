@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setLanguage} from '../src/i18n.js'
-import {allSizes,adjustSize,create,forSize,kinds,migrate,sizeRows,stylesFor} from '../src/model.js'
+import {allSizes,adjustSize,create,fabrics,forSize,kinds,migrate,sizeRows,stylesFor} from '../src/model.js'
 import {projectFile,readProject} from '../src/projectFile.js'
 
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -107,7 +107,7 @@ test('Malformed, oversized or unsupported files are rejected before importing a 
  }
  const envelope=await data(create('pants'))
  for(const patch of [
-  {mat:7},{color:-1},{weight:10000},{kind:'coat'},{variant:3},{size:'12XL'},{sizes:['M','M']},
+  {mat:fabrics.length},{colorHex:'#FFF'},{colorHex:'red'},{matchDye:20},{color:-1},{weight:10000},{kind:'coat'},{variant:3},{size:'12XL'},{sizes:['M','M']},
   {sizes:['S']},{specUnit:'pt'},{qty:0},{stage:0},{seam:'1'},{brief:'a'.repeat(261)},
   {code:'../file'},{notes:'x'.repeat(121)},{instructions:'x'.repeat(151)},{name:[]},
   {body:null},{bodyHip:200},{bodyWaist:'88'},{embroidery:true},{studioMode:'reference'},

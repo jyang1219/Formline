@@ -1,14 +1,14 @@
+import {colorName} from '../colorway.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {IconArrowUp,IconCheck,IconChevronDown,IconChevronUp,IconX,IconArrowBackUp,IconArrowForwardUp,IconSparkles,IconArrowsLeftRight,IconLoader2,IconMessagePlus,IconDownload} from '@tabler/icons-react'
 import {t,lang} from '../i18n.js'
 import {sameProject} from '../cloudMerge.js'
-import {colors,kindName,localizedProject} from '../model.js'
-import {deferred} from '../Deferred.jsx'
+import {kindName,localizedProject} from '../model.js'
+import {FlatGarment} from '../FlatGarment.jsx'
 import {starters,plan,describeChanges} from './plan.js'
 import {installNative,checkNative,askNative} from './native.js'
 import './panel.css'
 
-const Picture=deferred(()=>import('../ProductPicture.jsx'),'ProductPicture',true)
 const empty={log:[],undo:[],redo:[],draft:'',memory:{},pending:null}
 const button=(Icon,title,click,disabled=false)=><button type="button" className="ib" aria-label={title} title={title} onClick={click} disabled={disabled}><Icon size={18}/></button>
 const system=text=>({role:'assistant',text})
@@ -24,18 +24,18 @@ function Preview({change,cancel,commit,staleDraft}){
  const visible=original&&before?before:next
  return <section className="assist-preview" aria-label={t('Design preview','设计预览')}>
   <div className="assist-visual">
-   <Picture d={visible} view={0} alt={kindName(visible.kind)+' · '+colors[visible.color]+' · US '+visible.size}/>
+   <div className="picture flat-thumb"><FlatGarment d={visible} alt={kindName(visible.kind)+' · '+colorName(visible)+' · US '+visible.size}/></div>
    <div>
     <span className="assist-state">{created?t('New design','新款预览'):original?t('Before','原版'):t('Preview','修改预览')}</span>
     <h3>{visible.name}</h3>
-    <p>{colors[visible.color]} · US {visible.size}</p>
+    <p>{colorName(visible)} · US {visible.size}</p>
     {before&&<button type="button" aria-pressed={original} onClick={()=>compare(!original)}><IconArrowsLeftRight size={14}/>{original?t('Show preview','查看修改'):t('Show original','查看原版')}</button>}
    </div>
   </div>
   <dl>{rows.map(({label,from,to})=><div key={label}><dt>{label}</dt><dd>{from&&<><span>{from}</span> → </>}{to}</dd></div>)}</dl>
   {staleDraft&&<p className="assist-warning">{stale()}</p>}
   <div className="assist-decide"><button type="button" className="btn" onClick={cancel}>{t('Discard','放弃')}</button>
-   <button type="button" className="btn primary" disabled={staleDraft||!rows.length} onClick={commit}><IconCheck size={17}/>{created?t('Create & try on','创建并试穿'):t('Apply changes','应用修改')}</button></div>
+   <button type="button" className="btn primary" disabled={staleDraft||!rows.length} onClick={commit}><IconCheck size={17}/>{created?t('View 2D designs','查看 2D 方案'):t('Apply changes','应用修改')}</button></div>
  </section>
 }
 function suggestionsFor(d,page){
@@ -101,7 +101,7 @@ export function Assistant({active,close,d,page,go,exportPack,stages,home}){
   }
   const {base,next,created}=pending
   const target=localizedProject(next)
-  const stage=pending.stage||4
+  const stage=created||page===1?1:pending.stage||4
   const label=created?t('Created','已创建'):t('Applied','已应用')
   const summary=created?target.name+' · US '+target.size:describeChanges(base,target,pending.all).map(r=>r.label+' '+r.to).join(t(', ','，'))
   const reply=label+' · '+summary

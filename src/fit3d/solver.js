@@ -1,3 +1,4 @@
+import {fabricBase} from '../fabricLibrary.js'
 import {panelMetric,panelResponse} from './panel-metric.js'
 import {fabricResponse} from './calibration.js'
 import {createContact,contactStats,sameTopology} from "./contact.js"
@@ -106,7 +107,7 @@ function panelContacts(n) {
 
 function edgeGoals(next,fabric,target,edges,density,measured){
   const n=target.length/3
-  const [stretch,shear,bend]=materials[fabric.mat]||materials[0]
+  const [stretch,shear,bend]=materials[fabricBase(fabric.mat)]
   const alpha=[stretch*density,shear*density,bend*density*measured.compliance,.0018]
   const metric=panelMetric(next,fabric),edge={}
   for(let q=0;q<next.links.length;q++){
@@ -161,7 +162,7 @@ export function createSolver(spec,profile,fabric={}) {
   let picked=-1,brush=[],pointer=[0,0,0]
 
   function configure(next,first) {
-    const mat=materials[fabric.mat]||materials[0]
+    const mat=materials[fabricBase(fabric.mat)]
     const density=clamp(Number(fabric.weight)||360,125,600)/360
     const [,,,shape,air,mu,offset]=mat
     const measured=fabricResponse(fabric)

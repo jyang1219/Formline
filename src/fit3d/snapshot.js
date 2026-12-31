@@ -55,8 +55,8 @@ export function garmentPhoto(d,view=0,ratio='4:5',thumbnail=false){
  const key=photoKey(d,view,ratio),cache=thumbnail?previews:stills
  if(stills.has(key))return stills.get(key)
  if(cache.has(key))return cache.get(key)
- const {kind,dims,mat,weight,color,pocket,embroidery,body,bodyHip,bodyWaist}=d
- const design={kind,dims,mat,weight,color,pocket,embroidery,body,bodyHip,bodyWaist}
+ const {kind,dims,mat,weight,color,colorHex,pocket,embroidery,body,bodyHip,bodyWaist}=d
+ const design={kind,dims,mat,weight,color,colorHex,pocket,embroidery,body,bodyHip,bodyWaist}
  const pending=new Promise((resolve,reject)=>{
   const job={resolve,reject,design,view,ratio,thumbnail}
   if(thumbnail)queue.push(job)

@@ -1,3 +1,4 @@
+import {fabricBase} from '../fabricLibrary.js'
 import {isFT400,terryRatio} from './terry.js'
 import {layout} from '../geometry.js'
 
@@ -153,8 +154,9 @@ const crossStretch=[1.43,1.57,1.38,1.48,1.73,1.82,1.32]
 const crossBend=[1.14,1.18,1.12,1.18,1.26,1,1.24]
 export function panelResponse(edge,kind,length,mat,grain){
   const bias=4*edge.warp*(1-edge.warp)
-  const ratio=kind==='bend'?(crossBend[mat]||1)*grain
-    :kind==='stretch'&&edge.terry?terryRatio:(crossStretch[mat]||1)
+  const base=fabricBase(mat)
+  const ratio=kind==='bend'?crossBend[base]*grain
+    :kind==='stretch'&&edge.terry?terryRatio:crossStretch[base]
   const gain=ratio**(.5-edge.warp)
   edge.compliance=(kind==='shear'?gain*(.81+.34*bias):gain)
                    *(edge.seam?.72:1)*(edge.folded?.85:1)

@@ -1,4 +1,5 @@
-import {allSizes,colors,fabrics,kinds,measuresFor} from '../model.js'
+import {colorName} from '../colorway.js'
+import {allSizes,fabrics,kinds,measuresFor} from '../model.js'
 import {lang,unit} from '../i18n.js'
 
 // Optional English design consultation. No command, tool or project write
@@ -52,7 +53,7 @@ function garment(d){
  }
  return {
   kind:d.kind,size:allSizes.includes(d.size)?d.size:undefined,
-  color:Number.isInteger(d.color)?colors[d.color]:undefined,
+  color:Number.isInteger(d.color)?colorName(d):undefined,
   fabric:Number.isInteger(d.mat)?fabrics[d.mat]?.name:undefined,
   gsm:Number.isFinite(d.weight)?d.weight:undefined,cm
  }

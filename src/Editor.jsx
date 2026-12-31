@@ -2,10 +2,10 @@ import {GarmentChoice} from './GarmentChoice'
 import React,{useState,useRef,useEffect} from 'react'
 import Pattern from './Pattern'
 import {LiveFit} from './fit3d/LiveFit'
-import {Picture} from './Picture'
-import {Numeric,Tabs,Colors,IB,Switch} from './kit'
+import {FinishBar} from './Finish'
+import {Numeric,Tabs,IB,Switch} from './kit'
 import {IconArrowBackUp,IconArrowForwardUp,IconPointer,IconHandStop,IconRuler2,IconNeedleThread,IconLayoutGrid,IconStack2,IconArrowsMaximize,IconArrowsMinimize,IconPlus,IconMinus,IconFocus,IconChevronRight,IconArrowUpRight,IconFileExport,IconColumns2,IconRestore,IconRulerMeasure} from '@tabler/icons-react'
-import {fabrics,measuresFor,clamp,operations,allSizes,gradeWarnings,adjustSize,measureBounds,defaultDims,resetSize,parseMeasure,changedSize,usSizes} from './model'
+import {measuresFor,clamp,operations,allSizes,gradeWarnings,adjustSize,measureBounds,defaultDims,resetSize,parseMeasure,changedSize,usSizes} from './model'
 import {t,unit,fromDisplay,toDisplay,fmt,signed} from './i18n'
 import {dxf,pieceIds,defaultMeasure,pieceName} from './geometry'
 import {SizeGuide} from './SizeGuide'
@@ -13,7 +13,7 @@ import {saveFile} from './media'
 import './editor.css'
 
 const part={length:'front',chest:'front',shoulder:'back',hem:'front',sleeve:'sleeve',cuff:'band',hood:'hood',pocket:'pocket',band:'band'}
-const subset=d=>({dims:d.dims,size:d.size,sizes:d.sizes,offsets:d.offsets,body:d.body,bodyWaist:d.bodyWaist,bodyHip:d.bodyHip,bodyCustom:!!d.bodyCustom,seam:d.seam,pocket:d.pocket,embroidery:d.embroidery,color:d.color})
+const subset=d=>({dims:d.dims,size:d.size,sizes:d.sizes,offsets:d.offsets,body:d.body,bodyWaist:d.bodyWaist,bodyHip:d.bodyHip,bodyCustom:!!d.bodyCustom,seam:d.seam,pocket:d.pocket,embroidery:d.embroidery,color:d.color,colorHex:d.colorHex,mat:d.mat,weight:d.weight,matchDye:d.matchDye,matchFabric:d.matchFabric,studioMode:d.studioMode,photo:d.photo,photoCrop:d.photoCrop})
 function FineTune({d,field,selectField,all,edit,base,toast,move,step,setStep}){
  const warnings=gradeWarnings(d,allSizes).filter(w=>w.key===field&&(w.a===d.size||w.b===d.size))
  const [raw,write]=useState(null)
@@ -89,7 +89,7 @@ export function Editor({d,update,go,toast,setSize,switchKind}){
  const [guide,showGuide]=useState(false),[all,scope]=useState(false),[step,setStep]=useState(1)
  const move=useRef(null),scroll=useRef(null)
  const piece=sel==='pocket'&&!d.pocket?'front':sel,field=active==='pocket'&&!d.pocket?'length':active
- const f=fabrics[d.mat],base=defaultDims(d),draft=compare?{...d,dims:base}:d
+ const base=defaultDims(d),draft=compare?{...d,dims:base}:d
  const change=(patch,group=false)=>{
   compareTo(false)
   if(!group||move.current!=='dragging')push(prev=>[...prev.slice(-79),subset(d)])
@@ -164,8 +164,7 @@ export function Editor({d,update,go,toast,setSize,switchKind}){
   })}
  </div>
  <div className="propblock">
- <button className="propMat" onClick={()=>go(3)}><Picture color={d.mat} kind="fabric" alt={f.name}/><div><b>{f.name}</b><p>{d.weight} g/m²</p></div><IconChevronRight size={15}/></button>
- <Colors value={d.color} choose={color=>change({color})}/></div></>:tab===1?
+ <FinishBar d={d} update={change}/></div></>:tab===1?
  <><div className="propblock"><h3>{t('Sewing details','车缝设置')}</h3><div className="dimline"><label>{t('Seam','缝份')} · {unit()}</label><Numeric key={unit()} value={toDisplay(d.seam)} min={toDisplay(.5)} max={toDisplay(2)} step={unit()==='in'?.05:.1} decimal={unit()==='in'?2:1} label={t('Seam allowance','缝份')} change={x=>change({seam:fromDisplay(x)})}/></div>
  {d.kind==='hoodie'&&<><div className="dimline"><label>{t('Kangaroo pocket','袋鼠兜')}</label><Switch label={t('Kangaroo pocket','袋鼠兜')} value={d.pocket} change={pocket=>change({pocket})}/></div>
  <div className="dimline"><label>{t('Chest embroidery','左胸同色刺绣')}</label><Switch label={t('Chest embroidery','左胸刺绣')} value={d.embroidery} change={embroidery=>change({embroidery})}/></div></>}

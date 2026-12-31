@@ -21,9 +21,9 @@ The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses s
 
 ## Workflow
 
-1. **Design** — describe a garment in English or Chinese. The brief parser selects from three templates per garment and reads supported measurements.
+1. **Design** — describe a garment in English or Chinese. Compare the fronts and backs of three wrinkle-free 2D templates at the same scale, then select **Preview in 3D**. [Open the hoodie designs](https://jyang1219.github.io/Formline/#design/hoodie/M).
 2. **Pattern** — edit the 2D pieces and compare them with the dressed 3D form. Enter absolute measurements or adjustments such as `+1` or `-1/4`. Apply changes to one size or the whole size range.
-3. **Fabric** — select material, weight and color. Review estimated fabric use and cost.
+3. **Fabric** — filter 24 profiles by family, fiber or weight. Change the fabric and dye from the design, pattern, fitting and studio workspaces. Use a swatch, a color picker or a HEX value. The colors are screen previews. Confirm physical swatches, blends and prices with your supplier.
 4. **Fitting** — switch between US XXS and XXXL on the same form. Adjust chest for tops or waist and hip for pants. Select a garment region, rotate the camera or pull and release the fabric. Pinch to zoom and pan with two fingers. On desktop, scroll to zoom and hold Alt or Option while dragging to pan.
 5. **Studio** — choose a view of the current 3D garment, set an aspect ratio and adjust the crop. The JPG and the photo in the ZIP share the same framing. Hoodies also offer optional reference images.
 6. **Production** — export a ZIP with a five-page PDF tech pack, size and bill-of-materials CSV files, DXF patterns in millimeters and a JPG.

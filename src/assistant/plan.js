@@ -1,4 +1,5 @@
-import {create,parseBrief,adjustSize,resetSize,forSize,allSizes,measuresFor,kindName,detectKind,colors,fabrics,measureBounds} from '../model.js'
+import {colorName,finishPatch} from '../colorway.js'
+import {create,parseBrief,adjustSize,resetSize,forSize,allSizes,measuresFor,kindName,detectKind,fabrics,measureBounds} from '../model.js'
 import {fmt,t,unit} from '../i18n.js'
 import {sameProject} from '../cloudMerge.js'
 import {projectData} from '../projectFile.js'
@@ -37,7 +38,7 @@ export function starters(d){
 const details=(before,after,rows=[])=>{
  const add=(label,from,to)=>{if(from!==to)rows.push({label,from,to})}
  add(t('US size','美版尺码'),before.size,after.size)
- add(t('Color','颜色'),colors[before.color],colors[after.color])
+ add(t('Color','颜色'),colorName(before),colorName(after))
  add(t('Fabric','面料'),fabrics[before.mat].name,fabrics[after.mat].name)
  add(t('Weight','克重'),before.weight+' g/m²',after.weight+' g/m²')
  add(t('Quantity','订量'),String(before.qty),String(after.qty))
@@ -57,7 +58,7 @@ export function describeChanges(before,after,all=false){
  const compare=basis?forSize(basis,after.size):null
  const list=basis?details(basis,after):[
   {label:t('Garment','款式'),to:kindName(after.kind)+' · US '+after.size},
-  {label:t('Color','颜色'),to:colors[after.color]},
+  {label:t('Color','颜色'),to:colorName(after)},
   {label:t('Fabric','面料'),to:fabrics[after.mat].name+' · '+after.weight+' g/m²'}
  ]
  if(!basis&&after.kind==='hoodie')for(const [key,title] of [['pocket',t('Pocket','口袋')],['embroidery',t('Embroidery','刺绣')]])list.push({label:title,to:after[key]?t('On','有'):t('Off','无')})
@@ -95,7 +96,7 @@ function decoration(text,pattern,current){
 }
 function setOptions(text,d,parsed){
  const x={...d}
- if(parsed.color!=null)x.color=parsed.color
+ if(parsed.color!=null||parsed.colorHex)Object.assign(x,finishPatch(d,{color:parsed.color??d.color,colorHex:parsed.colorHex}))
  if(parsed.mat==null&&/(?:轻薄|薄一点|轻一点|透气|凉快|夏天|夏季|lighter|more breathable|for summer)/i.test(text))parsed.mat=d.kind==='hoodie'&&d.weight>320?1:4
  if(parsed.mat==null&&/(?:保暖|厚实|厚一点|冬天|冬季|warmer|heavier|for winter)/i.test(text))parsed.mat=d.kind==='sweater'?5:2
  const custom=[
@@ -117,13 +118,13 @@ function setOptions(text,d,parsed){
   x[k]=n
  }
  if(parsed.mat!=null&&parsed.mat!==x.mat){
-  x.mat=parsed.mat;x.weight=fabrics[x.mat].weight
+  Object.assign(x,finishPatch(d,{mat:parsed.mat,weight:fabrics[parsed.mat].weight}))
   delete x.fabricTemplate
  }
  const gram=text.match(/(?:^|[^\d.])(\d{1,5}(?:\.\d+)?)\s*(?:克(?:重)?|gsm\b|g(?:\/m2)?\b)/i)||text.match(/(?:克重|fabric weight|gsm)\s*(?:改成|改到|调到|为|到|to|of|=|:)?\s*(\d{1,5})/i)
  if(gram){
   if(!Number.isInteger(+gram[1])||+gram[1]<125||+gram[1]>600)return answer(t('Choose a fabric weight between 125 and 600 gsm.','克重可设为 125 至 600 g/m²。'))
-  x.weight=+gram[1]
+  Object.assign(x,finishPatch(d,{weight:+gram[1]}))
  }
  const qty=text.match(/(?:数量|件数|订量|订购|生产|订单|qty|quantity|order)\s*(?:设置为|改成|改为|设为|改到|为|to|of|=|:)?\s*(\d+)/i)||text.match(/(\d+)\s*(?:件(?:货|衣服)?|pieces\b|pcs\b|units\b)/i)
  if(qty){
@@ -171,7 +172,7 @@ export function plan(input,d,memory={},home={}){
  }
  const originalText=text
  if(!d&&memory.brief&&detectKind(text)&&!startWords.test(text))text=memory.brief+', '+text
- const clean=text.replace(/(?:不想要|不要|不喜欢|别用|不用|no |not |without )\s*(?:黑色?|藏蓝色?|深蓝色?|米白色?|白色?|蓝色?|黑色?|black|white|ivory|navy|blue)\s*(?:了)?/gi,' ').replace(/\b(?:don't|do not|keep|leave|except)\b[^,;]*(?:,|;|$)|(?:不要改|保持|保留|不改)[^，,。；;]*(?:[，,。；;]|$)/ig,' ')
+ const clean=text.replace(/(?:不想要|不要|不喜欢|别用|不用|no |not |without )\s*(?:黑色?|藏蓝色?|深蓝色?|米白色?|白色?|蓝色?|黑色?|black|white|ivory|navy|blue|红色?|绿色?|紫色?|粉色?|棕色?|灰色?|red|green|purple|pink|brown|gr[ae]y|#[a-f\d]{6})\s*(?:了)?/gi,' ').replace(/\b(?:don't|do not|keep|leave|except)\b[^,;]*(?:,|;|$)|(?:不要改|保持|保留|不改)[^，,。；;]*(?:[，,。；;]|$)/ig,' ')
  const kind=detectKind(clean.replace(/\b\w+'t\b/gi,''))
  const createNew=!!kind&&(!d||kind!==d.kind||startWords.test(clean)&&!/\bmake (?:it|the|my)\b/i.test(clean))
  const parsed=parseBrief(clean,unit(),d?.kind||kind||'hoodie')
@@ -187,16 +188,14 @@ export function plan(input,d,memory={},home={}){
  }
  if(sizes.some(v=>!allSizes.includes(v)))return answer(t('Choose a US size from XXS through XXXL.','支持美版 XXS 至 XXXL。'))
  if(sizes.length>1)return advice(text,d,memory)||answer(t('Which single sample size should I show?','这次试穿要用哪个样衣尺码？'))
- if(/\b(?:red|green|purple|yellow|orange|pink|brown|beige|grey|gray|lilac)\b|红色?|绿色?|紫色?|黄色|粉色|棕色|灰色|卡其色/i.test(clean))
-  return answer(t('The current color options are jet black, ivory and navy. Which one would you like?','当前支持炭黑、米白和藏蓝。想用哪种颜色？'),d?[...colors]:starters(null).slice(0,2))
  if(!d&&!kind){
   const info=advice(text,null,memory)
   if(info)return info
-  if(!sizes.length&&parsed.color==null&&parsed.mat==null&&!/做|款|衣|设计|size|wear/i.test(text))return {type:'unhandled'}
+  if(!sizes.length&&parsed.color==null&&!parsed.colorHex&&parsed.mat==null&&!/做|款|衣|设计|size|wear/i.test(text))return {type:'unhandled'}
   return {...answer(t('Which garment should I start with?','想从哪个品类开始？'),['tee','hoodie','pants','sweater'].map(k=>kindName(k))),brief:originalText}
  }
  const size=sizes[0]||parsed.size||(createNew?home.size||d?.size:undefined)
- if(!createNew&&!/\d|不|别|保持|不要|don't|keep|leave/i.test(text)&&!size&&parsed.color==null&&parsed.mat==null){
+ if(!createNew&&!/\d|不|别|保持|不要|don't|keep|leave/i.test(text)&&!size&&parsed.color==null&&!parsed.colorHex&&parsed.mat==null){
   const tight=/(?:太|有点|偏|过于)(?:紧|窄|小)|too (?:tight|narrow|small)/i
   const loose=/(?:太|有点|偏|过于)(?:松|宽|大)|too (?:loose|wide|large|big)/i
   const long=/(?:太|有点|偏|过于)长|too long/i,short=/(?:太|有点|偏|过于)短|too short/i
@@ -207,7 +206,7 @@ export function plan(input,d,memory={},home={}){
    return {...answer(t('How much should I adjust the '+label.toLowerCase()+'? Choose a starting point or type an amount.','想把'+label+(delta>0?'放大':'缩小')+'多少？可以选一个幅度，也可以直接回复数值。'),[1,2].map(n=>label+' '+dir+n+' cm'),key),follow:{key,dir,unit:'cm'}}
   }
  }
- if(!createNew&&d&&!namedChange.test(text)&&!size&&parsed.color==null&&parsed.mat==null){
+ if(!createNew&&d&&!namedChange.test(text)&&!size&&parsed.color==null&&!parsed.colorHex&&parsed.mat==null){
   const info=advice(text,d,memory)
   if(info)return info
  }
@@ -246,7 +245,7 @@ export function plan(input,d,memory={},home={}){
   if(change.target<lo-1e-6||change.target>hi+1e-6)return answer(t('That measurement is outside the pattern limits.','这个数值超出版型可调范围。'))
   next=adjustSize(next,change.key,change.target,change.all)
  }
- if(!createNew&&sameProject(d,next)&&!m.changes.length&&!size&&parsed.color==null&&parsed.mat==null&&!/克重|gsm|刺绣|口袋|embroider|pocket|件数|订量|quantity/i.test(clean)){
+ if(!createNew&&sameProject(d,next)&&!m.changes.length&&!size&&parsed.color==null&&!parsed.colorHex&&parsed.mat==null&&!/克重|gsm|刺绣|口袋|embroider|pocket|件数|订量|quantity/i.test(clean)){
   const room=/(?:more (?:fitted|tailored)|slimmer|tighter|less baggy|closer fit|修身|合身一点|收紧一点|窄一点|瘦一点)/i.test(text)?-1:
    /宽松|松一点|宽一点|大一点|roomier|looser|more relaxed|boxier|wider fit|oversized|baggy/i.test(text)?1:0
   const length=/(?:cropped|crop it|短款|短版)/i.test(text)?-5:/(?:shorter|短一点|短一些)/i.test(text)?-2:/(?:longer|长一点|长一些)/i.test(text)?2:0
@@ -259,5 +258,5 @@ export function plan(input,d,memory={},home={}){
   }
   return advice(text,d,memory)||{type:'unhandled'}
  }
- return finish(createNew?null:d,next,{created:createNew,lastKey:m.lastKey,all:m.changes.some(c=>c.all),stage:!createNew&&next.qty!==d.qty&&!m.changes.length?6:!createNew&&next.seam!==d.seam?2:4})
+ return finish(createNew?null:d,next,{created:createNew,lastKey:m.lastKey,all:m.changes.some(c=>c.all),stage:createNew?1:next.qty!==d.qty&&!m.changes.length?6:next.seam!==d.seam?2:4})
 }

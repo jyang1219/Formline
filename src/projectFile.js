@@ -106,7 +106,9 @@ export function projectData(d){
  check(shortText(d.name,64)&&d.name.trim()&&typeof d.code==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(d.code)
   &&shortText(d.brief,260)&&shortText(d.notes,120)&&shortText(d.instructions,150),
   'Check the project name, style code, design brief and notes.','请检查款式名称、款号、设计描述及备注。')
- check(integer(d.mat,0,fabrics.length-1)&&integer(d.color,0,colors.length-1)&&integer(d.weight,125,600)
+ check((d.colorHex===undefined||(typeof d.colorHex==='string'&&/^#[a-f0-9]{6}$/i.test(d.colorHex)))
+  &&[d.matchDye,d.matchFabric].every(v=>v===undefined||typeof v==='boolean')
+  &&integer(d.mat,0,fabrics.length-1)&&integer(d.color,0,colors.length-1)&&integer(d.weight,125,600)
   &&(d.fabricTemplate==null||integer(d.fabricTemplate,0,fabrics.length-1)),
   'Check the fabric, weight and color.','请检查面料、克重和颜色。')
  check(allSizes.includes(d.size)&&allSizes.includes(d.specSize)&&['cm','in'].includes(d.specUnit)
@@ -127,7 +129,8 @@ export function projectData(d){
   mat:d.mat,color:d.color,weight:d.weight,body:d.body,size:d.size,sizes:[...d.sizes],specSize:d.specSize,specUnit:d.specUnit,
   ...measurements(d),...studio(d)
  }
- for(const key of ['bodyWaist','bodyHip','bodyCustom','fabricTemplate'])if(d[key]!=null)clean[key]=d[key]
+ for(const key of ['bodyWaist','bodyHip','bodyCustom','fabricTemplate','matchDye','matchFabric'])if(d[key]!=null)clean[key]=d[key]
+ if(d.colorHex)clean.colorHex=d.colorHex.toUpperCase()
  return forSize(clean,d.size)
 }
 

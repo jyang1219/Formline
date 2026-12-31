@@ -1,5 +1,5 @@
 import {isFT400} from './terry.js'
-import {clothDye} from './dye.js'
+import {dyeFabric,dyeEmbroidery} from './dye.js'
 import {drawcords} from './drawcord.js'
 import * as T from '../native/three.module.js'
 import {cutPanels} from './cuts.js'
@@ -108,7 +108,7 @@ function finishes(){
  }
  return {line,geometry}
 }
-function embroidery(d,point,p){
+function embroidery(point,p){
  const logo=stitchPattern(),xyz=new Float32Array(logo.count*3)
  logo.render(xyz,(dst,i,row,col,lift)=>{
   const [x,y,z]=point((row-1.9)*p.Y/21,p.X*(.5+col/17))
@@ -116,14 +116,19 @@ function embroidery(d,point,p){
  })
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(xyz,3));g.setIndex(logo.ids);g.computeVertexNormals()
- const mat=new T.MeshStandardMaterial({color:clothDye(d),side:T.DoubleSide,roughness:.66})
- mat.color.multiplyScalar(d.color===1?.76:1.98)
+ const mat=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.66})
  return new T.Mesh(g,mat)
 }
 export function productPose(d){
  const parts=cutPanels(d),positions=sew(d,parts.panels,parts.seams,parts)
- const mat=new T.MeshStandardMaterial({color:clothDye(d),vertexColors:true,side:T.DoubleSide,roughness:.94})
+ const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94})
  const scene=new T.Scene(),trim=finishes()
+ let cords,emblem
+ function recolor(data){
+  dyeFabric(mat.color,data)
+  if(emblem)dyeEmbroidery(emblem.material.color,mat.color,true)
+  cords?.style(mat.color)
+ }
  function add(name,mesh){
   mesh.castShadow=mesh.receiveShadow=true;mesh.name=name;scene.add(mesh)
  }
@@ -134,7 +139,10 @@ export function productPose(d){
   g.userData.flatPanel=true
   add(p.name,new T.Mesh(g,mat))
   for(const line of p.trim)trim.line(point,line)
-  if(p.name==='front'&&d.embroidery)add('Embroidery',embroidery(d,point,p))
+  if(p.name==='front'&&d.embroidery){
+   emblem=embroidery(point,p)
+   add('Embroidery',emblem)
+  }
  }
  if(d.kind==='hoodie'){
   const eyes=[-1,1].map(side=>{
@@ -143,10 +151,11 @@ export function productPose(d){
    return [scene.getObjectByName(name).geometry,Math.round(.56*panel.Y)*cols+cols-4]
   })
   const surfaces=scene.children.filter(o=>o.name==='front'||o.name==='pocket'||o.name.startsWith('hood '))
-  const cords=drawcords(eyes,surfaces,true)
-  cords.style(mat.color);cords.update()
+  cords=drawcords(eyes,surfaces,true)
+  cords.update()
   add(cords.mesh.name,cords.mesh)
  }
  add('Topstitching',new T.Mesh(trim.geometry(),mat))
- return {scene,box:new T.Box3().setFromObject(scene,true)}
+ recolor(d)
+ return {scene,box:new T.Box3().setFromObject(scene,true),recolor}
 }

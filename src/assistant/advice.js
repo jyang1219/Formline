@@ -1,3 +1,4 @@
+import {colorName} from '../colorway.js'
 import {fmt,signed,t,unit} from '../i18n.js'
 import {
  allSizes,bomRows,colors,cost,detectKind,fabrics,forSize,gradeWarnings,
@@ -41,7 +42,7 @@ function fabricAnswer(s,d){
   return answer(t('I’d try '+spec+'. '+f.desc,'建议试试'+spec+'。'+f.desc),d?[t('Open Fabric','打开面料'),estimate()]:examples())
  }
  const f=fabrics[d.mat]
- return answer(colors[d.color]+' · '+f.name+' · '+d.weight+' g/m²\n'+f.composition+' · '+f.feel,[t('Which fabric would you recommend?','推荐什么面料？'),estimate()])
+ return answer(colorName(d)+' · '+f.name+' · '+d.weight+' g/m²\n'+f.composition+' · '+f.feel,[t('Which fabric would you recommend?','推荐什么面料？'),estimate()])
 }
 
 function costAnswer(s,d,size){
@@ -178,7 +179,7 @@ export function advice(text,d,memory={}){
   return answer(t('Use the in / cm switch in the header. It changes the displayed units and keeps the physical measurements.','点击顶部的 in / cm 切换显示单位，实际尺寸不变。'))
  }
  if(/(?:available|supported|offer|choose from).*colou?rs?|what (?:are the )?colou?rs|colou?rs?.*(?:available|options)|可选颜色|哪些颜色|几种颜色|能选什么颜色/.test(s)&&!/current|this|现在|当前|这款/.test(s)){
-  return answer(colors.join(' · '),d?[fit()]:examples())
+  return answer(colors.join(' · ')+t(' and more. Enter any HEX color, e.g. #59634D.','等，也可以直接指定色值，如 #59634D。'),d?[fit()]:examples())
  }
  if(/(?:what|which) sizes|sizes? (?:available|supported)|size guide|尺码表|哪些尺码|什么尺码可选/.test(s)){
   return answer(t('US unisex sizes range from XXS to XXXL. In Size guide, compare body chest for tops or waist and hip for pants.','美版中性尺码从 XXS 到 XXXL。在「尺码表」里，上装按净胸围参考，裤装按净腰围和净臀围参考。'),d?[compare(d.size),fit()]:examples())
@@ -199,9 +200,9 @@ export function advice(text,d,memory={}){
  const size=sizes[0]||d.size
  if(pricing)return costAnswer(s,d,size)
  if(/(?:style|project) (?:name|id|code|number)|what (?:am i working on|is this design)|which (?:project|garment)|当前款式|款号|款名|这是什么款/.test(s)){
-  return answer([d.name+' · '+d.code,'US '+d.size+' · '+colors[d.color],fabrics[d.mat].name+' · '+d.weight+' g/m²'].join('\n'),[ease(),estimate()])
+  return answer([d.name+' · '+d.code,'US '+d.size+' · '+colorName(d),fabrics[d.mat].name+' · '+d.weight+' g/m²'].join('\n'),[ease(),estimate()])
  }
- if(/colour|color|颜色/.test(s))return answer(colors[d.color],[t('Which colors are available?','有哪些颜色？')])
+ if(/colour|color|颜色/.test(s))return answer(colorName(d),[t('Which colors are available?','有哪些颜色？')])
  if(/seam allowance|缝份/.test(s))return answer(t('The main seam allowance is ','当前主缝份为 ')+display(d.seam)+t('. Adjust it in Pattern → Construction.','，可到「纸样制版 → 工艺」修改。'))
  if(/grading|grade warnings|放码|跳码/.test(s)){
   const warnings=gradeWarnings(d)

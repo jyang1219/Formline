@@ -1,3 +1,5 @@
+import {FinishBar} from './Finish'
+import {colorName} from './colorway.js'
 import {GarmentChoice} from './GarmentChoice'
 import {ProductPicture} from './ProductPicture'
 import {photoKey} from './fit3d/snapshot.js'
@@ -13,7 +15,7 @@ import {LiveFit} from './fit3d/LiveFit'
 import {FitControls} from './Editor.jsx'
 import {SizeGuide} from './SizeGuide.jsx'
 import {saveFile} from './media.js'
-import {allSizes, colors, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize, measuresFor} from './model.js'
+import {allSizes, fabrics, clamp, usSizes, recommend, recommendPants, kindName, changedSize, measuresFor} from './model.js'
 import {t, unit, fmt, fromDisplay, signed} from './i18n.js'
 import flatFront from './art/ft400/flat-front.webp'
 import wornFront from './art/ft400/worn-front.webp'
@@ -95,7 +97,7 @@ function Gallery({d,select,source,setCrop,failed,retry}){
     else if(shift[0])next(shift[0])
   }
   const label=reference?t('Reference','棚拍参考图'):t('3D render','3D 渲染')
-  const alt=[colors[d.color]+' '+kindName(d.kind),views[view],label].join(' · ')
+  const alt=[colorName(d)+' '+kindName(d.kind),views[view],label].join(' · ')
   const hint=zoom===100?t('Use the left and right arrows to change views.','左右键切换视角。'):t('Drag or use arrow keys to adjust your crop.','拖动或按方向键调整裁切。')
   return <section className="lg-stage" aria-label={t('Studio preview','摄影棚预览')}>
     <header className="lg-stage-top">
@@ -218,6 +220,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind,openLookbook}){
           {ease<=0&&<p>{lower?t('No hip ease. Widen the seat or try a larger size.','臀围无松量，建议放宽臀围或试大一码。'):t('No chest ease. Add room at the chest or try a larger size.','胸围无松量，建议放宽胸围或试穿大一码。')}</p>}
         </div>
       </section>
+      <section><FinishBar d={d} update={update}/></section>
       <section className="lg-tune" ref={controls} aria-label={t('Adjust size '+size,'调整 '+size+' 码')}>
         {d.kind==='hoodie'&&<div className="lg-zones" role="group" aria-label={t('Quick adjustments','快速调节')}>
           {[['chest',t('Chest','胸围')],['shoulder',t('Shoulder','肩宽')],['sleeve',t('Sleeve','袖长')],['length',t('Length','衣长')],['hem',t('Hem','下摆')]].map(([key,label])=>
@@ -296,7 +299,7 @@ export function Photo({d,update,toast,openLookbook}){
     try{
       const blob=await studioJpeg(d,source)
       const mode=reference?'Reference':'3D-US-'+d.size
-      saveFile(blob,[d.code,mode,colors[d.color],angles[view],ratio.replace(':','x')].join('-')+'.jpg')
+      saveFile(blob,[d.code,mode,colorName(d),angles[view],ratio.replace(':','x')].join('-')+'.jpg')
       toast(t('Downloading '+angles[view].toLowerCase()+' photo as JPG','已生成'+angles[view]+'样图，正在下载 JPG'))
     }catch{
       toast(t('Could not export the photo. Please try again.','图片导出失败，请重试'))
@@ -307,7 +310,7 @@ export function Photo({d,update,toast,openLookbook}){
     <aside className="lg-panel" aria-label={t('Studio settings','摄影棚参数')}>
       <section>
         <div className="lg-heading"><h2>{t('Photo studio','摄影棚')}</h2>
-         {d.kind==='hoodie'&&<div className="lg-source" role="group" aria-label={t('Image source','出图来源')}>
+         {d.kind==='hoodie'&&!d.colorHex&&<div className="lg-source" role="group" aria-label={t('Image source','出图来源')}>
           <button type="button" aria-pressed={!reference} onClick={()=>chooseMode('3d')}>{t('3D fit','3D 试穿')}</button>
           <button type="button" aria-pressed={reference} onClick={()=>chooseMode('reference')}>{t('Reference','参考图')}</button>
          </div>}
@@ -319,12 +322,13 @@ export function Photo({d,update,toast,openLookbook}){
         <div className="lg-product">
           <Shot d={d} view={product} alt={t('Product view','单品图')}/>
           <div><b>{reference?t('Hoodie reference','卫衣棚拍参考图'):d.name}</b>
-            <p>{reference?colors[d.color]:colors[d.color]+' · '+fabrics[d.mat].name}</p>
+            <p>{reference?colorName(d):colorName(d)+' · '+fabrics[d.mat].name}</p>
             {reference?<p>{t('Preset image. Fit edits are excluded.','预置样图，不反映尺寸及工艺调整。')}</p>:<p>US {d.size} · {d.weight} g/m²</p>}
           </div>
         </div>
         {d.kind==='hoodie'&&<SampleViews openLookbook={openLookbook}/>}
       </section>
+      <section><FinishBar d={d} update={update}/></section>
       <section>
         <div className="lg-heading"><h2>{t('Aspect ratio','画幅')}</h2><small>{zoom>100?t('Crop ','裁切 ')+zoom+'%':reference?t('Center crop','居中裁切'):t('Fit to frame','完整入画')}</small></div>
         <div className="lg-choice lg-ratios">{['4:5','1:1','3:4'].map(r=>

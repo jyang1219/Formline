@@ -1,5 +1,5 @@
 import {isFT400} from './terry.js'
-import {clothDye} from './dye.js'
+import {dyeFabric,dyeEmbroidery} from './dye.js'
 import {drawcords} from './drawcord.js'
 import {pocketPattern,stitchPattern,stitchSupport} from './applique.js'
 import {wrinkleSurface} from './wrinkles.js'
@@ -135,17 +135,21 @@ export function garmentSurface(spec,d){
  for(let [a,b,type] of spec.links)if(type==='stretch'){
   adj[a].push(b*3);adj[b].push(a*3)
  }
+ // Changing a uniform and the cord tints leaves the drape, vertex
+ // positions, shadow map and compiled textile shader intact.
+ function recolor(data){
+   dyeFabric(fabric.color,data)
+   cords?.style(fabric.color)
+   border.color.copy(fabric.color).multiplyScalar(.88)
+   dyeEmbroidery(trim.color,fabric.color)
+ }
  function style(data,next){
-   const c=clothDye(data)
+   recolor(data)
    heavy=isFT400(data)
    detail.g.userData.fabricIndex=data.mat
    pocket.geometry.userData.fabricIndex=data.mat
    fabric.userData.setTextile(data.mat,heavy)
    detail.g.userData.terryTrim=pocket.geometry.userData.terryTrim=heavy
-   fabric.color.set(c)
-   cords?.style(fabric.color)
-   border.color.set(c).multiplyScalar(.88)
-   trim.color.set(c).multiplyScalar(data.color===1?.75:1.85)
    pocket.visible=kind==='hoodie'&&!!data.pocket
    emblem.visible=!pants&&!!data.embroidery
    if(next){
@@ -242,5 +246,5 @@ export function garmentSurface(spec,d){
   }
   cords?.update()
  }
- return {group,main,cloth,pocket,fields,style,update}
+ return {group,main,cloth,pocket,fields,recolor,style,update}
 }

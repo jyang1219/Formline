@@ -3,7 +3,7 @@ import {t} from './i18n.js'
 // A reference side shot and the rendered three-quarter view share index 1.
 // Keep each source's original numbering so previously saved views still work.
 export function studioSettings(d) {
-  const reference=(!d.kind||d.kind==='hoodie')&&d.studioMode==='reference'
+  const reference=!d.colorHex&&(!d.kind||d.kind==='hoodie')&&d.studioMode==='reference'
   const views=reference?['front','side','back','product']:['front','angle','back','side','product']
   const labels={
     front:t('Front','正面'),angle:t('Angle','斜侧'),back:t('Back','背面'),

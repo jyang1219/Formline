@@ -82,7 +82,7 @@ test('Material and construction edits keep the grading and account for negated c
  assert.equal(proposal('Set quantity to 100',edited).next.qty,100)
 })
 test('Reject impossible edits and unsupported actions without a partial proposal',()=>{
- for(const text of ['改成绿色','改成 4XL','换成米白色，胸围改成999厘米','缝份 5 厘米','订量改成 10000 件','删除这件卫衣','publish this design','email my patterns']){
+ for(const text of ['改成 4XL','换成米白色，胸围改成999厘米','缝份 5 厘米','订量改成 10000 件','删除这件卫衣','publish this design','email my patterns']){
   const p=plan(text,sample)
   assert.equal(p.type,'answer',text)
   assert.equal(p.next,undefined)

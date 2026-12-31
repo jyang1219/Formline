@@ -1,3 +1,4 @@
+import {garmentHex} from './dye.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown} from '@tabler/icons-react'
 import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
@@ -50,7 +51,7 @@ function FabricReference({d}){
   <div>{t('Reference weight','参考克重')}<b>{Math.round(s.gsm)} g/m²</b></div>
   <div>{t('Thickness','参考厚度')}<b>{s.mm.toFixed(2)} mm</b></div>
   <div>{t('Drape coefficient','垂坠系数')}<b>{s.dc.toFixed(1)}%</b></div>
-  <small>{s.ids.length>1?t('Interpolated between two tested swatches.','按两块实测样布插值。'):t('Based on a similar tested swatch.','参考相近样布的测试数据。')}
+  <small>{s.proxy?t('Approximation from a related fabric family.','根据相近面料估算。'):s.ids.length>1?t('Interpolated between two tested swatches.','按两块实测样布插值。'):t('Based on a similar tested swatch.','参考相近样布的测试数据。')}
    {' '}{t('Check fit with a sewn sample.','合体度需实物打样确认。')}
    {' '}<a href="https://github.com/jyang1219/Formline/blob/main/docs/calibration.md" target="_blank" rel="noopener noreferrer">{t('Sources','数据来源')} ↗</a>
   </small>
@@ -103,8 +104,10 @@ export function LiveFit({d,field,selectField,layout,changeLayout,compare=false,p
  const grabLabel=t('Pull fabric','拖拽布料'),turnLabel=t('Rotate form','旋转人台')
  const panLabel=t('Pan view','平移视图')
  const hint=mode==='pull'?t('Drag the fabric and release','拖动布料，松手后自然回落'):mode==='pan'?t('Drag to pan · Pinch to zoom','拖动平移 · 双指捏合缩放'):t('Drag to rotate · Click fabric to adjust','拖动旋转 · 点击衣服调整部位')
+ const [red,green,blue]=garmentHex(d).slice(1).match(/../g).map(v=>parseInt(v,16))
+ const light=red*.299+green*.587+blue*.114>175
  const gestures=t('Pinch to zoom. Drag with two fingers or Alt and drag to pan. Use Shift and arrow keys to pan or 0 to reset.','双指捏合缩放，双指拖动或按住 Alt 拖动平移。Shift 加方向键平移，按 0 复位。')
- return <div className={'live-fit '+(d.color===1?'light-garment ':'')+(changeLayout?'in-pattern':'in-fitting')}>
+ return <div className={'live-fit '+(light?'light-garment ':'')+(changeLayout?'in-pattern':'in-fitting')}>
   <div ref={root} className="sim-stage" role="application" tabIndex={0} aria-description={gestures} aria-label={t('3D cloth simulation','实时布料仿真')+' · US '+d.size+' · '+measures[field][0]+' '+fmt(d.dims[field])+' '+unit()}
     onKeyDown={e=>{const k=e.key
      if(e.metaKey||e.ctrlKey||e.altKey)return

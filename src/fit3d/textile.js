@@ -1,4 +1,5 @@
-import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector2,Vector4} from '../native/three.module.js'
+import {fabricFace,fabricWeave} from '../fabricLibrary.js'
+import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector2,Vector3,Vector4} from '../native/three.module.js'
 
 // One periodic tile, with independent channels for knit loops, diagonal
 // twill, fibre grain and heather. Filtering the mip chain in yarn space
@@ -53,6 +54,18 @@ const weave=`
               + texture2D(fibreMap,fibreP.xz)*fibreW.y
               + texture2D(fibreMap,fibreP.xy)*fibreW.z;
  float yarnTone = dot(threads*2.0-1.0, fibreContrast);
+ // Extra plain weave, corduroy wales and ripstop reinforcement. Suppress
+ // unresolved yarns before the pattern can shimmer at a distance.
+ if (dot(weaveDetail,weaveDetail)>0.0) {
+   vec2 uv = vec2(mix(fibreP.x,fibreP.z,fibreW.x),fibreP.y);
+   vec2 rate = fwidth(uv);
+   vec3 freq = vec3(24.,20.,8.)*6.283185;
+   vec3 warp = cos(freq*uv.x);
+   vec3 weft = cos(freq*uv.y);
+   vec3 footprintUV = vec3(max(rate.x,rate.y)*24.,rate.x*20.,max(rate.x,rate.y)*8.);
+   vec3 visible = 1.0 - smoothstep(vec3(.23),vec3(.48),footprintUV);
+   yarnTone += dot(weaveDetail*visible,vec3(warp.x*weft.x,warp.y,warp.z+weft.z));
+ }
  #ifdef HOODIE_FACE
    vec2 course = vec2(.287*fibreP.x + .014*fibreP.y,.41*fibreP.y - .002*fibreP.x);
    float slub = texture2D(fibreMap,course).a;
@@ -108,12 +121,14 @@ const nap=`
 `
 
 export function textile(material,kind){
- const params=new Vector2(),contrast=new Vector4(),trim={value:0}
+ const params=new Vector2(),contrast=new Vector4(),detail=new Vector3(),trim={value:0}
  if(kind==='hoodie')material.defines={...material.defines,HOODIE_FACE:1}
  const fallback={tee:4,sweater:5,pants:6}[kind]??0
  material.userData.setTextile=(mat,heavy=false)=>{
   trim.value=heavy?1:0
-  const row=swatches[mat]||swatches[fallback]
+  const row=fabricFace(mat)||swatches[mat]||swatches[fallback]
+  const {plain=0,ridge=0,grid=0}=fabricWeave(mat)
+  detail.set(plain,ridge,grid)
   params.fromArray(row)
   contrast.fromArray(row,2)
  }
@@ -127,10 +142,11 @@ export function textile(material,kind){
   shader.uniforms.terryTrim=trim
   shader.uniforms.fibreParams={value:params}
   shader.uniforms.fibreContrast={value:contrast}
+  shader.uniforms.weaveDetail={value:detail}
   const varying='varying vec3 yarn; varying vec4 ribData; varying float seamDistance;\n'
   shader.vertexShader='attribute vec3 flatPos; attribute vec4 ribs; attribute float sewing; '+varying
    +shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n yarn=flatPos;ribData=ribs;seamDistance=sewing;')
-  shader.fragmentShader='uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; '+varying
+  shader.fragmentShader='uniform float terryTrim; uniform sampler2D fibreMap; uniform vec2 fibreParams; uniform vec4 fibreContrast; uniform vec3 weaveDetail; '+varying
    +shader.fragmentShader.replace('#include <lights_physical_fragment>',weave+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',nap+'\n#include <opaque_fragment>')
  }

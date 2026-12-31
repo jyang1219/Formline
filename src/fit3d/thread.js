@@ -1,20 +1,13 @@
+import {threadFace,fabricWeave} from '../fabricLibrary.js'
+
 // Still renderer. The repeat size is in centimetres in the unstretched cloth,
 // so changing view, print size or mesh tessellation never moves the yarn.
-// Columns: repeat, nap, knit loop, bias twill, fibre and mottled yarn.
-const swatches=[
- [6.4,.019,.135,0,.248,.066],  // French terry
- [5.1,.012,.114,0,.130,.019],  // double knit
- [7.2,.022,.069,0,.197,.062],  // brushed fleece
- [9.0,.019,.050,0,.227,.184],  // heather
- [4.8,.011,.112,0,.185,.031],  // jersey
- [11.6,.026,.283,0,.142,.072], // merino
- [8.6,.009,0,.184,.114,.021]   // twill
-]
 const {abs,max,min,floor,sqrt,sin,cos,atan2}=Math
 const tau=2*Math.PI
 const tiles=[]
 function threads(id){
- const [width,nap,knit,twill,lint,heather]=swatches[id]
+ const [width,nap,knit,twill,lint,heather]=threadFace(id)
+ const {plain=0,ridge=0,grid=0}=fabricWeave(id)
  const sizes=[]
  let seed=id+83143
  function noise(){
@@ -38,7 +31,11 @@ function threads(id){
   let fleck=0
   for(let j=-7;j<=7;j++)fleck+=value(x+j,y)
   const fibre=.67*value(x,y)+.27*value(x+1,y)+.25*value(x,y-1)
-  tile[i]=knit*stitch+twill*bias+lint*fibre+heather*fleck*.26
+  let tone=knit*stitch+twill*bias+lint*fibre+heather*fleck*.26
+  if(plain)tone+=plain*cos(tau*48*u)*cos(tau*48*v)
+  if(ridge)tone+=ridge*cos(tau*40*u)
+  if(grid)tone+=grid*(cos(tau*16*u)+cos(tau*16*v))
+  tile[i]=tone
  }
  // Pre-filter in linear light. Adjacent levels are chosen by the length of
  // one screen sample projected into the undeformed panel.
@@ -64,7 +61,7 @@ function sample(grid,x,y){
 export function textilePass(g,mat){
  const {color,flatPos,position,normal,ribs}=g.attributes
  const requested=g.userData.fabricIndex
- const id=Number.isInteger(requested)&&swatches[requested]?requested:0
+ const id=Number.isInteger(requested)&&threadFace(requested)?requested:0
  const {nap,sizes}=tiles[id]??=threads(id)
  const c=mat.vertexColors&&color?.array,p=(flatPos||position).array,n=normal?.array
  const stride=flatPos?.itemSize||3

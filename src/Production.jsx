@@ -1,3 +1,4 @@
+import {colorName} from './colorway.js'
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {
   IconArrowRight,IconChevronLeft,IconChevronRight,IconMinus,IconPlus,IconMaximize,
@@ -7,7 +8,7 @@ import {
 import {gradeWarnings} from './model.js'
 import {IB,Modal,Numeric} from './kit.jsx'
 import {ProductPicture} from './ProductPicture.jsx'
-import {allSizes,clamp,colors,cost,fabrics,forSize} from './model.js'
+import {allSizes,clamp,cost,fabrics,forSize} from './model.js'
 import {t,lang,unit} from './i18n.js'
 import {studioSettings,normalizeCrop} from './studio.js'
 import {saveFile} from './media.js'
@@ -24,7 +25,7 @@ const fileCount = count => t(count===1?'1 file':count+' files',count+' 份文件
 function exportOptions(d) {
   const {reference,angles,view,ratio}=studioSettings(d)
   const {zoom}=normalizeCrop(d.photoCrop)
-  const shot=[reference?colors[d.color]:('US '+d.size),angles[view],ratio]
+  const shot=[reference?colorName(d):('US '+d.size),angles[view],ratio]
   if(zoom>100)shot.push(zoom+'%')
   return [
     ['pdf',IconFileTypePdf,'PDF',t('Sample tech pack','打样工艺单'),t('5 A4 pages with fit notes','5 页 A4 文档，含试穿批注')],
@@ -39,7 +40,7 @@ function exportOptions(d) {
 // Generate small thumbnails one at a time. Never retain five print-size canvases.
 function Thumbnail({d,index}) {
   const canvas=useRef(null)
-  const key = [lang(),unit(),d.kind,d.name,d.code,d.color,d.mat,d.weight,d.size,d.sizes,d.seam,d.embroidery,
+  const key = [lang(),unit(),d.kind,d.name,d.code,d.color,d.colorHex,d.mat,d.weight,d.size,d.sizes,d.seam,d.embroidery,
     d.pocket,JSON.stringify(d.dims),index===1?JSON.stringify(d.offsets):'',index===0||index===2?d.qty:'',index===0||index===3?[d.body,d.bodyWaist,d.bodyHip]:'',index===3?[d.notes,d.instructions]:''].join('|')
   useEffect(()=>{
     let alive=true
@@ -188,7 +189,7 @@ export function Production({d,update,toast}) {
       <div className="pr-row"><h2>{t('Sampling','打样设置')}</h2><span className="pr-tag">{t('For review','待复核')}</span></div>
       <div className="pr-garment">
         <div><ProductPicture d={d} view={4} alt={t('Garment reference','单品参考图')}/></div>
-        <div><b title={d.name}>{d.name}</b><small>{colors[d.color]} · {fabrics[d.mat].name} · {d.weight} g/m²</small></div>
+        <div><b title={d.name}>{d.name}</b><small>{colorName(d)} · {fabrics[d.mat].name} · {d.weight} g/m²</small></div>
       </div>
       <div className="pr-row pr-size-head">
         <h3>{t('Sizes to export','输出尺码')}</h3>

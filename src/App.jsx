@@ -21,7 +21,7 @@ const Photo=deferred(()=>import('./Look.jsx'),'Photo')
 const Production=deferred(()=>import('./Production.jsx'),'Production')
 const ExportDialog=deferred(()=>import('./Production.jsx'),'ExportDialog')
 const stagesZh=['设计方案','纸样制版','面料','试穿','摄影棚','生产资料']
-const guidesZh=['用文字描述想法，选择服装品类与尺码。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
+const guidesZh=['对比三款 2D 平铺图，选择面料和颜色，再预览 3D 上身效果。','点选纸样并调整成衣尺寸，查看版片和缝份。','选面料、克重与成衣颜色，查看用量估算。','旋转 3D 人台，比较不同尺码并调整上身效果。','挑选模特角度或单品图，确定交付画幅。','核对工艺单与成本，导出工厂打样资料包。']
 const nextZh=['编辑纸样','选择面料','模拟试穿','进入摄影棚','生成生产资料','导出资料包']
 const guideIcons=[IconPhoto,IconScissors,IconStack2,IconShirt,IconCamera,IconFileText]
 const panels=[Plans,Editor,Materials,Fitting,Photo,Production]
@@ -34,7 +34,7 @@ export function App(){
  const [,refresh]=useState(0)
  const stages=t(['Design','Pattern','Fabric','Fitting','Studio','Production'],stagesZh)
  const next=t(['Edit pattern','Choose fabric','Check fit','Open studio','Tech pack','Export pack'],nextZh)
- const guides=t(['Describe a garment or choose a starting style and size.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
+ const guides=t(['Compare three flat designs, choose a fabric and color, then preview the fit in 3D.','Select a pattern piece and adjust its measurements for one or all sizes.','Choose a fabric, weight and color. Check material usage.','Rotate the 3D form, compare sizes and adjust the fit.','Choose a product or model view and set the aspect ratio.','Review the tech pack and costs, then export your sample files.'],guidesZh)
  const askOnOpen=new URLSearchParams(location.search).get('assistant')==='1'
  const [assistantOpen,showAssistant]=useState(askOnOpen),[assistantLoaded,loadAssistant]=useState(askOnOpen)
  const toggleAssistant=()=>{loadAssistant(true);showAssistant(v=>!v)}
@@ -50,6 +50,13 @@ export function App(){
  const [saved,setSaved]=useState(records)
  const [d,set]=useState(()=>saved.find(x=>x.id===parse()[0])||tryOn(location.hash))
  const [page,view]=useState(()=>d?step(parse()[1],d):publicPage(location.hash))
+ const [preview,showPreview]=useState(()=>parse()[1]==='1'&&parse()[2]==='3d')
+ const flat=page===1&&!preview
+ function planMode(live){
+  if(preview===live)return
+  showPreview(live)
+  try{history.pushState(null,'','#'+d.id+'/1'+(live?'/3d':''))}catch{}
+ }
  const [modal,pop]=useState(''),[msg,say]=useState(''),[title,rename]=useState(''),[ok,flag]=useState(true)
  const [chosenSize,chooseSize]=useState(null)
  const [draft,type]=useState(sample),[ref,attach]=useState(''),[gen,bump]=useState(0)
@@ -141,20 +148,22 @@ export function App(){
  },[])
  useEffect(()=>{
   if(!d||d===applied.current)return
-  if(['try','studio'].includes(parse()[0])){
+  if(['try','studio','design'].includes(parse()[0])){
    try{history.replaceState(null,'','#'+d.id+'/'+d.stage)}catch{/* Private file viewer */}
   }
   store([d,...saved.filter(a=>a.id!==d.id)],d.id,d)
  },[d])
  useEffect(()=>{const back=()=>{const [id,part]=parse(), p=saved.find(x=>x.id===id)||tryOn(location.hash)
-  pop('');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
+  pop('');showPreview(part==='1'&&parse()[2]==='3d');if(p){set({...p,stage:step(part,p)});view(step(part,p))}
   else view(publicPage(location.hash))
  };window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back)},[saved])
  useEffect(()=>{document.title=page>0?stages[page-1]+' · '+d.name+' — Formline':page===-3?t('Oversized Hoodie · FT–400 — Formline','宽松落肩连帽卫衣 · FT–400 — Formline'):t('Formline · From idea to garment','Formline · 从灵感到成衣');window.scrollTo(0,0)},[page,d?.name,lang()])
  function go(n,project=d){
   pop('')
   if(n>0&&!project)return
-  const hash=n>0?project.id+'/'+n:publicPath(n)
+  const live=n===1&&page===1&&preview&&project.id===d.id&&project!==d
+  showPreview(live)
+  const hash=n>0?project.id+'/'+n+(live?'/3d':''):publicPath(n)
   if(location.hash!=='#'+hash){
    try{history.pushState(null,'','#'+hash)}catch{ /* file viewer with restricted history */ }
   }
@@ -208,7 +217,7 @@ export function App(){
    toast(copy?t('Copy opened. The original is unchanged.','已打开副本，原项目已保留。'):t('Project imported as a new copy.','已导入为独立项目。'))
   }catch(error){toast(error.message)}
  }
- const shared={d,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ const shared={d,preview,planMode,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
  const assistantLabel=t('Ask Formline','问问 Formline')
@@ -226,7 +235,7 @@ export function App(){
     <button className="unitbtn" aria-label={unit()==='in'?t('Switch to centimeters','切换为厘米'):t('Switch to inches','切换为英寸')} title={t('Switch units','切换单位')} onClick={()=>{setUnit(unit()==='in'?'cm':'in');refresh(x=>x+1)}}><span className={unit()==='in'?'on':''}>in</span><small>/</small><span className={unit()==='cm'?'on':''}>cm</span></button>
     <button className="langbtn" aria-label={t('Switch to Chinese','切换为英文')} title={t('Switch to Chinese','切换为英文')} onClick={toggleLanguage}><IconWorld size={17}/>{t('中文','EN')}</button>
    </div>
-   {inApp?<><IB className="back" label={page===1?t('Back to home','返回首页'):t('Previous step','上一步')} icon={IconChevronLeft} onClick={()=>go(page-1)}/><button className="btn primary next" onClick={()=>page===6?pop('export'):go(page+1)}>{page===6&&<IconDownload size={17}/>}{next[page-1]}{page!==6&&<IconArrowRight size={17}/>}</button></>:
+   {inApp?<><IB className="back" label={flat?t('Back to home','返回首页'):t('Previous step','上一步')} icon={IconChevronLeft} onClick={()=>page===1&&preview?planMode(false):go(page-1)}/><button className="btn primary next" onClick={()=>flat?planMode(true):page===6?pop('export'):go(page+1)}>{page===6&&<IconDownload size={17}/>}{flat?t('Preview in 3D','预览 3D'):next[page-1]}{page!==6&&<IconArrowRight size={17}/>}</button></>:
     <>{cloud&&<CloudButton cloud={cloud} open={openCloud}/>}<button className="guide" onClick={()=>pop('guide')} title={t('Workflow guide','流程指南')}><IconBook2 size={19}/><span>{t('Guide','流程指南')}</span></button><button className="btn dark new" aria-label={t("New project","新建项目")} onClick={fresh}><IconPlus size={17}/><span>{t('New project','新建项目')}</span></button></>}
   </div>
  </header>

@@ -1,5 +1,7 @@
+import {briefColor,colorName} from './colorway.js'
 import {t,fmt,unit,onLocale} from './i18n.js'
-import {blocks,detectKind,variantBlocks,defaultMat,newFabrics,measurementSets} from './kinds.js'
+import {fabricCatalog,fabricKind,matchFabric} from './fabricLibrary.js'
+import {blocks,detectKind,variantBlocks,defaultMat,names,measurementSets} from './kinds.js'
 export {kinds,kindName,detectKind} from './kinds.js'
 export const swatches = ['#222226','#efece3','#212e44']
 export const allSizes=['XXS','XS','S','M','L','XL','XXL','XXXL']
@@ -38,18 +40,20 @@ const samples=[
 ]
 const priorSample=['A relaxed black drop-shoulder hoodie in 400 gsm cotton French terry, with a kangaroo pocket and subtle tonal embroidery on the left chest.','一件炭黑色宽松落肩连帽卫衣，400 克纯棉毛圈布，袋鼠兜，左胸加一枚低调的同色刺绣。']
 export const localizedBrief=str=>{const pair=[...samples,priorSample].find(a=>a.includes(str))||Object.values(blocks).flat().find(row=>row[2]===str||row[3]===str)?.slice(2,4);return pair?t(...pair):str}
-export const fabricBrief=i=>{const f=fabrics[i],color=colors[i%3];if(i>=4)return stylesFor(['tee','sweater','pants'][i-4])[0].text;return t('A relaxed '+color.toLowerCase()+' hoodie in '+f.weight+' gsm '+f.name.toLowerCase()+'.','使用'+f.weight+' 克'+f.name+'制作一件'+color+'色宽松连帽卫衣。')}
+export function fabricBrief(i){
+ const f=fabrics[i],kind=fabricKind(i),color=colors[i%3]
+ if(!f)return sample
+ if(i>=4&&i<=6)return stylesFor(kind)[0].text
+ const [en,garment]=names[kind]
+ const name=kind==='tee'?en:en.toLowerCase(),item=kind==='pants'?'一条':'一件'
+ return t((kind==='pants'?'Relaxed ':'A relaxed ')+color.toLowerCase()+' '+name+' in '+f.weight+' gsm '+f.name.toLowerCase()+'.',
+  '使用'+f.weight+' 克'+f.name+'制作'+item+color+'色宽松'+garment+'。')
+}
 export const localizedProject=d=>({...d,kind:d.kind||'hoodie',name:namePair(d.variant,d.kind)?.includes(d.name)?styleName(d.variant,d.kind):d.name,brief:d.fabricTemplate!=null?fabricBrief(d.fabricTemplate):localizedBrief(d.brief)})
 export let colors,fabrics,measures,variations,sample
 function localize(){
  colors=t(['Jet black','Ivory','Navy'],['炭黑','米白','藏蓝'])
- fabrics=[
- {name:t('Heavy French terry','重磅毛圈布'),composition:t('100% cotton','100% 棉'),weight:400,code:'FT-400',price:55,feel:t('Structured · Dense','挺括 · 厚实'),desc:t('A dense looped back holds the shape of dropped shoulders and a full hood.','反面保留细密的毛圈，撑起落肩和帽身的轮廓。')},
- {name:t('Combed double knit','精梳双面布'),composition:t('100% cotton','100% 棉'),weight:320,code:'DK-320',price:47,feel:t('Smooth · Soft','细腻 · 柔软'),desc:t('Smooth on both sides, with a soft drape for everyday layering.','平整细密的表面，适合春秋的日常叠穿。')},
- {name:t('Brushed fleece','棉混纺拉绒布'),composition:t('80% cotton, 20% polyester','80% 棉 20% 涤纶'),weight:360,code:'BF-360',price:49,feel:t('Warm · Lofty','保暖 · 蓬松'),desc:t('A plush brushed interior adds warmth to a cropped, roomy silhouette.','细密绒面蓄热，适合做短款宽身的秋冬外层。')},
- {name:t('Heather fleece','混色抓绒布'),composition:t('65% cotton, 35% polyester','65% 棉 35% 涤纶'),weight:380,code:'ML-380',price:50,feel:t('Flexible · Light','柔韧 · 轻暖'),desc:t('A heathered face with a lofty back for casual sportswear.','表面带混色肌理，背面蓬松，适合休闲运动版型。')}
- ]
- fabrics.push(...newFabrics())
+ fabrics=fabricCatalog(t)
  measures={
  length:[t('Body length','衣长'),40,110,t('High shoulder to hem','肩颈点至下摆'),2,1],
  chest:[t('Chest','胸围'),70,210,t('Underarm width × 2','腋下平量乘二'),4,2],
@@ -146,11 +150,14 @@ export function parseMeasure(text){
 
 const patterns={length:'衣长|(?:body )?length',chest:'胸围|chest(?: circumference)?|bust',hem:'下摆围?|hem(?: circumference)?',shoulder:'肩宽|shoulder(?: width)?',sleeve:'袖长|sleeve(?:[ -]+length)?',cuff:'袖口宽|cuff(?: width)?',hood:'帽高|hood height',pocket:'袋宽|pocket width',band:'领罗纹高|罗纹高|腰头高|(?:waistband|rib) height',neck:'领宽|neck width',waist:'腰围|waist(?: circumference)?',hip:'臀围|hips?(?: circumference)?',rise:'前浪|前裆|(?:front )?rise',inseam:'内长|内缝长|inseam',thigh:'大腿围|thigh(?: circumference)?',knee:'膝围|knee(?: circumference)?',opening:'裤脚围|脚口围|leg opening'}
 export function parseBrief(s='',inputUnit=unit(),fallback='hoodie'){
+ const colorHex=briefColor(s)
+ // Hex dyes may include three-digit sequences that look like a fabric weight.
+ s=s.replace(/#(?:[a-f\d]{6}|[a-f\d]{3})(?![a-z\d])/gi,' ')
  const kind=detectKind(s)||fallback,measures=measuresFor(kind)
- const color=/米白|白色|乳白|象牙|奶油|white|ivory|cream/i.test(s)?1:/藏蓝|蓝色|深蓝|海军蓝|blue|navy/i.test(s)?2:/黑|black/i.test(s)?0:null
+ const color=colorHex?null:/米白|白色|乳白|象牙|奶油|white|ivory|cream/i.test(s)?1:/藏蓝|蓝色|深蓝|海军蓝|blue|navy/i.test(s)?2:/黑|black/i.test(s)?0:null
  const style=/直身|classic|tapered|锥形/i.test(s)?1:/短款|短版|阔腿|crop|wide.leg/i.test(s)?2:/宽松|落肩|oversize|relaxed/i.test(s)?0:/直筒|修身|合身|regular|straight|fitted/i.test(s)?1:/drop.shoulder/i.test(s)?0:null
- const mat=/斜纹|twill/i.test(s)?6:/毛线|羊毛|merino|wool/i.test(s)?5:/平纹|jersey/i.test(s)?4:/精梳|双面|combed|double knit/i.test(s)?1:/抓绒|混色|heather/i.test(s)?3:/拉绒|加绒|brushed|fleece/i.test(s)?2:/毛圈|terry/i.test(s)?0:/纯棉|cotton/i.test(s)?(defaultMat[kind]??0):null
- const weight=Number(s.match(/(\d{3})\s*(?:克|g)/i)?.[1]||0)
+ const mat=matchFabric(s,kind)??(/纯棉|cotton/i.test(s)?(defaultMat[kind]??0):null)
+ const weight=Number(s.match(/(?:^|[^\d.])(\d{3})\s*(?:克|gsm\b|g\b)/i)?.[1]||0)
  const sz=s.match(/(?:^|[^a-z0-9\/'’])(?:us\s*)?(XXS|XS|S|M|L|XL|XXL|XXXL|2XL|3XL)(?![a-z0-9²]|['’]s)/i)?.[1]
  const size=sz?.toUpperCase().replace('2XL','XXL').replace('3XL','XXXL')
  const dims={}
@@ -163,7 +170,7 @@ export function parseBrief(s='',inputUnit=unit(),fallback='hoodie'){
   const n=cm(+match[1]*(isInch?2.54:1))
   if(n>=measures[k][1]&&n<=measures[k][2])dims[k]=n
  }
- return {kind,color,style,mat,size,weight:weight>=125&&weight<=600?weight:null,dims}
+ return {kind,color,...(colorHex?{colorHex}:{}),style,mat,size,weight:weight>=125&&weight<=600?weight:null,dims}
 }
 export function option(s,i,specSize,specUnit=unit(),fallback){
  const r=parseBrief(s,specUnit,fallback),kind=r.kind, main=i===(r.style??(kind==='hoodie'?r.color:0)??0), size=specSize||r.size||'M'
@@ -174,7 +181,7 @@ export function option(s,i,specSize,specUnit=unit(),fallback){
  for(const [k,v] of Object.entries(r.dims))base[k]=cm(v-grade(k,size,kind))
  const embroidery=main?!/无刺绣|不要刺绣|不绣|不加刺绣|去掉刺绣|纯色|无标|(?:no|without|remove)[^.。]*embroider/i.test(s)&&(/刺绣|胸标|绣花|embroider/i.test(s)||color===0):color===0
  const pocket=main?(/袋鼠兜|口袋|pocket/i.test(s)||i!==1)&&!/(无|不要|去掉|不加|取消|没有)(袋鼠兜|口袋|袋鼠口袋)|(?:no|without|remove)[^.。]*pocket/i.test(s):color!==1
- return forSize({kind,variant:i,mat,color,weight:(main&&r.weight)||fabrics[mat].weight,base,specUnit,specSize:size,offsets:{},embroidery:kind==='hoodie'&&embroidery,pocket:kind==='hoodie'&&pocket},size)
+ return forSize({kind,variant:i,mat,color,...(main&&r.colorHex?{colorHex:r.colorHex}:{}),weight:((main||mat===r.mat)&&r.weight)||fabrics[mat].weight,base,specUnit,specSize:size,offsets:{},embroidery:kind==='hoodie'&&embroidery,pocket:kind==='hoodie'&&pocket},size)
 }
 export function create(s,reference='',preferred,fallback){
  const r=parseBrief(s,unit(),fallback), v=option(s,r.style??(r.kind==='hoodie'?r.color:0)??0,preferred,unit(),r.kind)
@@ -204,9 +211,9 @@ export function bomRows(d){
  const kg=+(area*1.18*d.weight/1e7).toFixed(3)
  const rib=(tee?0:(m.hem*.86+m.cuff*4)*m.band)+(m.neck||0)*2.55*(tee?m.band:2)
  const items=[
- [t('Main fabric','主布'),colors[d.color]+' '+f.name+' '+d.weight+'g/m²',kg,'kg',f.price],
+ [t('Main fabric','主布'),colorName(d)+' '+f.name+' '+d.weight+'g/m²',kg,'kg',f.price],
  pants?[t('Elastic','松紧带'),t('Waist, relaxed length','自然腰围参考长度'),+(m.waist/100).toFixed(3),'m',4.6]:
- [t('Rib knit','罗纹'),colors[d.color]+t(' stretch rib',' 弹力罗纹'),+(rib*.000105).toFixed(3),'kg',62],
+ [t('Rib knit','罗纹'),colorName(d)+t(' stretch rib',' 弹力罗纹'),+(rib*.000105).toFixed(3),'kg',62],
  ...(d.kind==='hoodie'?[[t('Drawcord kit','帽绳套件'),t('6 mm cotton cord, two 15 mm tips, two 7 mm ID gunmetal eyelets','6 mm 纯棉绳，15 mm 绳头 ×2，内径 7 mm 枪色鸡眼 ×2'),1,t('set','套'),null]]:[]),
  [t('Thread','缝纫线'),t('Matching 40s/2','同色 40s/2'),1,t('set','套'),1.2],
  ...(d.embroidery?[[t('Embroidery','胸前绣花'),t('Tonal mark, artwork pending','同色小标 · 图稿待确认'),1,t('pc','处'),3.5]]:[]),

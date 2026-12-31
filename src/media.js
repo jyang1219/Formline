@@ -1,3 +1,4 @@
+import {fabricBase,fabricFace,fabricWeave} from './fabricLibrary.js'
 import {t} from './i18n.js'
 import form from './art/form.webp'
 import form2 from './art/form2.webp'
@@ -16,18 +17,29 @@ export async function pictureCanvas(color,view,kind){
   if(pics.has(id))return pics.get(id)
   if(kind==='fabric'&&color>=4){
     const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=660
-    const ctx=canvas.getContext('2d'), im=ctx.createImageData(660,660)
-    const {cos,sin}=Math, wool=color===5, twill=color===6
-    let seed=50
-    for(let y=0,i=0;y<660;y++)for(let x=0;x<660;x++,i+=4){
+    const face=fabricFace(color),side=face?360:660
+    canvas.width=canvas.height=side
+    const ctx=canvas.getContext('2d'), im=ctx.createImageData(side,side)
+    const {cos,sin}=Math, family=fabricBase(color),wool=family===5,twill=family===6
+    const [repeat,nap,knit,bias,fibre,heather]=face||[]
+    const {plain=0,ridge=0,grid=0}=fabricWeave(color)
+    const base=face?[141,182,117,158,201,154,133][family]:wool?146:twill?89:197
+    let seed=face?50+color:50
+    for(let y=0,i=0;y<side;y++)for(let x=0;x<side;x++,i+=4){
       seed=seed*16807%2147483647
       const u=x+14*sin(y/147)+9*sin(x/155),v=y+5*cos(x/137)
-      const grain=(seed/2147483647-.5)*(wool?52:28)
-      const k=wool?u*.31:u*.94
-      const texture=twill?10*sin((u+v)*.81)+6*cos(v*2.52):12*cos(k)+14*cos(2*k)+15*sin(v*(wool?.35:1.2)-Math.abs(sin(k*.5))*4)
+      const grain=(seed/2147483647-.5)*(face?fibre*230+nap*430:wool?52:28)
+      let texture
+      if(face){
+        const a=3.8*u/repeat,b=3.8*v/repeat
+        texture=knit*(82*cos(a)+81*sin(1.25*b-Math.abs(sin(.5*a))*4))
+          +bias*(84*sin(2*(a+b))+42*cos(b*2.3))+heather*87*sin(b*1.71+.23*cos(.41*a))
+          +plain*142*cos(1.5*a)*cos(1.5*b)+ridge*145*cos(1.25*a)+grid*116*(cos(.5*a)+cos(.5*b))
+      }else{
+        const k=wool?u*.31:u*.94
+        texture=twill?10*sin((u+v)*.81)+6*cos(v*2.52):12*cos(k)+14*cos(2*k)+15*sin(v*(wool?.35:1.2)-Math.abs(sin(k*.5))*4)
+      }
       const light=grain+texture+17*sin((x+y*.5)/80)+9*cos((x-y)/130)
-      const base=wool?146:twill?89:197
       im.data[i]=base+light;im.data[i+1]=base+light-(twill?9:4);im.data[i+2]=base+light-(twill?18:11);im.data[i+3]=255
     }
     ctx.putImageData(im,0,0);pics.set(id,canvas);return canvas
