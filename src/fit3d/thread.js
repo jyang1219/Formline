@@ -200,7 +200,9 @@ export function shadeThread(pass,pixels,o,a,b,c,u,v,nx,ny,nz,shadow){
  }
  if(pass.mark&&!pass.back){
   const {chest,ink,mark}=pass
-  if(chest[a]*w+chest[b]*u+chest[c]*v>.99&&sampleMark(mark,x,y,ink)){
+  // The laid-out pattern measures down from the shoulder, whereas the
+  // on-body rest mesh uses positive Y up.
+  if(chest[a]*w+chest[b]*u+chest[c]*v>.99&&sampleMark(mark,x,pass.flat?-y:y,ink)){
    dr=dr*(1-ink[3])+ink[0]
    dg=dg*(1-ink[3])+ink[1]
    db=db*(1-ink[3])+ink[2]

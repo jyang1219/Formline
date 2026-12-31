@@ -1,6 +1,5 @@
-import {usePrint} from './design/usePrint.js'
 import {PhotoFlat,frameFor} from './design/PhotoFlat.jsx'
-import {useDiffusion,DiffusionControls} from './design/diffusion.jsx'
+import {useCloudPhotos,CloudStatus} from './design/CloudPhotos.jsx'
 import {revisedDesign,batchSize,choices,selection,newSeed} from './design/choices.js'
 import {designTitle} from './design/brief.js'
 import {DyePicker,FinishBar,FabricList} from './Finish'
@@ -43,7 +42,6 @@ function displayBrief(d){
 
 export function Home({text,type,reference,attach,start,toast,saved,go,open,stages,chosenSize,chooseSize}){
  const picker=useRef(), [detail,setDetail]=useState(false),[focus,setFocus]=useState(false)
- const [withPhotos,photos]=useState(false)
  const {size:briefSize,kind}=parseBrief(text)
  const variations=stylesFor(kind)
  const size=chosenSize??briefSize??'M'
@@ -58,7 +56,7 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
  }
  const launch=(stage=1)=>{
   if(!text.trim()&&!reference){toast(t('Describe your garment or try a style below.','先写下一个想法，或选择下方的示例'));return}
-  start(text,reference,null,size,stage,withPhotos)
+  start(text,reference,null,size,stage)
  }
  const pick=kind=>{changeText(stylesFor(kind)[0].text);document.querySelector('.compose textarea')?.focus()}
  return <div className="homewrap">
@@ -79,11 +77,10 @@ export function Home({text,type,reference,attach,start,toast,saved,go,open,stage
       </label>
       <button className="btn primary launch" onClick={()=>launch()}><IconSparkles size={18}/>{t('Generate designs','生成设计方案')}<IconArrowRight size={17}/></button>
      </div>
-     <label className="photo-launch">
-      <input type="checkbox" checked={withPhotos} onChange={e=>photos(e.target.checked)}/>
-      <span>{t('Generate AI photos','生成 AI 成衣照')}</span>
-      <small>{t('WebGPU · 3.9 GB on first use','需 WebGPU · 首次下载 3.9 GB')}</small>
-     </label>
+     <div className="photo-launch">
+      <span>{t('4 cloud images per brief','每次云端生成 4 款平铺图')}</span>
+      <small>{t('Only garment settings and lettering are sent for rendering.','仅将款式参数和衣服上的短文字发送至云端出图。')}</small>
+     </div>
     </div>
     <div className="prompts">{kinds.map(kind=><button key={kind} aria-pressed={detectKind(text)===kind} className={detectKind(text)===kind?'current':''} onClick={()=>pick(kind)}>{kindName(kind)}</button>)}<button className="direct-fit" onClick={()=>launch(4)}>{t('Try in 3D','3D 试穿')}<IconArrowUpRight size={14}/></button></div>
     <a className="rose-example" href="#collection/rose">{t('Try four AI-generated hoodies','试穿四款 AI 生成的卫衣')} <IconArrowUpRight size={15}/></a>
@@ -199,7 +196,7 @@ function QuickFit({d,field,select,update}){
  </div>
 }
 
-export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaunch}){
+export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
  const shownBrief=displayBrief(d)
  const [editing,edit]=useState(false),[val,write]=useState(shownBrief),[mode,setMode]=useState(0)
  const [active,select]=useState(null)
@@ -244,18 +241,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaun
  const example=d.kind==='pants'?(unit()==='in'?t('waist 34 in, inseam 30 in','腰围 34 in、内长 30 in'):t('waist 86 cm, inseam 78 cm','腰围 86 cm、内长 78 cm')):unit()==='in'?t('length 27 in, chest 48 in','衣长 27 in、胸围 48 in'):t('length 68 cm, chest 120 cm','衣长 68 cm、胸围 120 cm')
  const face=mode?'back':'front',side=mode?t('Back','背面'):t('Front','正面')
  const frame=frameFor(opts)
- const ai=useDiffusion(opts,face,!preview)
- const print=usePrint(d,preview&&face==='front'?ai.images[activeIndex]:null)
- const fitting=React.useMemo(()=>print.artwork?{...d,artwork:print.artwork}:d,[d,print.artwork])
- // Consume the home opt-in exactly once, after the design screen mounts.
- React.useEffect(()=>{
-  if(photoLaunch?.current!==d.id||preview)return
-  const timer=setTimeout(()=>{
-   photoLaunch.current=null
-   ai.start()
-  },0)
-  return ()=>clearTimeout(timer)
- },[d.id,preview])
+ const ai=useCloudPhotos(opts,face,frame,!preview)
  const flatImage=(p,i,large=false)=><PhotoFlat frame={frame} d={p} view={face} small={preview} large={large} source={ai.images[i]}
   alt={[titles[i],colorName(p),t('2D flat','成衣平铺'),side].join(' · ')}/>
  const openTrial=()=>{browse(null);planMode(true)}
@@ -269,7 +255,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaun
   }else if(ai.images[expanded]){
    const response=await fetch(ai.images[expanded])
    const image=await response.blob()
-   saveFile(image,file+(image.type==='image/webp'?'.webp':image.type==='image/jpeg'?'.jpg':'.png'))
+   saveFile(image,file+'.png')
   }
  }
  return <div className="plans pageScroll designs" ref={panel}><div className="plansbody">
@@ -289,11 +275,11 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaun
    <button type="button" className="generate-more" onClick={more}><IconSparkles size={16}/>{t('Generate 4 more','再生成 4 款')}<IconChevronRight size={15}/></button>
    {activeIndex===null&&<button className="return-choice" onClick={()=>browse(null)}>{t('Show selection','查看已选')}</button>}
   </div>
-  <DiffusionControls ai={ai}/>
+  <CloudStatus ai={ai}/>
  </div>}
  {preview?<div className="plan-preview">
   <section className="plan-live" aria-label={t('Try on your design','试穿所选方案')}>
-   <LiveFit d={fitting} field={field} selectField={select} previewAngle={face}/>
+   <LiveFit d={d} field={field} selectField={select} previewAngle={face}/>
   </section>
   <div className="plan-details">
    <div className="mini-designs">
@@ -306,8 +292,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaun
     <p>{fabrics[d.mat].name} · {d.weight} g/m²</p>
     <Measurements dims={d.dims}/>
    </div>
-   {print.available&&<label className="preview-print"><input type="checkbox" checked={!print.off} onChange={e=>print.toggle(!e.target.checked)}/>{t('Preview detected chest artwork','试穿时显示识别出的胸前图案')}</label>}
-   {ai.images[activeIndex]&&<small className="muted">{t('The 3D garment uses the selected cut, fabric, dyes and supported trims. Artwork in the AI photo may differ.', '3D 采用所选版型、面料、配色和支持的工艺。AI 图中的图案可能不同。')}</small>}
+   <small className="muted">{t('The cut, dyes and chest detail carry over. Drape and lighting change on the body.','试穿沿用平铺图的版型、配色和胸标。上身后的垂坠和光影会变化。')}</small>
    <QuickFit d={d} field={field} select={select} update={update}/>
    <button type="button" className="btn" onClick={()=>planMode(false)}><IconArrowLeft size={16}/>{t('Compare 2D designs','返回对比 2D 方案')}</button>
   </div>
@@ -328,7 +313,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode,photoLaun
  </div>}
  <div className="dirfoot">
   <span>{preview?t('Drag to rotate or pull the fabric. Use the measurements to refine your fit.','旋转人台或拉动布料，调整部位尺寸。'):
-    t('Quick previews use AI-generated cuts and fabric photos. In 3D, the fit and supported design details follow your selection.','快速预览根据 AI 生成的版型与面料图合成。3D 沿用所选版型和已支持的工艺细节。')}</span>
+    t('Check the details before fitting. We support basic trims and small chest designs. Complex prints may be omitted.','试穿前请核对设计细节。支持常用工艺和小胸标，复杂印花可能会省略。')}</span>
   <button className="textlink" onClick={()=>preview?go(2):openTrial()}>{preview?t('Edit pattern','编辑所选款式'):t('Try on design ','试穿款式 ')+String(chosenIndex+1).padStart(2,'0')} <IconArrowRight size={17}/></button>
  </div>
  {expanded!==null&&<Modal cls="flat-gallery" title={label(expanded)+' · '+titles[expanded]} close={()=>enlarge(null)}>

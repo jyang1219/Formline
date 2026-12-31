@@ -30,13 +30,11 @@ The [product view](https://jyang1219.github.io/Formline/#studio/hoodie/M) uses s
 
 The app runs locally in the browser and saves projects to browser storage for that origin. No API keys or cloud account are required. English and Chinese labels, centimeters and inches are supported.
 
-### Quick previews and AI photos
+### Cloud flat lays and live fitting
 
-[Open four AI-generated hoodie photos](https://jyang1219.github.io/Formline/#collection/rose) to try on a saved batch without downloading the model.
+[Try four rose hoodies](https://jyang1219.github.io/Formline/#collection/rose) or enter a new brief. The public site automatically renders four options in the cloud. No image model download or sign-in is required. Lightweight local previews remain available while images load, when offline or on self-hosted copies.
 
-Quick previews use a local measurement model and smooth textile imagery. Check **Generate AI photos** on the home page or use the same button in Design to generate individual flat lays from your brief and each cut. This optional step requires a compatible WebGPU device and a first download of about 3.9 GB. A change to fabric, dye or size shows the quick preview again. Generate fresh photos for the new settings, or enlarge an image to download it. Photos stay in local browser storage and are excluded from project sync and factory files.
-
-Live 3D uses the chosen measurements, fabric, colors and supported trims. Live 3D in Design can preview a small high-contrast left chest motif detected in a front photo. This temporary print preview can be turned off. Arbitrary artwork, lettering and new structures cannot be reliably reconstructed from a photo. Zippers and contrast panels are surface details. A patternmaker still needs to draft the corresponding splits and placements in the base DXF. See [design generation](docs/design.md).
+The browser converts supported English and Chinese phrases to garment settings. Only the render recipe including short garment lettering is submitted to the image service. A specialized cut model and textile generator work with smooth reference imagery. Live 3D uses the same measurements, dyes, supported trims and chest artwork. Arbitrary silhouettes and complex graphics are outside the current vocabulary. See [design and fitting](docs/design.md) for details.
 
 ### [Ask Formline](https://jyang1219.github.io/Formline/?assistant=1)
 

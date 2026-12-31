@@ -1,4 +1,5 @@
 import {garmentHex} from './dye.js'
+import {designArtwork} from '../design/motifs.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown} from '@tabler/icons-react'
 import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
@@ -58,7 +59,9 @@ function FabricReference({d}){
  </section>
 }
 
-export function LiveFit({d,field,selectField,layout,changeLayout,compare=false,previewAngle}){
+export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=false,previewAngle}){
+ // Keep the derived pixels outside the project and out of animation frames.
+ const d=React.useMemo(()=>input.artwork===undefined?{...input,artwork:designArtwork(input)}:input,[input])
  const measures=measuresFor(d)
  if(!measures[field])field=d.kind==='pants'?'hip':'chest'
  const marker=useRef(null),last=useRef(null)

@@ -37,7 +37,7 @@ const panelZone=/(?:^\s*(?:的|色|拼接|拼|撞色|对比色|contrast(?:ing)?|
 const panelBefore=/(?:袖子?|拼袖|条纹|腰头|饰条|色带|sleeves?|stripe|waistband|tape\b)\s*(?:in|are|is|是|为|用|做成|[:：])?\s*$/
 // Keep decoration colors separate from garment dyes, including when a
 // designer changes the main swatch and regenerates the illustration.
-const artZone=/^(?:的|色|小|刺绣|绣的|印的|embroidered |printed |small )*(?:图案|印花|字母|字样|胸标|爱心|心形|玫瑰|花朵|图形|刺绣|花纹|徽标|logo|lettering|hearts?|graphics?|rose|flower|motif|print|emblem|embroidery|illustration|stars?)/i
+const artZone=/^(?:的|色|小|刺绣|绣的|印的|embroidered |printed |small )*(?:图案|印花|字母|字样|胸标|爱心|心形|玫瑰|花朵|图形|刺绣|花纹|徽标|logo|lettering|hearts?|graphics?|rose|flower|motif|print|emblem|embroidery|illustration|stars?|daisy|daisies|mountain|moon|cat\b|bird|badge|crest|monogram|triangle|diamond|雏菊|小猫|猫|鸟|月亮|月牙|山峰|山脉|星星|五角星|徽章|几何|三角|菱形|心(?:刺绣|图案|标志|印花|胸标)|geometric|crescent|kitten|swallow|sparrow|雪山|燕子)/i
 function decoration(context,before){
  return artZone.test(context)||/(?:印花|图案|字母|刺绣|胸标|徽标|logo|lettering|print|motif|embroidery)\s*(?:in|is|为|是|用|做成|[:：])\s*$/i.test(before)
 }

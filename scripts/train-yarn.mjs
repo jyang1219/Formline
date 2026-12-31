@@ -1,0 +1,124 @@
+/**
+ * Run with node scripts/train-yarn.mjs (requires libwebp's dwebp on PATH).
+ * All training data comes from this repo's generated art. These are visual
+ * priors, not measurements of physical fibres or a text-to-image model.
+ */
+import {execFileSync} from 'node:child_process'
+import {writeFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {fabricWeave} from '../src/fabricLibrary.js'
+
+function luminance(file){
+ const rgb=execFileSync('dwebp',['-quiet',fileURLToPath(new URL('../src/art/'+file,import.meta.url)),'-ppm','-o','-'],{maxBuffer:6_000_000})
+ const header='P6\n1254 1254\n255\n'
+ if(rgb.subarray(0,header.length).toString()!==header||rgb.length!==header.length+1254**2*3)throw Error('Check training atlas dimensions')
+ const y=new Float32Array(1254**2)
+ for(let i=0,p=header.length;i<y.length;i++,p+=3)y[i]=(rgb[p]+2*rgb[p+1]+rgb[p+2])/4
+ return y
+}
+
+// Average 2x2 samples on the macro swatches. Remove broad illumination with a
+// 9x9 local mean, then standardize to keep dye independent of the source colour.
+function detail(image,x0,y0,w,h,step=1){
+ const stride=w+1,lum=new Float32Array(w*h),sum=new Float64Array(stride*(h+1))
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const p=(y0+y*step)*1254+x0+x*step,i=y*stride+x
+  const l=step===1?image[p]:(image[p]+image[p+1]+image[p+1254]+image[p+1255])/4
+  lum[y*w+x]=l
+  sum[i+stride+1]=l+sum[i+1]+sum[i+stride]-sum[i]
+ }
+ const width=w-8,height=h-8,data=new Float32Array(width*height)
+ const split=Math.floor(height*.8)
+ let energy=0
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*stride+x,j=i+stride*9
+  const l=lum[(y+4)*w+x+4]-(sum[j+9]-sum[j]-sum[i+9]+sum[i])/81
+  data[y*width+x]=l
+  if(y<split)energy+=l*l
+ }
+ const gain=Math.sqrt(width*split/energy)
+ for(let i=0;i<data.length;i++)data[i]=Math.max(-3.5,Math.min(3.5,gain*data[i]))
+ return {data,width,height,split}
+}
+
+const macro=luminance('fabrics.webp'),flat=luminance('atlas/front.webp')
+const swatches=[
+ ...[0,1,2,3].map(i=>detail(macro,17+627*(i%2),17+627*(i>>1),296,296,2)),
+ detail(flat,799,145,279,385), // jersey torso without neck or hems
+ detail(flat,185,746,262,399), // sweater torso
+ detail(flat,812,805,89,385)   // twill, left leg
+]
+
+let state=5140347
+const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+const hidden=8,params=hidden*9+2,batch=96,steps=1800
+const zeros=()=>new Float64Array(params)
+
+// One conditional Gaussian per texel, given six causal neighbours. Train
+// a tiny 6 -> 8 -> 2 MLP for each material family by maximum likelihood.
+// Keep the flat weight layout in sync with src/design/yarnModel.js.
+function train({data,width,height,split},family){
+ const w=zeros(),g=zeros(),m=zeros(),v=zeros()
+ const context=new Float64Array(6),activation=new Float64Array(hidden),derivative=new Float64Array(hidden)
+ for(let j=2;j<params;j++)w[j]=(random()-.5)*.65
+ function sample(i,learn){
+  context[0]=data[i-1]
+  context[1]=data[i-2]
+  context[2]=data[i-width-1]
+  context[3]=data[i-width]
+  context[4]=data[i-width+1]
+  context[5]=data[i-2*width]
+  let mean=w[0],spread=w[1]
+  for(let j=0,k=2;j<hidden;j++,k+=9){
+   let a=w[k+6]
+   for(let c=0;c<6;c++)a+=context[c]*w[k+c]
+   const inv=1/Math.sqrt(1+a*a)
+   activation[j]=a*inv
+   derivative[j]=inv*inv*inv
+   mean+=w[k+7]*activation[j]
+   spread+=w[k+8]*activation[j]
+  }
+  const inv=1/Math.sqrt(1+spread*spread)
+  const sigma=.85+.75*spread*inv,r=(mean-data[i])/sigma
+  if(!learn)return Math.log(sigma)+.5*r*r
+  const dm=r/sigma,ds=(1-r*r)/sigma*.75*inv*inv*inv
+  g[0]+=dm
+  g[1]+=ds
+  for(let j=0,k=2;j<hidden;j++,k+=9){
+   const da=(w[k+7]*dm+w[k+8]*ds)*derivative[j]
+   for(let c=0;c<6;c++)g[k+c]+=da*context[c]
+   g[k+6]+=da
+   g[k+7]+=dm*activation[j]
+   g[k+8]+=ds*activation[j]
+  }
+ }
+ for(let t=1;t<=steps;t++){
+  g.fill(0)
+  for(let b=0;b<batch;b++){
+   const x=2+Math.floor(random()*(width-3)),y=2+Math.floor(random()*(split-2))
+   sample(y*width+x,true)
+  }
+  const rate=.007*(1-.92*t/steps)*Math.sqrt(1-.999**t)/(1-.9**t)
+  for(let j=0;j<params;j++){
+   const grad=g[j]/batch
+   m[j]=.9*m[j]+.1*grad
+   v[j]=.999*v[j]+.001*grad*grad
+   w[j]-=rate*m[j]/(Math.sqrt(v[j])+1e-8)
+  }
+ }
+ let loss=0,baseline=0,n=0
+ // Gap excludes any overlap of the local mean windows and predictor context.
+ for(let y=split+11;y<height;y++)for(let x=2;x<width-1;x++){
+  const i=y*width+x
+  loss+=sample(i,false)
+  baseline+=.5*data[i]**2
+  n++
+ }
+ const gain=(baseline-loss)/n
+ console.log(fabricWeave(family).code,n,'held-out texels, gain over independent unit normal (nats/texel)',gain.toFixed(4))
+ if(!(gain>0))throw Error('Training did not improve held-out likelihood')
+ return Array.from(w,value=>Number(value.toFixed(6)))
+}
+const lines=swatches.map((swatch,family)=>' '+JSON.stringify(train(swatch,family))+', // '+fabricWeave(family).code)
+writeFileSync(new URL('../src/design/yarnWeights.js',import.meta.url),
+ '// Generated by node scripts/train-yarn.mjs from fabrics.webp and atlas/front.webp.\nexport default [\n'+lines.join('\n')+'\n]\n')

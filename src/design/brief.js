@@ -1,4 +1,4 @@
-import models from './cutModel.js'
+import {decode} from './decoder.js'
 import {intent,details} from './cutIntent.js'
 import {t} from '../i18n.js'
 import {blocks} from '../kinds.js'
@@ -26,13 +26,6 @@ function controls(intent,seed,index){
   return z*(index?(j===1?0.85:1):.36)
  })
 }
-const dot=(w,x)=>x.reduce((a,b,i)=>a+b*w[i],w[x.length])
-function decode(kind,x){
- const {hidden,outputs}=models[kind]
- const h=hidden.map(row=>Math.tanh(dot(row,x)))
- return Object.fromEntries(Object.entries(outputs).map(([key,w])=>[key,Math.round(dot(w,h)*10)/10]))
-}
-
 function specification(d,dims){
  const fields=measuresFor(d)
  const base={}
@@ -71,15 +64,25 @@ function constrain(d,spec){
  }
 }
 
-export function generateCuts(d,seed,count=4){
- const code=Math.trunc(Number(seed))>>>0
- const batch=code===0?1:1+(code-1)%2147483647
+function fitIntent(d){
  // Combine known translations only for the stock briefs, so switching
  // locale does not alter their underlying fit controls or future proposals.
  const pair=blocks[d.kind]?.find(row=>row[2]===d.brief||row[3]===d.brief)
  const words=pair?pair[2]+' '+pair[3]:(d.brief||'')
+ return intent(words,d.kind==='pants')
+}
+
+// Only bounded design coordinates, not the natural language description,
+// need to leave the browser for the garment image service.
+export function fitVector(d,seed,index){
+ return controls(fitIntent(d),seed,index)
+}
+
+export function generateCuts(d,seed,count=4){
+ const code=Math.trunc(Number(seed))>>>0
+ const batch=code===0?1:1+(code-1)%2147483647
  const parsed=parseBrief(d.brief,d.specUnit,d.kind)
- const lower=d.kind==='pants',z=intent(words,lower),opts=details(d,parsed),spec=specification(d,parsed.dims)
+ const lower=d.kind==='pants',z=fitIntent(d),opts=details(d,parsed),spec=specification(d,parsed.dims)
  const name=d.name===styleName(d.variant,d.kind)?kindName(d.kind):d.name
  const textile=opts.autoMat==null?{}:{mat:opts.autoMat,weight:parsed.weight??fabrics[opts.autoMat].weight}
  const panels=lower?['plain','stripe','contrast']:['plain','raglan','stripe','contrast']

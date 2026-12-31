@@ -6,6 +6,8 @@ import * as T from '../native/three.module.js'
 import {cutPanels} from './cuts.js'
 import {sew,triangulate} from './sew.js'
 import {stitchPattern} from './applique.js'
+import {chestPrint} from './artwork.js'
+import {designArtwork} from '../design/motifs.js'
 
 const {min,max,floor,ceil,sin,cos,hypot,PI}=Math
 
@@ -120,9 +122,19 @@ function embroidery(point,p){
  const mat=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.66})
  return new T.Mesh(g,mat)
 }
-export function productPose(d){
+// Resolve before sending the design to a render worker. A null mark is
+// already resolved, so workers never need a copy of the original brief.
+export const withArtwork=d=>d.artwork===undefined?{...d,artwork:designArtwork(d)}:d
+
+export function productPose(input){
+ const d=withArtwork(input)
  const parts=cutPanels(d),positions=sew(d,parts.panels,parts.seams,parts)
  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94})
+ let printed=false
+ if(d.artwork){
+  mat.userData.artwork=chestPrint(mat)
+  printed=mat.userData.artwork.update(d)
+ }
  const scene=new T.Scene(),trim=finishes()
  let cords,emblem
  function recolor(data){
@@ -142,7 +154,9 @@ export function productPose(d){
   productDetails(g,p,d)
   add(p.name,new T.Mesh(g,mat))
   for(const line of p.trim)trim.line(point,line)
-  if(p.name==='front'&&d.embroidery){
+  if(p.name==='front'&&printed){
+   g.setAttribute('chestPanel',new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1))
+  }else if(p.name==='front'&&d.embroidery){
    emblem=embroidery(point,p)
    add('Embroidery',emblem)
   }

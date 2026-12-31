@@ -1,8 +1,8 @@
-// Browser-only AI previews. Never persist the prompt, design, project ID,
+// Browser-only image cache. Never persist the prompt, design, project ID,
 // model URL, filename, or data from the project's cloud sync.
 export const photoLimit=24
 const dbName='formline:local-photos-v1',table='photos'
-const valid=blob=>blob instanceof Blob&&blob.size>0&&blob.size<=2*1024*1024&&
+const valid=blob=>blob instanceof Blob&&blob.size>0&&blob.size<=4*1024*1024&&
  /^image\/(png|jpeg|webp)$/.test(blob.type)
 let tick=0
 
@@ -12,7 +12,7 @@ async function digest(key){
 }
 
 // Cache misses, disabled storage, quota errors and blocked database upgrades
-// must never stop the immediate flat renderer or hold up an opt-in generation.
+// must never stop the immediate flat renderer or hold up a cloud request.
 function transaction(mode,run){
  return new Promise(resolve=>{
   let db,done=false

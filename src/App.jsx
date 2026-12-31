@@ -198,10 +198,8 @@ export function App(){
    say('')
    refresh(x=>x+1)
  }
- const photoLaunch=useRef(null)
- const start=(text,img='',mat=null,size,stage=1,withPhotos=false)=>{
+ const start=(text,img='',mat=null,size,stage=1)=>{
   const p={...create(text.trim()||sample,img,size),...mat}
-  photoLaunch.current=withPhotos&&stage===1?p.id:null
   go(stage,beginDesign(p))
  }
  function fresh(){chooseSize(null);type('');attach('');bump(a=>a+1);go(0);requestAnimationFrame(()=>document.querySelector('.compose textarea')?.focus())}
@@ -223,7 +221,7 @@ export function App(){
    toast(copy?t('Copy opened. The original is unchanged.','已打开副本，原项目已保留。'):t('Project imported as a new copy.','已导入为独立项目。'))
   }catch(error){toast(error.message)}
  }
- const shared={d,preview,photoLaunch,planMode,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
+ const shared={d,preview,planMode,openLookbook:()=>pop('lookbook'),cloud,openCloud,backup,importFile,switchKind,setSize,update,toast,go,pop,saved,stages,start,open:(item)=>go(item.stage,item),fresh}
  const close=()=>pop('')
  const inApp=page>0,Screen=panels[page-1]
  const assistantLabel=t('Ask Formline','问问 Formline')

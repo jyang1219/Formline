@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/prepare-sites-build.mjs && node scripts/pages.mjs",
     "preview": "vite preview",
+    "build:cloud": "node scripts/build-cloud.mjs",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test": "npm run build && node scripts/test.mjs",
     "test:stress": "npm run build && node scripts/test.mjs --stress",

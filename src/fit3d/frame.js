@@ -4,15 +4,15 @@ import {garmentSpec} from './garment.js'
 import {createSolver} from './solver.js'
 import {garmentSurface} from './surface.js'
 import {softwareRenderer} from './software.js'
-import {productPose} from './product.js'
+import {productPose,withArtwork} from './product.js'
 import {designKey,designAccent} from './designColors.js'
 import {garmentHex} from './dye.js'
 
 const products=new Map(), drapes=new Map(), poses=new Map()
 const later=()=>new Promise(done=>setTimeout(done,0))
 export const drapeKey=d=>JSON.stringify([d.kind,d.body,d.bodyWaist,d.bodyHip,d.mat,d.weight,d.dims])
-const poseKey=d=>JSON.stringify([drapeKey(d),d.pocket,d.embroidery,...designKey(d)])
-export const photoKey=(d,view,ratio)=>JSON.stringify([poseKey(d),garmentHex(d).toLowerCase(),designAccent(d),view,ratio])
+const poseKey=d=>JSON.stringify([drapeKey(d),d.pocket,d.embroidery,d.artwork?.id,...designKey(d)])
+export const photoKey=(d,view,ratio)=>JSON.stringify([poseKey(withArtwork(d)),garmentHex(d).toLowerCase(),designAccent(d),view,ratio])
 function cached(map,key,count,create){
  if(!map.has(key)){
   if(map.size>=count)map.delete(map.keys().next().value)
@@ -45,7 +45,8 @@ function pose(d){
   return {scene,box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}
  })
 }
-export async function renderPhoto(d,view,ratio,canvas,thumbnail=false){
+export async function renderPhoto(input,view,ratio,canvas,thumbnail=false){
+  const d=withArtwork(input)
   const {scene,box,recolor}=view===4
    ?await cached(products,poseKey(d),2,async()=>{await later();return productPose(d)})
    :await pose(d)

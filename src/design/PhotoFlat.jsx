@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
+import {motifRecipe,renderArtwork} from './motifs.js'
 import front from '../art/atlas/front.webp'
 import rear from '../art/atlas/back.webp'
 import {decodeSheet,frameFor,synthesize} from './appearance.js'
@@ -64,12 +65,13 @@ function pump(canvas){
 export function PhotoFlat({d,view='front',alt,frame=frameFor([d]),small=false,large=false,source}){
  const ref=useRef(null),[error,fail]=useState(false),[ready,drawn]=useState(false)
  const {kind,dims,mat,color,colorHex,weight,design,pocket,embroidery}=d
- const params=JSON.stringify({d:{kind,dims,mat,color,colorHex,weight,design,pocket,embroidery},frame,back:view==='back'})
+ const params=JSON.stringify({d:{kind,dims,mat,color,colorHex,weight,design,pocket,embroidery},motif:motifRecipe(d),frame,back:view==='back'})
  useEffect(()=>{
   const canvas=ref.current
   if(!canvas||source)return
   canvas.setAttribute('aria-busy','true')
   const info=JSON.parse(params)
+  if(info.motif&&!info.back)info.d.artwork=renderArtwork(info.motif)
   const width=Math.round((small?210:large?1000:660)*Math.min(1,frame.width/frame.height))
   const task={payload:{id:++sequence,...info,width,url:info.back?rear:front},show:result=>{
    const {width,height,data}=result

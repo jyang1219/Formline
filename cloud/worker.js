@@ -1,3 +1,6 @@
+import {renderGarment} from './render.js'
+import {loadSheet} from './atlas.js'
+
 const origin = 'https://jyang1219.github.io'
 const limit = 6 * 1024 * 1024
 const enc = new TextEncoder()
@@ -35,11 +38,16 @@ async function readBody(req){
 async function route(req,env){
   const url=new URL(req.url)
   if(url.pathname==='/')return Response.redirect(origin+'/Formline/#projects',302)
-  if(url.pathname!=='/v1/library'||url.search)return reply(404)
+  const image=url.pathname==='/v2/garment'
+  if((!image&&url.pathname!=='/v1/library')||url.search)return reply(404)
   const from=req.headers.get('Origin')
   if(from && from!==origin)return reply(403)
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers})
   if(req.method!=='POST')return reply(405)
+  if(image){
+    if(from!==origin)return reply(403)
+    return renderGarment(req,headers,loadSheet)
+  }
   if(req.headers.get('Content-Type')?.split(';')[0]!=='text/plain')return reply(415)
   let input
   try{input=await readBody(req)}catch{return reply(400)}
