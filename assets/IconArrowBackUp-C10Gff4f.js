@@ -1,0 +1,1 @@
+import{c as o}from"./index-Bj_8-nXm.js";/** @license @tabler/icons-react v3.64.0 - MIT */const a=[["path",{d:"M9 14l-4 -4l4 -4",key:"svg-0"}],["path",{d:"M5 10h11a4 4 0 1 1 0 8h-1",key:"svg-1"}]],c=o("outline","arrow-back-up","ArrowBackUp",a);export{c as I};
