@@ -372,6 +372,10 @@ function trunk(skin,{profile,body,lower}){
       relief-=1.28*pectoral+.7*gauss(h,10,6)*front*s*s
     }
     let x=(rx-recess+lift)*s,z=z0+(rz-recess-relief+lift)*c
+    // Ease into the occiput instead of inheriting the sharp change of
+    // centre between the jaw support and the first collar station.
+    const depth=5.51+2.48*(neck-.9)+.036*(h+7.3)**2
+    if(z< -depth)z=mix(z,-depth,smooth((-h-1.6)/3)*smooth((-c-.42)/.51))
     if(h< -3){
       // At the nape the anatomical neck and the jaw have different
       // centres. Keep the neck inside the graded collar contact margin.

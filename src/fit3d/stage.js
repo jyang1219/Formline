@@ -1,3 +1,4 @@
+import {stance} from './stance.js'
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
@@ -66,6 +67,8 @@ export function mountStage(host,d,respond){
  if(!gpu){canvas=document.createElement('canvas');renderer=softwareRenderer(canvas)}
  host.append(canvas)
  let {profile,group}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
+ let posture=stance(profile)
+ posture.dress(group)
  let spec=garmentSpec(d,profile),record=fitKey(d)
  // The fitted silhouette is evaluated once per edit. Gravity and contact
  // run only while draping, leaving the size controls free between edits.
@@ -198,7 +201,7 @@ export function mountStage(host,d,respond){
     outfit.style(d,spec)
     needsFit=false
    }
-   outfit.update(positions(),profile,!awake,!cloth)
+   outfit.update(posture.cloth(positions()),profile,!awake,!cloth)
    if(gpu)renderer.shadowMap.needsUpdate=true
    framingOverflow();dirty=false
   }
@@ -234,6 +237,7 @@ export function mountStage(host,d,respond){
     release(group,true)
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
     profile=body.profile;group=body.group;scene.add(group)
+    posture=stance(profile);posture.dress(group)
    }
    record=key
    if(!cloth){
@@ -305,7 +309,7 @@ export function mountStage(host,d,respond){
  function single(e){
   const grab=tool==='pull'||e.shiftKey,hit=cast(e,grab)
   if(grab&&hit?.point){
-   const start=new T.Vector3().fromArray(positions(),hit.index*3)
+   const start=new T.Vector3().fromBufferAttribute(outfit.main.geometry.attributes.position,hit.index)
    const right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
    const up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1)
    const scale=(camera.top-camera.bottom)/height
@@ -315,7 +319,7 @@ export function mountStage(host,d,respond){
      setDrape(true)
      pulling=true
      const dest=start.clone().addScaledVector(right,dx*scale).addScaledVector(up,-dy*scale)
-     cloth.grab(hit.index,dest.toArray());wake()
+     cloth.grab(hit.index,posture.solverTarget(dest));wake()
     },
     release(){
      if(!pulling)return

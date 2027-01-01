@@ -1,3 +1,4 @@
+import {stance} from './stance.js'
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
@@ -30,7 +31,9 @@ function pose(d){
   const p=await cached(drapes,drapeKey(d),8,async()=>fittedPositions(spec,profile,d))
   await later()
   const scene=new T.Scene(),outfit=garmentSurface(spec,d)
-  outfit.update(p,profile,true,true)
+  const posture=stance(profile)
+  posture.dress(group)
+  outfit.update(posture.cloth(p),profile,true,true)
   group.traverse(node=>node.layers.set(1))
   scene.add(outfit.group,group)
   return {scene,box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}

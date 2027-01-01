@@ -102,7 +102,7 @@ function studioShadow(verts,j,map,key){
 // The interactive path stores front and back colours, while Studio carries
 // the smooth normal and two soft shadow factors for per-pixel lighting.
 function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection,softShadow,atlas){
- const {position,normal,color,uv}=geometry.attributes
+ const {position,normal,color,uv,neckLight}=geometry.attributes
  const p=position.array,n=normal?.array,c=material.vertexColors&&color?.array
  const q=clip.elements,m=normalMatrix.elements
  const base=material.color, br=base.r,bg=base.g,bb=base.b
@@ -163,6 +163,12 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
    out[k]=encode((br*diffuse+sheen)*(c?c[v]:1))
    out[k+1]=encode((bg*diffuse+sheen)*(c?c[v+1]:1))
    out[k+2]=encode((bb*diffuse+sheen)*(c?c[v+2]:1))
+   if(neckLight){
+    const o=i/3*4,light=neckLight.array,a=light[o+3]
+    if(a>0)for(let channel=0;channel<3;channel++){
+     out[k+channel]=encode((1-a)*linear[round(out[k+channel])]+a*light[o+channel])
+    }
+   }
    nx=-nx;ny=-ny;nz=-nz
   }
  }
@@ -171,7 +177,7 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
 // Scanline spans avoid testing entire bounding boxes for skinny seam triangles.
 // Vertices are in pixel-centre space. Shared edges are included from both
 // sides, avoiding cracks when a moving seam lands on an integer pixel.
-function raster(s,index,start,end,depth,pixels,width,height,opacity,textile,atlas){
+function raster(s,index,start,end,depth,pixels,width,height,opacity,textile,atlas,contactMask,neck){
  const stride=pixels?9:6
  for(let t=start;t+2<end;t+=3){
   let a=(index?index[t]:t)*stride
@@ -218,6 +224,12 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity,textile,atla
    for(let i=py*width+left,finish=py*width+right;i<=finish;i++,current+=zx,u+=ux,v+=vx){
     if(current>depth[i]||current< -1||current>1)continue
     depth[i]=current
+    // Portrait lighting already includes occlusion. Do not darken the
+    // same junction again in the final supersampled textile contact pass.
+    if(contactMask&&!(py&1)&&!(i&1)){
+     const blend=neck?(1-u-v)*neck[sa*4+3]+u*neck[sb*4+3]+v*neck[sc*4+3]:0
+     contactMask[(py>>1)*(width>>1)+((i-py*width)>>1)]=atlas?255:round(255*blend)
+    }
     const o=i*4
     if(textile){
      const occlusion=s[a+sh]*(1-u-v)+s[b+sh]*u+s[c+sh]*v
@@ -244,14 +256,14 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity,textile,atla
 
 // Resolve four subpixels for product shots and print exports. Keep the
 // interactive canvas on its original single-sample, bounded-cost path.
-function resolve(source,target,w,h,occlude){
+function resolve(source,target,w,h,occlude,mask){
  const row=w*8
  for(let y=0,k=0;y<h;y++){
   for(let x=0,i=y*2*row;x<w;x++,i+=8,k+=4){
    const a=source[i+3],b=source[i+7],c=source[i+row+3],d=source[i+row+7]
    const sum=a+b+c+d
    if(sum===0)continue
-   const shade=occlude&&sum===1020?occlude(i/4,x,y):1
+   const shade=occlude&&sum===1020?1-(1-occlude(i/4,x,y))*(1-mask[k/4]/255):1
    for(let j=0;j<3;j++){
     const q=i+j
     target[k+j]=shade*(a*source[q]+b*source[q+4]+c*source[q+row]+d*source[q+row+4])/sum
@@ -263,7 +275,7 @@ function resolve(source,target,w,h,occlude){
 export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
  const ctx=canvas.getContext('2d',{alpha:true})
  if(!ctx)throw new Error('Canvas 2D unavailable')
- let image,pixels,depth,width,height,fabric,screen=new Float32Array(0)
+ let image,pixels,depth,contactMask,width,height,fabric,screen=new Float32Array(0)
  const modelView=new Matrix4(),clip=new Matrix4(),normals=new Matrix3()
  const toLight=new Matrix4(),lightTransform=new Matrix4(),origin=new Matrix4().makeTranslation(0,25,0)
  const basis=backdrop&&antialias?productLight:lightBasis
@@ -284,6 +296,7 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
   width=antialias?2*nextW:nextW
   height=antialias?2*nextH:nextH
   pixels=antialias?new Uint8ClampedArray(width*height*4):image.data
+  contactMask=antialias?new Uint8Array(nextW*nextH):null
   depth=new Float32Array(width*height)
  }
  function draw(g,mat,start,end,light){
@@ -299,7 +312,7 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
    map.type===UnsignedByteType&&map.format===RGBAFormat&&map.colorSpace===SRGBColorSpace&&map.image?.data?map.image:null
   shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements,antialias?studioShadow:shadow,atlas)
   const opacity=mat.transparent?round(255*mat.opacity):255
-  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile,atlas)
+  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile,atlas,contactMask,g.attributes.neckLight?.array)
  }
  function render(scene,camera){
   if(!image)return
@@ -343,13 +356,13 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
    image.data.fill(0)
    const pitch=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom/height:0
    const ao=fabric&&pitch>0?contact(depth,width,height,(camera.far-camera.near)/2,pitch):null
-   resolve(pixels,image.data,canvas.width,canvas.height,ao)
+   resolve(pixels,image.data,canvas.width,canvas.height,ao,contactMask)
    if(backdrop&&ao)backdropShadow(image.data,canvas.width,canvas.height,2*pitch)
   }
   ctx.putImageData(image,0,0)
  }
  function dispose(){
-  pixels=image=depth=null
+  pixels=image=depth=contactMask=null
   screen=new Float32Array(0)
   canvas.width=canvas.height=1
  }

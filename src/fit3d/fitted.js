@@ -77,7 +77,11 @@ function top(p,spec,form,d){
    const width=support(x+.66,mix(cx+.55,girth*.184,.52)-band*.77)
    const depth=support(z+.66,mix(cz+.55,girth*.132,.5)-band*.67)
    const arm=form.arm((h-5)/57)
-   const limit=arm[0]-arm[3]-1.26
+   // With very large chest ease, the sleeve's inner fold reaches farther
+   // into the side panel than the bare arm radius. Reserve room at the
+   // elbow without tightening the measured hem or the sewn underarm.
+   const fold=d.kind==='hoodie'?.84*ease((girth-form.chest-42)/28)*ease((h-27)/9)*ease((56-h)/10):0
+   const limit=arm[0]-arm[3]-1.26-fold
    const targetX=s*min(width,limit)
    const targetZ=center+c*depth
    // At the armpit ease the turn from the shared rim to the lower shell.
@@ -250,7 +254,12 @@ export function fittedPositions(spec,profile,d,positions=spec.rest,out){
    for(let k=0;k<3;k++)p[a+k]+=p[i+k]-positions[i+k]
    if(settle&&j>4){
     const reserve=gap(p[a],p[a+1],p[a+2])
-    const delta=settle*ease((j-4)/4)*ease((14-j)/4)*min(1.33,drape*max(0,reserve-.21))
+    // A short facing rolls up at the exit. A broad shoulder leaves
+    // more room to settle the outer return along the supporting panel.
+    const casing=j===8?1-.25*ease((108-profile.chest)/8)*ease((14-abs(p[a]))/7):1
+    const wing=ease((positions[i+2]-2.35)/4.6)*ease((profile.chest-120)/16)*ease((abs(p[a])-4)/3)*ease((13-j)/3)*ease((j-5)/3)
+    const limit=casing*settle*ease((j-4)/4)*ease((14-j)/4)*min(1.33,drape*max(0,reserve-.21))
+    const delta=mix(limit,min(1.35,max(0,reserve-.1)),wing)
     p[a+1]-=slope*delta
     p[a+2]-=delta
    }

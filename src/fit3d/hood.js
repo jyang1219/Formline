@@ -43,12 +43,13 @@ export function buildHood({d,m,profile,xyz,pins,tri,xyzAt,paths,torso,point,grid
  const extra=smooth((ease-24)/9)*reach*smooth((m.hood-32)/5)*(1-smooth((m.hood-41)/9))
  const seat=reach*(.35+.65*smooth((m.chest-106)/10))*smooth((m.hood-27)/8)*(1-smooth((m.hood-44)/10))
  const neckSupport=c=>smooth((c-.982)/.018)*seat
+ const chestLift=2+1.45*smooth((28-ease)/3)*(1-smooth((profile.chest-84)/10))
  for(let i=0;i<n;i++){
   const w=neckSupport(cos(i*2*PI/n))
   if(!w)continue
   const a=3*torso[0][i],b=torso[1][i],e=torso[2][i]
   xyz[a+1]+=.98*w
-  xyz[a+2]+=2*w
+  xyz[a+2]+=chestLift*w
   xyz[3*b+2]+=1.24*w
   xyz[3*e+2]+=(1.03+.36*smooth((124-m.chest)/8))*w
   pins[b]+=(.9-pins[b])*w*.98
@@ -93,7 +94,7 @@ export function buildHood({d,m,profile,xyz,pins,tri,xyzAt,paths,torso,point,grid
   const id=torso[0][(n-i)%n],[x,baseY,baseZ]=xyzAt(id)
   // Shape the free hood against the original neckline dimensions.
   const move=neckSupport(-c)
-  const h=baseY-.98*move,z=baseZ-2*move
+  const h=baseY-.98*move,z=baseZ-chestLift*move
   const shoulder=smooth((.93-Math.abs(c))/.64)
   const front=max(0,-c),back=smooth((c-.48)/.52),apron=smooth((c-.27)/.53)
   // Leave room for the inner turn at the throat while allowing the
@@ -198,6 +199,67 @@ export function buildHood({d,m,profile,xyz,pins,tri,xyzAt,paths,torso,point,grid
    return point(xx,yy-backSlope*napeFall-frontSlope*jawDrop,zz+napeFall-jawDrop,
      k===1||k>=12?.91:k<4?.54:.27-.26*tail,2,light)
   }))
+ }
+ // Seat the folded facing on the actual yoke, allowing its outside and
+ // inside plies to travel together. The hem arches gently at the spine,
+ // with its bearing points either side where the shoulder blades lie.
+ const steepSlope=2.4
+ const shoulderLoad=scale*smooth((profile.chest-94)/15)
+ const steep=shoulderLoad?yoke(xyz,tri,-1,steepSlope):null
+ const narrow=1-smooth((profile.chest-90)/10)
+ const spread=5+1.05*narrow**4*smooth((28-ease)/3)
+ const hemSpace=.36+.23*smooth((23-ease)/7)
+ const throat=.13-.64*smooth((profile.chest-100)/12)
+ const settleFold=(row,k,move,slope,side=-1)=>{
+  const id=row[k]*3
+  xyz[id+1]-=move*slope
+  xyz[id+2]-=side*move
+ }
+ const distance=(fn,row,k)=>fn(...xyzAt(row[k]))
+ for(let i=0;i<n;i++){
+  // Use the arc distance in 7.5-degree intervals around the opening.
+  const row=hood[i],arc=Math.abs(i-n/2)*48/n,face=24-arc
+  if(arc<=6){
+   const weight=smooth((6-arc)/2)*scale
+   for(let k=7;k<=12;k++){
+    const w=scale*narrow*bell((arc-4)/1.43)*smooth((k-7)/2)*smooth((13-k)/2)
+    xyz[row[k]*3]+=Math.sign(xyz[row[k]*3])*1.34*w
+   }
+   const turn=weight*(1.92*bell(arc/1.76)-.72*bell((arc-2)/1.2))
+   for(const k of [8,9,10,11])xyz[row[k]*3+1]+=turn*(k===8?.53:k===11?.21:1)+(k===9?.32*weight:0)
+   const tail=scale*smooth((spread-arc)/1.05)*min(2,max(0,distance(backGap,row,10)-hemSpace))
+   const back=weight*smooth((arc-2)/2)*(1-smooth((profile.chest-92)/7))*min(1.45,max(0,distance(backGap,row,11)-.58))
+   settleFold(row,10,tail,backSlope)
+   settleFold(row,11,back,backSlope)
+   settleFold(row,9,tail,backSlope)
+   settleFold(row,8,.62*tail+.24*back,backSlope)
+   settleFold(row,7,.45*back,backSlope)
+  }
+  // At the shoulder the supporting panel is nearly horizontal. Cast
+  // down toward it instead of continuing inwards toward the spine.
+  if(steep&&arc>=6&&arc<=9){
+   const weight=shoulderLoad*bell((arc-7.4)/1.08)
+   for(let k=8;k<=12;k++){
+    const move=weight*min(.78,max(0,distance(steep,row,k)-.28))*(k===8?.38:k===12?.35:1)
+    settleFold(row,k,move,steepSlope)
+   }
+  }
+  // Spread the front roll across the collarbone, leaving room around
+  // the throat. Keep both the drawcord exits and shared neck attached.
+  if(face<=7){
+   const wing=scale*bell((face-3.8)/1.63)
+   for(let k=4;k<=12;k++){
+    const w=wing*smooth((k-4)/4)*smooth((11.3-k)/2.88)
+    xyz[row[k]*3]+=Math.sign(xyz[row[k]*3])*2.21*w
+    xyz[row[k]*3+1]-=(.84+.5*smooth((profile.chest-115)/16))*w
+    xyz[row[k]*3+1]+=throat*scale*bell(face/2.2)*smooth((k-5)/2)*smooth((11-k)/2)
+   }
+   const weight=scale*smooth((face-1)/2)*smooth((7-face)/2)*smooth((profile.chest-114)/22)
+   for(let k=7;k<=11;k++){
+    const move=weight*min(.65,max(0,distance(chestGap,row,k)-.31))*(k===7?.35:k===11?.3:1)
+    settleFold(row,k,move,frontSlope,1)
+   }
+  }
  }
  hood.push(hood[0])
  grid(hood,2,()=> 'hood')

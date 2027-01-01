@@ -1,3 +1,5 @@
+import {relaxFace} from './expression.js'
+import {blendNeck,headScale,chinY,skinLight,napeWeight} from './neck.js'
 import * as T from '../native/three.module.js'
 import {unzlibSync} from 'fflate'
 import {width,height,earW,earH,pixels} from './portraitAtlas.js'
@@ -64,7 +66,10 @@ function patch(name,cols,rows,map,point,reverse=false){
   const chin=(1-smooth(pos[j+1]/3.6))*Math.max(0,-ny)
   const jaw=smooth((6-pos[j+1])/2.5)*smooth((1-pos[j+2])/4)
   const value=.86+.105*ny-.107*nx+.026*nz-.24*chin-.138*jaw
-  colors.push(value,value*.91,value*.85)
+  const h=pos[j+1]+chinY,z=pos[j+2]
+  const mix=name==='Head'?napeWeight(h,z):0,common=mix*skinLight(pos[j],h,z)
+  const portrait=value*(1-mix)
+  colors.push(portrait+common,portrait*.91+common,portrait*.85+common)
  }
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  g.computeBoundingSphere()
@@ -119,7 +124,7 @@ function portrait(){
  const skull=patch('Head',128,112,skin,(u,v,j,i)=>{
   if(i===0)section=scan(scanY(v))
   const [x,y,z]=contour(section,u)
-  return [x,y,z,u,v]
+  return [...relaxFace(x,y,z),u,v]
  })
  for(const side of [-1,1]){
   const pinna=patch('Ear',40,18,ear,(u,v)=>{
@@ -139,8 +144,8 @@ let master
 export function attachPortrait(mesh,profile){
  master??=portrait()
  const head=master.clone()
- const size=profile.chest/100-1
- head.scale.set(1+.105*size,1+.028*size,1+.062*size)
- head.position.y=5.15
+ head.scale.set(...headScale(profile.chest))
+ head.position.y=chinY
+ blendNeck(mesh,profile.chest)
  mesh.add(head)
 }
