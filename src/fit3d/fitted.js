@@ -1,3 +1,4 @@
+import {seatHood} from './hoodContact.js'
 import {yoke} from './hood.js'
 // A presentation pass for checking the pattern on a stationary dress form.
 // Work in centimetres on the sewn mesh. The pattern, pinned particles and
@@ -266,5 +267,6 @@ export function fittedPositions(spec,profile,d,positions=spec.rest,out){
    profile.project(p,a,2,.58)
   }
  }
+ seatHood(p,spec,profile,d.dims)
  return p
 }

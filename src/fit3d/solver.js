@@ -1,6 +1,7 @@
 import {fabricBase} from '../fabricLibrary.js'
 import {panelMetric,panelResponse} from './panel-metric.js'
 import {fabricResponse} from './calibration.js'
+import {hoodSupport} from './hoodContact.js'
 import {createContact,contactStats,sameTopology} from "./contact.js"
 // Fitted garments, world cm, +Y up. Flat panels supply grain and stitch lengths.
 // The fitted shape provides soft attachments and an initial arrangement.
@@ -160,6 +161,7 @@ export function createSolver(spec,profile,fabric={}) {
   let savedLengths=edges.current.slice()
   let drag=0,friction=0,gap=0,shaping=0,morphing=false
   let picked=-1,brush=[],pointer=[0,0,0]
+  let hoodLoad=null
 
   function configure(next,first) {
     const mat=materials[fabricBase(fabric.mat)]
@@ -199,6 +201,7 @@ export function createSolver(spec,profile,fabric={}) {
       else if(changed||edges.start[q]!==a||edges.end[q]!==b)edges.current[q]=distance(guide,a,b)
       edges.start[q]=a;edges.end[q]=b
     }
+    hoodLoad=hoodSupport(next,profile,fabric.dims)
     morphing=!first
   }
 
@@ -380,6 +383,13 @@ export function createSolver(spec,profile,fabric={}) {
       // mesh samples. Lateral motion is softer, especially at the hem.
       const vertical=1/(1+hh*(spring[i]+shaping))
       const lateral=1/(1+hh*(spring[i]+.38*shaping))
+      // A spring offset on the lining, applied before all length and
+      // contact constraints. The user can still pull it clear of the back.
+      if(hoodLoad){
+        p[a]+=hh*(spring[i]+.38*shaping)*hoodLoad[a]
+        p[a+1]+=hh*(spring[i]+shaping)*hoodLoad[a+1]
+        p[a+2]+=hh*(spring[i]+.38*shaping)*hoodLoad[a+2]
+      }
       p[a]=guide[a]+(p[a]-guide[a]+v[a]*h*decay)*lateral
       p[a+1]=guide[a+1]+(p[a+1]-guide[a+1]+v[a+1]*h*decay-GRAVITY*hh)*vertical
       p[a+2]=guide[a+2]+(p[a+2]-guide[a+2]+v[a+2]*h*decay)*lateral

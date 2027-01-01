@@ -1,7 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {OrthographicCamera,Raycaster,Vector3} from '../src/native/three.module.js'
-import {fitGestures,frameCamera,transformView,MIN_ZOOM,MAX_ZOOM} from '../src/fit3d/navigation.js'
+import {fitGestures,frameCamera,transformView,MIN_ZOOM,MAX_ZOOM,backFacing,viewAngles} from '../src/fit3d/navigation.js'
+
+test('A small orbit near the rear or either profile does not flip the flat pattern',()=>{
+ for(const side of [viewAngles.side,viewAngles.otherSide]){
+  for(const last of [true,false]){
+   for(const offset of [-.03,0,.03])assert.equal(backFacing(side+offset,last),last)
+  }
+  assert.equal(backFacing(side*1.14,false),true)
+  assert.equal(backFacing(side*.86,true),false)
+ }
+ assert.equal(backFacing(viewAngles.back+.22,true),true)
+ assert.equal(backFacing(6*Math.PI,true),false)
+})
 
 const centered=()=>({x:0,y:0,zoom:1})
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`)
@@ -190,12 +202,13 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
  for(const kind of ['tee','hoodie','pants','sweater']){
   // Pick near the panel centre, away from the moving crotch seam.
   const x=kind==='pants'?20:0,y=kind==='pants'?-40:-24
-  const selected=[],changes=[]
+  const selected=[],changes=[],faces=[]
   let zoom=1,angle='front'
   const api=mountStage(host,create(stylesFor(kind)[0].text),(type,value)=>{
    if(type==='select')selected.push(value)
    if(type==='zoom')zoom=value
    if(type==='angle')angle=value
+   if(type==='back')faces.push(value)
    if(type==='adjust')changes.push(value)
   })
   try{
@@ -217,6 +230,21 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
     top=Math.min(r,top);bottom=Math.max(r,bottom)
    }
    assert.ok(top>h*.09&&bottom<h*.91&&bottom-top>h*.68,kind)
+   // A phone in split view leaves less than 170 px for the 3D panel.
+   // Neither the form label nor the controls may cover the head or shoes.
+   host.clientWidth=162;host.clientHeight=258
+   resize();draw()
+   const compact=canvas.image
+   const clearBand=(image,from,to)=>{
+    const {data,width:w,height:h}=image
+    for(let j=Math.floor(from*h);j<Math.floor(to*h);j++)
+     for(let i=0;i<w;i++)if(data[(j*w+i)*4+3]>0)return false
+    return true
+   }
+   assert.ok(clearBand(compact,0,40/258)&&clearBand(compact,1-42/258,1),kind)
+   api.control('framing','garment');draw()
+   if(kind!=='pants')assert.ok(clearBand(canvas.image,0,40/258),kind)
+   host.clientWidth=width;host.clientHeight=height;resize()
    api.control('framing','portrait');draw()
    const closeup=canvas.image
    const center=4*(Math.floor(h*.38)*w+Math.floor(w/2))
@@ -290,6 +318,17 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
    send('pointerdown',1,x,y);send('pointermove',1,x+90,y+30);send('pointerup',1,x+90,y+30);draw()
    assert.equal(angle,'custom')
    assert.equal(selected.length,2)
+   api.control('reset')
+   faces.length=0
+   api.control('angle',viewAngles.back)
+   api.control('orbit',.22)
+   api.control('angle',viewAngles.otherSide)
+   assert.deepEqual(faces,[true])
+   api.control('orbit',.22)
+   api.control('angle',viewAngles.side)
+   api.control('orbit',.22)
+   api.control('reset')
+   assert.deepEqual(faces,[true,false,true,false])
   }finally{api.dispose()}
  }
 })

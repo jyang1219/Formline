@@ -23,14 +23,7 @@ function audit(spec){
  }
 }
 
-for(const size of allSizes)test('400 GSM hood rests on both shoulders in smooth and draped side views, US '+size,t=>{
- const d=tryOn('#try/hoodie/'+size)
- assert.equal(d.weight,400)
- const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
- const pose=stance(profile),spec=garmentSpec(d,profile),check=audit(spec)
- const solver=createSolver(spec,profile,d)
- check(spec.rest,'pattern')
- check(solver.positions,'initial fit')
+function profileCheck(t,spec,d,profile){
  const view=garmentSurface(spec,d),scene=new Scene()
  // Draw only fabric and its sewn welts. The model cannot mask a gap and
  // free-hanging drawstrings cannot be mistaken for the hood lining.
@@ -45,13 +38,7 @@ for(const size of allSizes)test('400 GSM hood rests on both shoulders in smooth 
  t.after(()=>renderer.dispose())
  renderer.setSize(width,height)
  const camera=new OrthographicCamera(-34,34,20,-20,1,700)
- for(const smooth of [true,false]){
-  if(!smooth)for(let i=0;i<68;i++)solver.step()
-  const name=smooth?'smooth':'drape'
-  const p=smooth?fittedPositions(spec,profile,d):solver.positions
-  check(p,name)
-  const posed=pose.cloth(p)
-  check(posed,name+' standing')
+ return (posed,smooth,name)=>{
   view.update(posed,profile,true,smooth)
   // One millimetre per pixel. Use the live side preset's sight line.
   for(const side of [-1,1]){
@@ -70,6 +57,59 @@ for(const size of allSizes)test('400 GSM hood rests on both shoulders in smooth 
    }
   }
  }
+}
+
+for(const size of allSizes)test('400 GSM hood rests on both shoulders in smooth and draped side views, US '+size,t=>{
+ const d=tryOn('#try/hoodie/'+size)
+ assert.equal(d.weight,400)
+ const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
+ const pose=stance(profile),spec=garmentSpec(d,profile),check=audit(spec)
+ const solver=createSolver(spec,profile,d)
+ check(spec.rest,'pattern')
+ check(solver.positions,'initial fit')
+ const inspect=profileCheck(t,spec,d,profile)
+ for(const smooth of [true,false]){
+  if(!smooth)for(let i=0;i<68;i++)solver.step()
+  const name=smooth?'smooth':'drape'
+  const p=smooth?fittedPositions(spec,profile,d):solver.positions
+  check(p,name)
+  const posed=pose.cloth(p)
+  check(posed,name+' standing')
+  inspect(posed,smooth,name)
+ }
+})
+
+test('The pressed hood stays seated after taking in or letting out the chest',t=>{
+ for(const [size,delta] of [['XXS',6],['XXS',-8],['XS',-6],['S',-8],['M',-6],['M',10],['L',-4],['XL',-8],['XXL',-10],['XXXL',10]]){
+  const original=tryOn('#try/hoodie/'+size)
+  const d=adjustSize(original,'chest',original.dims.chest+delta)
+  const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
+  const spec=garmentSpec(d,profile),before=spec.rest.slice()
+  const p=fittedPositions(spec,profile,d)
+  const posed=stance(profile).cloth(p)
+  const name=size+' chest '+delta,check=audit(spec)
+  assert.deepEqual(spec.rest,before)
+  check(p,name)
+  check(posed,name+' standing')
+  profileCheck(t,spec,d,profile)(posed,true,name)
+ }
+})
+
+test('The folded lining settles under gravity after the chest is edited',t=>{
+ for(const [size,delta] of [['XXS',10],['XXS',-10],['XS',6],['M',10]]){
+  const base=tryOn('#try/hoodie/'+size)
+  const d=adjustSize(base,'chest',base.dims.chest+delta)
+  const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
+  const spec=garmentSpec(d,profile),rest=spec.rest.slice()
+  const solver=createSolver(spec,profile,d)
+  for(let i=0;i<68;i++)solver.step()
+  const p=stance(profile).cloth(solver.positions),name=size+' drape '+delta
+  assert.deepEqual(spec.rest,rest)
+  const check=audit(spec)
+  check(solver.positions,name)
+  check(p,name+' standing')
+  profileCheck(t,spec,d,profile)(p,false,name)
+ }
 })
 
 test('The widest hoodie body clears both rolled sleeves at the elbow',()=>{
@@ -80,4 +120,16 @@ test('The widest hoodie body clears both rolled sleeves at the elbow',()=>{
  assert.equal(d.dims.chest,210)
  check(p,'fitted elbow')
  check(stance(profile).cloth(p),'posed elbow')
+})
+
+test('Taking in a narrow chest preserves space inside the folded hood',()=>{
+ const initial=tryOn('#try/hoodie/XXS')
+ for(const delta of [-20,-18,-14]){
+  const d=adjustSize(initial,'chest',initial.dims.chest+delta)
+  const profile=bodyProfile(d.body,d.bodyWaist,d.bodyHip,d.kind)
+  const spec=garmentSpec(d,profile)
+  const p=fittedPositions(spec,profile,d),check=audit(spec)
+  check(p,'narrow chest '+delta)
+  check(stance(profile).cloth(p),'narrow chest standing '+delta)
+ }
 })

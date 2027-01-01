@@ -1,4 +1,5 @@
 import {stance} from './stance.js'
+import {solePoints,groundBackground} from './floor.js'
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
@@ -6,7 +7,7 @@ import {fitKey} from './fit-targets.js'
 import {stream} from './stream.js'
 import {fittedPositions} from './fitted.js'
 import {garmentSurface} from './surface.js'
-import {fitGestures,transformView,frameCamera} from './navigation.js'
+import {fitGestures,transformView,frameCamera,backFacing,viewAngles} from './navigation.js'
 import {meshAxis,meshHandles,placeHandles} from './meshHandles.js'
 import {softwareRenderer} from './software.js'
 
@@ -69,6 +70,7 @@ export function mountStage(host,d,respond){
  let {profile,group}=createBody(d.body,d.bodyWaist,d.bodyHip,d.kind)
  let posture=stance(profile)
  posture.dress(group)
+ let soles=solePoints(group)
  let spec=garmentSpec(d,profile),record=fitKey(d)
  // The fitted silhouette is evaluated once per edit. Gravity and contact
  // run only while draping, leaving the size controls free between edits.
@@ -76,7 +78,13 @@ export function mountStage(host,d,respond){
  let cloth=null,fit=fittedPositions(spec,profile,d),needsFit=false
  const positions=()=>cloth?cloth.positions:fit
  scene.add(group,outfit.group)
- let width=1,height=1,yaw=.14,pitch=.043,view=defaultView,reportedZoom=1
+ let width=1,height=1,yaw=viewAngles.front,pitch=.043,view=defaultView,reportedZoom=1
+ let back=false
+ function rotateTo(value){
+  yaw=value
+  const next=backFacing(yaw,back)
+  if(next!==back){back=next;respond('back',back)}
+ }
  let nextFrame=0,quiet=0,steps=0,awake=false,visible=true,dirty=true,viewDirty=true,last=0
  let lastReport=0,info=false,intervals=[],solveTimes=[],sampleReady=false,lowerResolution=false
  let paintedWidth=0,paintedHeight=0,paintedScale=0
@@ -110,7 +118,7 @@ export function mountStage(host,d,respond){
  }
  function anchor(){
   if(!tag)return
-  const {field,element}=tag,back=cos(yaw)<0,side=sin(yaw)>=0?1:-1
+  const {field,element}=tag,side=sin(yaw)>=0?1:-1
   const ring=(arr,a)=>arr[((Math.round(arr.length*a/(2*PI))%arr.length)+arr.length)%arr.length]
   const sleeve=spec.sleeves[side===1?1:0]
   let id
@@ -129,7 +137,7 @@ export function mountStage(host,d,respond){
  function cameraPose(){
   const aspect=width/max(1,height)
   // Leave room for the top and bottom toolbars at the neutral zoom.
-  const safe=max(.65,1-(height>420?96:80)/max(1,height))
+  const safe=max(.55,1-(height>420?104:96)/max(1,height))
   const breadth=max(96,88+max(0,profile.chest-110)*.45)/aspect
   let framing=lower?max(135+extraLength,84/aspect):max(129+extraLength,breadth)
   let targetY=(lower?-93:-27.2)-extraLength*.5
@@ -139,6 +147,13 @@ export function mountStage(host,d,respond){
   }else if(framingMode==='portrait'){
    framing=max(44/safe,42/aspect)
    targetY=11
+  }else if(width<=365||height<=340){
+   // On a short phone display the form label sits across the forehead.
+   // Leave space for it and the adjustment bar without shrinking the
+   // cut independently of the body or offsetting the pick coordinates.
+   const span=(lower?124:113)+extraLength
+   framing=max(framing,span/safe)
+   if(!lower)targetY=-25.5-extraLength*.5
   }
   frameCamera(camera,view,width,height,framing)
   camera.position.set(sin(yaw)*cos(pitch)*250,targetY+sin(pitch)*250,cos(yaw)*cos(pitch)*250)
@@ -203,12 +218,15 @@ export function mountStage(host,d,respond){
    }
    outfit.update(posture.cloth(positions()),profile,!awake,!cloth)
    if(gpu)renderer.shadowMap.needsUpdate=true
+   const previousLength=extraLength
    framingOverflow();dirty=false
+   if(previousLength!==extraLength)viewDirty=true
   }
   cameraPose()
+  if(viewDirty&&canvas.style)canvas.style.backgroundImage=groundBackground(soles,camera,width,height)
   prepareCanvas()
   renderer.render(scene,camera)
-  if(handles)placeHandles(handles,meshHandles(d,spec,outfit,camera,width,height,yaw),width,height)
+  if(handles)placeHandles(handles,meshHandles(d,spec,outfit,camera,width,height,yaw,back),width,height)
   anchor()
   viewDirty=false
 
@@ -238,6 +256,7 @@ export function mountStage(host,d,respond){
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
     profile=body.profile;group=body.group;scene.add(group)
     posture=stance(profile);posture.dress(group)
+    soles=solePoints(group);viewDirty=true
    }
    record=key
    if(!cloth){
@@ -332,7 +351,7 @@ export function mountStage(host,d,respond){
    // its handle) underneath the pointer must not compound the adjustment.
    const rect=canvas.getBoundingClientRect()
    const side=e.clientX-rect.left<rect.width/2+view.x?-1:1
-   const field=hit.field,axis=meshAxis(d.kind,field,side,cos(yaw)<0)
+   const field=hit.field,axis=meshAxis(d.kind,field,side,back)
    const scale=height/(camera.top-camera.bottom)
    let moved=false,mx=0,my=0
    const emit=phase=>respond('adjust',{phase,field,...axis,scale,mx,my})
@@ -349,7 +368,7 @@ export function mountStage(host,d,respond){
   const startYaw=yaw,startPitch=pitch
   return {
    move(dx,dy){
-    yaw=startYaw+dx/max(205,width)*4.6
+    rotateTo(startYaw+dx/max(205,width)*4.6)
     pitch=clamp(startPitch+dy/max(220,height)*2.35,-.64,.78)
     request()
    },
@@ -378,22 +397,22 @@ export function mountStage(host,d,respond){
   if(action==='marker'){
    tag=n
    if(tool!=='adjust'){
-    if(n?.field==='hood'&&cos(yaw)>.6){yaw=PI;respond('angle','back')}
-    if(n?.field==='pocket'&&cos(yaw)<.5){yaw=0;respond('angle','front')}
+    if(n?.field==='hood'&&cos(yaw)>.6){rotateTo(PI);respond('angle','back')}
+    if(n?.field==='pocket'&&cos(yaw)<.5){rotateTo(0);respond('angle','front')}
    }
   }
   if(action==='zoom')writeView(transformView(view,view.zoom+n,width,height))
   if(action==='pan')writeView(transformView(view,view.zoom,width,height,{x:0,y:0},n))
   if(action==='orbit'){
-   yaw+=n
+   rotateTo(yaw+n)
    respond('angle','custom')
   }
-  if(action==='angle'){yaw=n;pitch=.043}
+  if(action==='angle'){rotateTo(n);pitch=.043}
   if(action==='framing'){
    framingMode=n;pitch=.043;writeView(defaultView)
   }
   if(action==='reset'){
-   yaw=.14;pitch=.043;writeView(defaultView)
+   rotateTo(viewAngles.front);pitch=.043;writeView(defaultView)
    respond('angle','front')
   }
   if(action==='tool'){tool=n;canvas.classList.toggle('grabbable',tool==='pull')}

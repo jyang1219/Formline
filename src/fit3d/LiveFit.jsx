@@ -1,8 +1,8 @@
 import {garmentHex} from './dye.js'
 import {designArtwork} from '../design/motifs.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
-import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown,IconAdjustmentsHorizontal,IconArrowsMaximize,IconArrowsMinimize,IconUserScan,IconShirt,IconRipple} from '@tabler/icons-react'
-import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
+import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown,IconAdjustmentsHorizontal,IconArrowsMaximize,IconArrowsMinimize,IconUserScan,IconShirt,IconRipple,IconCube} from '@tabler/icons-react'
+import {MIN_ZOOM,MAX_ZOOM,viewAngles} from './navigation.js'
 import {swatch} from './calibration.js'
 import {mountStage} from './stage.js'
 import {blackTerry,isFT400,compareTerry,cooperTerry,centralTerry} from './terry.js'
@@ -74,6 +74,7 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
  const defaultMode=edit?'adjust':'rotate'
  const initialFrame=d.kind==='pants'?'body':'garment'
  const [frame,setFrame]=useState(initialFrame)
+ const [back,setBack]=useState(false)
  const [mode,setMode]=useState(defaultMode),[zoom,magnify]=useState(1),[angle,turn]=useState('front'),[gpu,backend]=useState(true)
  const [stats,showStats]=useState(null),[drape,setDrape]=useState(false)
  latest.current=selectField
@@ -85,9 +86,10 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
    if(type==='select')latest.current?.(data)
    if(type==='zoom')magnify(data)
    if(type==='angle')turn(data)
+   if(type==='back')setBack(data)
   })
   app.current=a;bind(a)
-  backend(a.gpu);expand(null)
+  backend(a.gpu);expand(null);setBack(false)
   a.control('framing',initialFrame);setFrame(initialFrame)
   a.control('tool',defaultMode);setMode(defaultMode);turn('front');magnify(1);showStats(null);setDrape(false)
   return ()=>{app.current=null;a.dispose()}
@@ -102,9 +104,14 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   const element=marker.current
   control('marker',{field,element})
   element.classList.add('shown')
-  const timer=setTimeout(()=>{element.classList.remove('shown');control('marker',null)},2600)
-  return ()=>clearTimeout(timer)
- },[field,d.dims[field],d.size,compare,mode,frame])
+  const owner=app.current
+  const hide=()=>{
+   element.classList.remove('shown')
+   if(owner===app.current)owner.control('marker',null)
+  }
+  const timer=setTimeout(hide,2600)
+  return ()=>{clearTimeout(timer);hide()}
+ },[field,d.dims[field],d.size,d.kind,compare,mode,frame])
  const changeFrame=value=>{setFrame(value);control('framing',value)}
  const chooseMode=v=>{
   if(frame==='portrait'&&(v==='adjust'||v==='pull'))changeFrame('garment')
@@ -120,15 +127,13 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   if(!enabled&&mode==='pull')chooseMode('rotate')
   control('drape',enabled)
  }
+ const chooseAngle=value=>{turn(value);control('angle',viewAngles[value])}
  const reset=()=>{
   chooseMode(defaultMode);changeFrame(initialFrame);control('reset')
-  if(previewAngle){
-   turn(previewAngle)
-   control('angle',{front:0,side:Math.PI/2,back:Math.PI}[previewAngle])
-  }
+  if(previewAngle)chooseAngle(previewAngle)
  }
  useLayoutEffect(()=>{if(previewAngle)reset()},[previewAngle,d.kind])
- const views={front:t('Front','正面'),angle:t('Angle','斜侧'),side:t('Side','侧面'),back:t('Back','背面')}
+ const views={front:t('Front','正面'),angle:t('Angle','斜侧'),side:t('Left side','左侧'),otherSide:t('Right side','右侧'),back:t('Back','背面')}
  const grabLabel=t('Pull fabric','拖拽布料'),turnLabel=t('Rotate form','旋转人台')
  const panLabel=t('Pan view','平移视图')
  const adjustLabel=t('Adjust on garment','直接拖动调尺寸')
@@ -141,8 +146,7 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
  const ease=(lower?d.dims.hip:d.dims.chest)-body
  const paired=!!edit&&!changeLayout
  const full=expanded==='3d'
- const back=angle==='back'
- const toggleView=()=>{const next=back?'front':'back';turn(next);control('angle',back?0:Math.PI)}
+ const toggleView=()=>chooseAngle(back?'front':'back')
  const viewLabel=full?t('Show both views','并排显示'):t('Expand 3D','展开 3D 视图')
  const gestures=hint+' · '+t('Pinch to zoom. Drag with two fingers or Alt and drag to pan. Use Shift and arrow keys to pan or 0 to reset.','双指捏合缩放，双指拖动或按住 Alt 拖动平移。Shift 加方向键平移，按 0 复位。')
  return <div className={'fit-workspace '+(paired?'is-paired':'is-pattern')+(resize.active?' is-resizing':'')} data-expand={expanded}>
@@ -162,7 +166,7 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
      else control('zoom',k==='-'?-.12:.12)
     }}/>
   <MeshControls resize={resize} stage={stage} enabled={mode==='adjust'&&resize.allowed}/>
-  {(!paired||full)&&resize.active&&<MeasurementBar resize={resize}/>}
+  {!paired&&resize.active&&<MeasurementBar resize={resize}/>}
   <div className="sim-mark" ref={marker} aria-hidden="true"><i/><b>{measures[field][0]}<em>{fmt(d.dims[field])} {unit()}</em></b></div>
   <div className="sim-header">
    <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{paired&&<b className="fit-view-tag">3D</b>}{compare?t('Original','初始版型'):formName} <span className="fit-weight">· {formLabel}</span><IconChevronDown size={12}/></button>
@@ -204,11 +208,14 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
    </div>
   </div>
   <div className="sim-bottom">
-   <label className="sim-angle"><select aria-label={t('3D angle','3D 角度')} value={angle} onChange={e=>{const k=e.target.value;turn(k);control('angle',{front:0,angle:.73,side:Math.PI*.5,back:Math.PI}[k])}}>
+   <label className="sim-angle" title={t('3D angle','3D 角度')}>
+   <IconCube className="sim-angle-icon" size={16}/>
+   <select aria-label={t('3D angle','3D 角度')} value={angle} onChange={e=>chooseAngle(e.target.value)}>
     {Object.entries(views).map(([k,v])=><option key={k} value={k}>{v}</option>)}
     {angle==='custom'&&<option value="custom" disabled>{t('Free','自由')}</option>}
    </select><IconChevronDown size={14}/></label>
-   {changeLayout?<Tabs labels={['2D',t('Split','双视图'),'3D']} value={layout} onSelect={changeLayout}/>:<span className="sim-tip">{hint}</span>}
+   {changeLayout?<Tabs labels={['2D',t('Split','双视图'),'3D']} value={layout} onSelect={changeLayout}/>:
+    full&&mode==='adjust'&&resize.allowed?<MeasurementBar resize={resize}/>:<span className="sim-tip">{hint}</span>}
    <div className="sim-mode">
     {resize.allowed&&<IB active={mode==='adjust'} label={adjustLabel} aria-pressed={mode==='adjust'} icon={IconAdjustmentsHorizontal} onClick={()=>chooseMode('adjust')}/>}
     <IB active={mode==='rotate'||compare} label={turnLabel} aria-pressed={mode==='rotate'||compare} icon={IconRotate360} onClick={()=>chooseMode('rotate')}/>

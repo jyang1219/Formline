@@ -47,9 +47,9 @@ function pocketPoint(geometry,width){
  return index
 }
 
-export function meshHandles(d,spec,outfit,camera,width,height,yaw){
+export function meshHandles(d,spec,outfit,camera,width,height,yaw,back=Math.cos(yaw)<0){
  const {kind}=d,{torso,sleeves,collar,hood,legs,seat}=spec
- const facing=Math.cos(yaw),back=facing<0,side=Math.abs(facing)<.4
+ const facing=Math.cos(yaw),side=Math.abs(facing)<.4
  const near=Math.sin(yaw)>0?1:0
  const left=side?near:back?1:0,right=side?near:back?0:1
  const scale=height/(camera.top-camera.bottom),handles=new Map()

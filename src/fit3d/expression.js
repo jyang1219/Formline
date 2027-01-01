@@ -22,7 +22,7 @@ export function relaxFace(x,y,z){
  const brow=bell((a-58)/57,(y-320)/27)*(1-.12*x/58)
  const lateral=Math.tanh(x/42)
  const out=6.8*corner+2.1*cheek+1.2*nostril+1.3*brow
- const up=11.5*corner+4.2*cheek+1.8*upperLip+1.5*nostril+2.1*lid+6.2*brow
- const depth=4.6*cheek-4.3*corner-1.4*fold+1.1*lid-.85*brow
+ const up=13.3*corner+5.8*cheek+1.8*upperLip+1.5*nostril+2.8*lid+6.2*brow
+ const depth=5.2*cheek-4.3*corner-1.7*fold+1.1*lid-.85*brow
  return [x+mask*lateral*out,y-mask*up,z+mask*depth]
 }

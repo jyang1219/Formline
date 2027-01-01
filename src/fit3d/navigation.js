@@ -2,6 +2,13 @@
 // centre of the orthographic viewport. This also works with reduced render
 // resolution, retina screens and canvases inside a scrolled or split layout.
 export const MIN_ZOOM=.76,MAX_ZOOM=4
+export const viewAngles={front:0,angle:.73,side:Math.PI/2,otherSide:-Math.PI/2,back:Math.PI}
+// Retain the last face in a narrow band around either exact profile.
+// This also handles multi-turn orbits and a noisy pointer at 90 degrees.
+export function backFacing(yaw,previous=false){
+ const facing=Math.cos(yaw)
+ return Math.abs(facing)<.075?previous:facing<0
+}
 const clamp=(n,r)=>Math.max(-r,Math.min(r,n))
 const origin={x:0,y:0}
 

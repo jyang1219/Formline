@@ -211,37 +211,45 @@ function shell(){
     pos.push(x,y,z)
     if(Array.isArray(v))colors.push(...v)
     else colors.push(v,v,v)
+    return pos.length/3-1
   }
-  function loft(levels,n,point,side=1,closed=true){
-    const start=pos.length/3
-    const step=closed?n:n+1
+  // A branch shares its parent ring. The palm, finger webs and thumb
+  // therefore use the same vertex normals even as the pose changes.
+  function loft(levels,n,point,side=1,closed=true,{root,openEnd,hole}={}){
+    const rings=[],step=closed?n:n+1
     const face=side>0?(a,b,c)=>index.push(a,b,c):(a,b,c)=>index.push(a,c,b)
-    for(let k=0;k<levels.length;k++){
-      const at=start+k*step
+    for(const level of levels){
+      const last=rings.at(-1)||root, ring=[]
       for(let j=0;j<step;j++){
-        const [x,y,z,v=1]=point(levels[k],j/n)
-        vertex(side*x,y,z,v)
-        if(!k||j>=n)continue
-        const a=at+j,b=at+(j+1)%step
-        face(a-step,a,b-step)
-        face(b-step,a,b)
+        if(hole&&level>hole.top&&level<hole.bottom&&j>hole.left&&j<hole.right)continue
+        const [x,y,z,v=1]=point(level,j/n)
+        ring[j]=vertex(side*x,y,z,v)
       }
+      if(last)for(let j=0;j<n;j++){
+        if(hole&&level>hole.top&&level<=hole.bottom&&j>=hole.left&&j<hole.right)continue
+        const next=(j+1)%step
+        face(last[j],ring[j],last[next])
+        face(last[next],ring[j],ring[next])
+      }
+      rings.push(ring)
     }
     for(const top of [true,false]){
-      const ring=top?start:start+step*(levels.length-1)
+      if(top?root:openEnd)continue
+      const ring=top?rings[0]:rings.at(-1)
       let x=0,y=0,z=0
-      for(let j=0;j<step;j++){
-        const k=(ring+j)*3
+      for(const id of ring){
+        const k=id*3
         x+=pos[k];y+=pos[k+1];z+=pos[k+2]
       }
       const center=pos.length/3
-      vertex(x/step,y/step,z/step,colors.slice(ring*3,ring*3+3))
+      vertex(x/step,y/step,z/step,colors.slice(ring[0]*3,ring[0]*3+3))
       for(let j=0;j<n;j++){
-        const a=ring+j,b=ring+(j+1)%step
+        const a=ring[j],b=ring[(j+1)%step]
         if(top)face(center,a,b)
         else face(center,b,a)
       }
     }
+    return rings
   }
   function mesh(name,color,roughness){
     const geo=new T.BufferGeometry()
@@ -257,7 +265,7 @@ function shell(){
     part.receiveShadow=true
     return part
   }
-  return {loft,mesh}
+  return {loft,mesh,vertex,pos,index}
 }
 
 function levels(rows,maxStep=2){
@@ -288,43 +296,118 @@ function skinTone(light,warm=0,nail=0){
     mix(b*(1-warm*.04),nailColor.b,nail)*light]
 }
 
-function makeHands(skin,side,wrist,s){
-  // Each finger follows its own metacarpal. The proximal and distal
-  // joints flex toward the thigh and the pinky curls furthest.
-  const digits=[
-    [-2.59,77.17,.73,.40],[-.95,79.12,.84,.16],
-    [.79,79.94,.87,-.02],[2.51,79.34,.84,-.28]
-  ]
-  const rings=[0,.10,.17,.23,.32,.41,.46,.5,.56,.64,.71,.75,.79,.83,.88,.92,.95,.976,.993,1]
-  for(const [spread,tip,width,curl] of digits){
+// Four columns meet at the three webs. Measure from the radial (index)
+// side to the little finger, with the middle knuckle furthest down.
+const edges=[3.73,1.79,-.16,-1.96,-3.52]
+const knuckles=[71.46,71.86,71.51,70.79]
+function palmEnd(j){
+  const k=min(j,40-j),i=bound(Math.floor((k-2)/4),0,3)
+  const u=(k-2-4*i)/4
+  const z=mix(edges[i],edges[i+1],bound(u,0,1))+.22*(max(0,-u)-max(0,u-1))
+  const h=knuckles[i]+(u>.5&&i<3?(knuckles[i+1]-knuckles[i])*(u-.5):
+    u<.5&&i>0?(knuckles[i-1]-knuckles[i])*(.5-u):0)
+  const rounding=sin(min(k,20-k,2)*PI/4)
+  const radius=(1.05-.021*z*z+.16*sin(u*PI))*rounding
+  const x=-.23-.033*z*z+(j<=20?1:-1)*radius
+  return [x,h,z]
+}
+
+// Round just the new junctions without softening joint folds or nails.
+// Neighbours come from the welded mesh, never from the opposite fingers.
+function roundWebs({pos,index},firstFace,start){
+  const around=new Map()
+  for(let i=firstFace;i<index.length;i+=3){
+    for(let k=0;k<3;k++){
+      const v=index[i+k],h=-pos[3*v+1]
+      if(v<start||h>72.65||h<63.5)continue
+      if(!around.has(v))around.set(v,[])
+      around.get(v).push(index[i+(k+1)%3])
+    }
+  }
+  const next=new Float64Array(around.size*3)
+  for(let step=0;step<4;step++){
+    let i=0
+    for(const [v,near] of around){
+      const h=-pos[3*v+1],weight=.63*smooth((72.65-h)/1.3)
+      for(let k=0;k<3;k++){
+        let sum=0
+        for(const u of near)sum+=pos[3*u+k]
+        next[i++]=mix(pos[3*v+k],sum/near.length,weight)
+      }
+    }
+    i=0
+    for(const v of around.keys())for(let k=0;k<3;k++)pos[3*v+k]=next[i++]
+  }
+}
+
+function makeHands(skin,side,wrist,s,palm,thumb){
+  const point=(x,h,z,color)=>{
+    const p=6.43+z*s
+    return [wrist+x*s-palmShift(h,p),-h,p,color]
+  }
+  const webs=[]
+  for(let i=1;i<=3;i++){
+    const j=2+4*i,[x,h,z]=palmEnd(j)
+    const web=[palm[j]]
+    for(let k=1;k<=3;k++){
+      const t=k/4
+      const [a,b,c,v]=point(mix(x,palmEnd(40-j)[0],t),h+.17*sin(PI*t),z,skinTone(.77,.4))
+      web.push(skin.vertex(side*a,b,c,v))
+    }
+    web.push(palm[40-j])
+    webs.push(web)
+  }
+  // Stagger the proximal and distal joints. Roll the cross-sections into
+  // the bend so a flexed fingertip retains its thickness in profile.
+  const rings=[.064,.14,.22,.32,.38,.415,.454,.49,.56,.64,.69,.72,.755,.78,.806,.838,.89,.928,.956,.98,.994,1]
+  const tips=[79.1,79.79,78.95,76.89],curl=[2.71,3.14,3.28,3.49]
+  for(let i=0;i<4;i++){
+    // Each web is walked in opposite directions by its two digits.
+    const root=Array.from({length:16},(_,k)=>{
+      if(k<2&&i)return webs[i-1][2-k]
+      if(k>14&&i)return webs[i-1][18-k]
+      if(k>6&&k<10&&i<3)return webs[i][k-6]
+      return palm[k<10?k+4*i:k+24-4*i]
+    })
+    const center=(edges[i]+edges[i+1])/2, width=(edges[i]-edges[i+1])/2
+    const base=knuckles[i],span=tips[i]-base,start=-.23-.033*center*center
     skin.loft(rings,16,(u,j)=>{
-      const a=j*2*PI, h=mix(69.8,tip,u)
-      const knuckles=gauss(u,.21,.09)+gauss(u,.48,.055)+gauss(u,.75,.04)
-      const radius=width*s*(1.18-.18*u+.047*knuckles)*sqrt(max(.002,1-bound((u-.887)/.113,0,1)**2))
-      const dx=.11-.26*u-1.58*u**1.79-(1.26+curl)*u**3.8
-      const z=6.34+s*spread*(.92+.06*u)+.68*u-.22*u*u
-      const p=z+cos(a)*radius
-      const nail=smooth((sin(a)-.64)/.23)*smooth((u-.806)/.05)*smooth((.974-u)/.037)
-      const light=(.94+.06*smooth(u/.48))*(1-.32*(1-abs(sin(a))))
-      return [wrist+dx*s+sin(a)*radius*1.13-palmShift(h,p),-h,p,skinTone(light,knuckles,nail)]
-    },side)
+      const a=j*2*PI, dorsal=sin(a), lateral=cos(a)
+      const joint=gauss(u,.415,.061)+.83*gauss(u,.72,.048)
+      const half=width*(.972-.24*u+.063*joint+.076*gauss(u,.88,.09))
+      const radius=half*sqrt(max(.002,1-bound((u-.89)/.11,0,1)**2))
+      const nail=smooth((dorsal-.61)/.25)*smooth((u-.785)/.043)*smooth((.98-u)/.034)
+      const bend=curl[i]+start
+      const arc=.31*u+.45*u*u+.24*u**4
+      const angle=Math.atan(bend*(.31+.9*u+.96*u**3)/span)
+      const depth=dorsal*radius*(1.04+.13*(1-u)**4-.095*nail)
+      const x=start-bend*arc+cos(angle)*depth
+      const rootHeight=u<.35?palmEnd(4+4*i-2*lateral)[1]:base
+      const h=base+span*u+sin(angle)*depth+(rootHeight-base)*(1-smooth(u/.35))
+      const z=center+.42*u+.034*center*sin(PI*u)+lateral*radius
+      const crease=gauss(u,.45,.024)+.75*gauss(u,.755,.018)
+      const light=1-.18*max(0,-dorsal)-(.22-.15*u)*lateral**2-.084*crease
+      return point(x,h,z,skinTone(light,.82*joint+.31,.86*nail))
+    },side,true,{root})
   }
   skin.loft(rings,16,(u,j)=>{
     const a=j*2*PI
-    const r=s*(1.66-.83*u)*(.65+.35*smooth(u/.26))*sqrt(max(.003,1-bound((u-.89)/.11,0,1)**2))
-    const x=wrist-s*(.18+2.21*sin(u*1.39)+.19*u*u)
-    const z=6.25+s*(1.35+3.22*sin(u*1.79))
-    const p=z+r*cos(a)*1.19,h=64.55+u*8.55
-    const nail=smooth((cos(a-.36)-.64)/.24)*smooth((u-.79)/.06)*smooth((.977-u)/.045)
-    return [x+r*sin(a)-palmShift(h,p),-h,p,skinTone(.78+.22*smooth(u/.68),gauss(u,.64,.11),nail)]
-  },side)
+    const joint=gauss(u,.64,.085)
+    const width=(1.24-.42*u+.07*joint)*sqrt(max(.002,1-bound((u-.86)/.14,0,1)**2))
+    const turn=1-smooth(u/.47)
+    const x=-1.38-1.41*sin(1.98*u)+width*(sin(a)*(1-.33*turn)+.22*cos(a)*turn)
+    const z=3.6+.84*sin(2.05*u)+width*(cos(a)*(1-.7*turn)+.66*sin(a)*turn)
+    const h=66.62+6.68*u-width*cos(a)*turn
+    const nail=smooth((cos(a-.4)-.65)/.22)*smooth((u-.735)/.06)*smooth((.968-u)/.041)
+    return point(x,h,z,skinTone(.91+.075*cos(a),joint+.3,nail*.73))
+  },side,true,{root:thumb})
 }
 
 function trunk(skin,{profile,body,lower}){
   const neck=bound(1+.285*(profile.chest/100-1),.9,1.13)
   const rows=body.filter(([h])=>h>=-7&&h<=(lower?hipLevel:48))
   // A thin ribbed crew neck on the fitted companion tee for pants.
-  const trunkLevels=[-14,-12,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,.12,.24,1.20,1.34,1.5,1.9,2.45,3.3,4.4,6,8,10,...levels(rows.filter(([h])=>h>=11),1.6)]
+  const trunkLevels=[-14,-12,-11,-10,-9.5,-9,-8.5,-8,-7.5,-7,-6.5,-6,-5.5,-5,-4,-3,-2,-1,0,.12,.24,1.20,1.34,1.5,1.9,2.45,3.3,4.4,6,8,10,...levels(rows.filter(([h])=>h>=11),1.6)]
   skin.loft(trunkLevels,64,(v,j)=>{
     const a=j*2*PI,c=cos(a),s=sin(a),front=max(c,0),lateral=abs(s)
     const collar=lower?-.45+3.68*front**2+.93*s*s:0
@@ -376,6 +459,10 @@ function trunk(skin,{profile,body,lower}){
     // centre between the jaw support and the first collar station.
     const depth=5.51+2.48*(neck-.9)+.036*(h+7.3)**2
     if(z< -depth)z=mix(z,-depth,smooth((-h-1.6)/3)*smooth((-c-.42)/.51))
+    // Round the rear silhouette on the way up to the skull. Ease the
+    // throat forward below the jaw, within the same contact envelope.
+    z-=.95*max(-c,0)**3*smooth((-h-6.64)/4.35)
+    z+=.81*front**4*smooth((-h-3.8)/3.2)
     if(h< -3){
       // At the nape the anatomical neck and the jaw have different
       // centres. Keep the neck inside the graded collar contact margin.
@@ -387,18 +474,19 @@ function trunk(skin,{profile,body,lower}){
 }
 
 function armsAndHands(skin,{arms,data,wrist,wristSize,lower}){
-  const armLevels=levels(arms.filter(([h])=>h<=73),1.24)
+  const armLevels=levels(arms.filter(([h])=>h<=64),1.24)
   armLevels[0]=2
-  armLevels.splice(-1,0,72.6,72.89)
+  armLevels.push(65,66,67,68,69,70,71,71.5)
   if(lower)armLevels.push(20.85,21.22,21.34,21.52,22.12)
   armLevels.sort((a,b)=>a-b)
+  const end=Array.from({length:40},(_,j)=>palmEnd(j))
   for(const side of [-1,1]){
-    skin.loft(armLevels,36,(h,j)=>{
+    const firstFace=skin.index.length
+    const arm=skin.loft(armLevels,40,(h,j)=>{
       const u=(h-first)*resolution,i=Math.floor(u)*stride+3,f=u-Math.floor(u)
       const x=value(data,i,f),z=value(data,i+1,f)
       const rx=value(data,i+2,f),rz=value(data,i+3,f)
       const a=j*2*PI,c=cos(a),s=sin(a)
-      const taper=h>71.05?sqrt(max(.036,1-((h-71.05)/1.96)**2)):1
       const front=max(0,c),back=max(0,-c),outer=max(0,s),inner=max(0,-s)
       // Muscle volumes turn gradually around the forearm as it pronates.
       const biceps=gauss(h,22.6,6.2)*front**4
@@ -410,12 +498,12 @@ function armsAndHands(skin,{arms,data,wrist,wristSize,lower}){
       const tendon=gauss(h,55,5.6)*max(0,sin(3*a-h*.107))**4
       const bone=gauss(h,60.6,1.17)*outer**4
       const palm=gauss(h,67.5,3.1)
-      const ridge=gauss(h,70.8,1.65)*outer*max(0,cos((z+rz*c-7.15)*3.88))
+      const ridge=gauss(h,68.2,3.1)*outer*max(0,cos((z+rz*c-7.2)*3.38))**2
       const relief=.13*deltoid+.19*biceps+elbow*(.21*back-.31*front)+
-        .24*extensor+.17*flexor+.063*tendon+.195*bone+.14*ridge-.25*inner*palm
+        .24*extensor+.17*flexor+.063*tendon+.195*bone+.104*ridge-.25*inner*palm
       const wristCrease=gauss(h,62.55,.51)*inner
       const tone=1-.235*inner-.12*elbow*front-.08*wristCrease-.044*forearm*(1-extensor)
-      const warm=elbow+.28*forearm+.47*ridge+.34*palm
+      const warm=elbow+.28*forearm+.21*ridge+.34*palm
       const shirt=lower&&h<=22
       const cuff=shirt&&h>=21.34
       const shoulder=gauss(h,10.2,5.4)
@@ -427,14 +515,21 @@ function armsAndHands(skin,{arms,data,wrist,wristSize,lower}){
         drop=(1.15+2.85*smooth((rx*s+5.1)/11.7))*smooth((20-h)/13)
         drop-=.77*s*gauss(h,22,3)
       }
-      const palmDepth=1-.47*smooth((h-68.5)/3.6)
-      const p=z+(rz+r)*c*taper
+      const blend=smooth((h-66)/5.5)
+      const [dx,level,dz]=end[Math.round(j*40)]
+      const p=mix(z+(rz+r)*c,6.43+dz*wristSize,blend)
       const shadow=gauss(h,22.1-.77*s,1.2)
       const color=shirt?tint(shirtColor,(1-.27*inner)*(h===21.34?.64:cuff?.93:1)):
         skinTone(tone*(lower?1-.15*shadow:1),warm)
-      return [x+(rx+r)*s*taper*palmDepth-palmShift(h,p),-h-drop,p,color]
-    },side)
-    makeHands(skin,side,wrist,wristSize)
+      const height=h+blend*(level-71.5)
+      return [mix(x+(rx+r)*s,wrist+dx*wristSize,blend)-palmShift(height,p),-height-drop,p,color]
+    },side,true,{openEnd:true,hole:{top:64,bottom:68,left:36,right:40}})
+    // Walk the 4-by-4 opening from the wrist side out to the thumb.
+    const start=armLevels.indexOf(64)
+    const [a,b,c,d,e]=arm.slice(start,start+5)
+    const thumb=[a[38],a[39],a[0],b[0],c[0],d[0],e[0],e[39],e[38],e[37],e[36],d[36],c[36],b[36],a[36],a[37]]
+    makeHands(skin,side,wrist,wristSize,arm.at(-1),thumb)
+    roundWebs(skin,firstFace,a[0])
   }
 }
 

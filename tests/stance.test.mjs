@@ -74,20 +74,22 @@ test('The nape has a continuous skin gradient across the head and torso in the r
  const width=240,height=160
  renderer.setSize(width,height)
  const camera=new OrthographicCamera(-6,6,4,-4,1,600)
- camera.position.set(.8,9,-250)
- camera.lookAt(.8,9,0)
  for(const size of allSizes){
   const {pose,spec,profile,d,group}=setup('hoodie',size)
   const outfit=garmentSurface(spec,d),scene=new Scene()
   outfit.update(pose.cloth(fittedPositions(spec,profile,d)),profile,true,true)
   scene.add(group,outfit.group)
-  renderer.render(scene,camera)
-  let maxStep=0
-  for(let y=46;y<=106;y++)for(let x=50;x<190;x++){
-   const offset=4*(y*width+x)
-   assert.ok(image[offset]>65&&image[offset+3]===255)
-   for(let k=0;k<3;k++)maxStep=Math.max(maxStep,Math.abs(image[offset+k]-image[offset+k+width*4]))
+  for(const angle of [0,-.38,.38]){
+   camera.position.set(.8+250*Math.sin(angle),9,-250*Math.cos(angle))
+   camera.lookAt(.8,9,0)
+   renderer.render(scene,camera)
+   let maxStep=0
+   for(let y=46;y<=106;y++)for(let x=50;x<190;x++){
+    const offset=4*(y*width+x)
+    assert.ok(image[offset]>65&&image[offset+3]===255)
+    for(let k=0;k<3;k++)maxStep=Math.max(maxStep,Math.abs(image[offset+k]-image[offset+k+width*4]))
+   }
+   assert.ok(maxStep<=5,size+' at '+angle+' has a colour step of '+maxStep)
   }
-  assert.ok(maxStep<=5,size+' has a colour step of '+maxStep)
  }
 })

@@ -23,12 +23,18 @@ export function skinLight(x,y,z){
  const below=smooth((11-y)/5.5)
  const front=smooth((z+1.2)/6.6)
  const lateral=x/5.7,side=Math.abs(lateral)
- const spine=(1-smooth(Math.abs(x)/1.7))*smooth((-z-3)/2)
- const tendon=Math.cos((side-.53-.056*(y-6))*Math.PI*3)
+ const rear=smooth((-z-1)/3)
+ const spine=(1-smooth(Math.abs(x)/1.4))*rear
+ // Paired muscles frame the spine and fan out below the ears. Use
+ // continuous coordinates across both meshes so the relief follows
+ // the same path when an oblique view crosses their join.
+ const cord=Math.exp(-((side-.38-.032*(y-6))**2)/.053)
+ const sideBand=z-3.4+.54*(y-5)
+ const tendon=side*(Math.exp(-(sideBand**2)/2.7)-.63*Math.exp(-((sideBand+1.8)**2)/3))
  const soft=.752-.138*lateral+.164*below-.061*side*side
  const shadow=front*(.21+.10*smooth((y-5)/4))
  const occlusion=smooth((y-9.8)/2.7)*smooth((-z+1)/3.5)
- return soft-shadow+.026*tendon-.058*spine-.21*occlusion
+ return soft-shadow+.084*tendon-.081*spine+.052*cord*rear-.21*occlusion
 }
 
 const linear=b=>((b/255+.055)/1.055)**2.4

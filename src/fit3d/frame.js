@@ -1,4 +1,5 @@
 import {stance} from './stance.js'
+import {solePoints,drawGround} from './floor.js'
 import * as T from '../native/three.module.js'
 import {createBody} from './body.js'
 import {garmentSpec} from './garment.js'
@@ -36,12 +37,12 @@ function pose(d){
   outfit.update(posture.cloth(p),profile,true,true)
   group.traverse(node=>node.layers.set(1))
   scene.add(outfit.group,group)
-  return {scene,box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}
+  return {scene,feet:solePoints(group),box:new T.Box3().setFromObject(outfit.main,true),recolor:outfit.recolor}
  })
 }
 export async function renderPhoto(input,view,ratio,canvas,thumbnail=false){
   const d=withArtwork(input)
-  const {scene,box,recolor}=view===4
+  const {scene,feet,box,recolor}=view===4
    ?await cached(products,poseKey(d),2,async()=>{await later();return productPose(d)})
    :await pose(d)
   await later()
@@ -68,7 +69,9 @@ export async function renderPhoto(input,view,ratio,canvas,thumbnail=false){
   renderer.setSize(pixels*aspect,pixels);renderer.render(scene,camera)
   const ctx=canvas.getContext('2d'),bg=ctx.createLinearGradient(0,0,canvas.width,canvas.height)
   bg.addColorStop(0,'#efedeb');bg.addColorStop(1,'#dfdddb')
-  ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.globalCompositeOperation='destination-over'
+  if(feet)drawGround(ctx,feet,camera,canvas.width,canvas.height)
+  ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.globalCompositeOperation='source-over'
   return canvas
 }

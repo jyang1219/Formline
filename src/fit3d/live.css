@@ -47,7 +47,7 @@
 @container (max-width:290px){.in-pattern .sim-angle{display:none}}
 @container (max-width:258px){
  .sim-header{flex-direction:column;align-items:flex-start;gap:7px}.sim-actions{height:auto;flex-direction:column}
- .sim-angle{display:none}
+ .in-pattern .sim-angle{display:none}
  .sim-bottom{flex-wrap:wrap;justify-content:center}
  .sim-pull-note{display:none}.sim-label{font-size:11px}
 }
@@ -128,6 +128,32 @@
 .resize-readout button:disabled{opacity:.48}
 .live-fit>.resize-readout{bottom:54px;max-width:300px;margin:auto;pointer-events:none}
 .live-fit>.resize-readout button{display:none}
+.sim-angle .sim-angle-icon{display:none}
+.sim-angle:focus-within{outline:2px solid #f05529;outline-offset:2px}
+.sim-bottom>.resize-readout{position:static;flex:1;max-width:300px;padding:5px 7px 5px 11px;pointer-events:none}
+.sim-bottom>.resize-readout button{pointer-events:auto}
+@container(max-width:530px){
+ .in-fitting .sim-angle:has(+.resize-readout) select{opacity:0;padding:0;min-width:0;width:30px}
+ .in-fitting .sim-angle:has(+.resize-readout) svg{display:none}
+ .in-fitting .sim-angle:has(+.resize-readout) .sim-angle-icon{display:block;right:50%;transform:translateX(50%)}
+ .sim-bottom>.resize-readout{padding:4px 5px;gap:4px;max-width:235px}
+ .sim-bottom>.resize-readout output{padding-left:6px}
+ .sim-bottom>.resize-readout strong,.sim-bottom>.resize-readout b{font-size:12px}
+ .sim-bottom>.resize-readout small,.sim-bottom>.resize-readout span{font-size:10px}
+}
+@container(max-width:258px){
+ .in-fitting .sim-angle select{opacity:0;padding:0;width:26px}
+ .in-fitting .sim-angle svg{display:none}
+ .in-fitting .sim-angle .sim-angle-icon{display:block;right:50%;transform:translateX(50%)}
+ .in-fitting .sim-bottom{justify-content:space-between}
+}
+@container(max-width:318px){
+ .sim-bottom>.resize-readout{position:absolute;bottom:37px;left:0;right:0;margin:auto}
+}
+@container(max-width:156px){
+ .in-fitting .sim-mode .ib{width:23px}
+ .in-fitting .sim-bottom{inset-inline:3px;gap:2px}
+}
 .mesh-points{position:absolute;inset:0;pointer-events:none}
 .resize-point{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;display:grid;place-items:center;pointer-events:auto;touch-action:none;cursor:grab;background:transparent;padding:0;z-index:1;outline-offset:1px;border-radius:50%;-webkit-touch-callout:none}
 .resize-point[hidden]{display:none!important}
