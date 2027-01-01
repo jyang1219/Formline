@@ -60,14 +60,14 @@ function FabricReference({d}){
  </section>
 }
 
-export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=false,previewAngle,edit,all=false}){
+export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=false,previewAngle,edit,all=false,toast}){
  // Keep the derived pixels outside the project and out of animation frames.
  const d=React.useMemo(()=>input.artwork===undefined?{...input,artwork:designArtwork(input)}:input,[input])
  const measures=measuresFor(d)
  if(!measures[field])field=d.kind==='pants'?'hip':'chest'
  const marker=useRef(null),last=useRef(null)
  const root=useRef(null),app=useRef(null),latest=useRef(selectField)
- const resize=useGarmentResize({d:input,field,selectField,edit,compare,all})
+ const resize=useGarmentResize({d:input,field,selectField,edit,compare,all,toast})
  const handler=useRef(null)
  handler.current=resize.stage
  const [stage,bind]=useState(null),[expanded,expand]=useState(null)

@@ -182,8 +182,12 @@ function Measurements({dims}){
  </div>
 }
 
-function QuickFit({d,field,select,update,slot}){
+function QuickFit({d,field,select,update,slot,toast}){
  const fields=measuresFor(d),[lo,hi]=measureBounds(d,field),inch=unit()==='in'
+ const reset=()=>{
+  const next=resetSize(d,field,false,toast)
+  if(next!==d)update(next)
+ }
  const label=t('Adjust measurement','调整部位')
  return <div className="quick-fit">
   <label>{slot?t('Edit '+slot,'调整 '+slot+' 款'):label} · {unit()}</label>
@@ -193,11 +197,11 @@ function QuickFit({d,field,select,update,slot}){
   <Numeric key={field+unit()+d.size} label={fields[field][0]} value={toDisplay(d.dims[field])}
    max={toDisplay(hi)} min={toDisplay(lo)} step={inch?.25:.5} decimal={inch?2:1}
    change={n=>update(adjustSize(d,field,fromDisplay(n)))}/></div>
-  {!!d.offsets?.[d.size]?.[field]&&<button type="button" className="quick-reset" onClick={()=>update(resetSize(d,field))}>{signed(d.offsets[d.size][field])} {unit()} · {t('Reset','还原')}</button>}
+  {!!d.offsets?.[d.size]?.[field]&&<button type="button" className="quick-reset" onClick={reset}>{signed(d.offsets[d.size][field])} {unit()} · {t('Reset','还原')}</button>}
  </div>
 }
 
-export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
+export function Plans({d,update,go,setSize,switchKind,preview,planMode,toast}){
  const shownBrief=displayBrief(d)
  const [editing,edit]=useState(false),[val,write]=useState(shownBrief),[mode,setMode]=useState(0)
  const [active,select]=useState(null)
@@ -285,12 +289,12 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
    <button type="button" className="generate-more" onClick={more}><IconSparkles size={16}/>{t('Generate 4 more','再生成 4 款')}<IconChevronRight size={15}/></button>
    {activeIndex===null&&<button className="return-choice" onClick={()=>browse(null)}>{t('Show selection','查看已选')}</button>}
   </div>
-  {activeIndex!==null&&<QuickFit d={d} field={field} select={select} update={update} slot={label(activeIndex)}/>}
+  {activeIndex!==null&&<QuickFit toast={toast} d={d} field={field} select={select} update={update} slot={label(activeIndex)}/>}
   <CloudStatus ai={ai}/>
  </div>}
  {preview?<div className="plan-preview">
   <section ref={tryOnPanel} className="plan-live" aria-label={t('Try on your design','试穿所选方案')}>
-   <LiveFit d={d} field={field} selectField={select} previewAngle={face} edit={update}/>
+   <LiveFit d={d} field={field} selectField={select} previewAngle={face} edit={update} toast={toast}/>
   </section>
   <div className="plan-details">
    <div className="mini-designs">
@@ -308,7 +312,7 @@ export function Plans({d,update,go,setSize,switchKind,preview,planMode}){
     <span>{d.kind==='pants'?t('Hip','净臀围'):t('Chest','净胸围')} {fmt(d.kind==='pants'?d.bodyHip:d.body)} {unit()}</span>
     {d.bodyCustom&&<button onClick={()=>update({bodyCustom:false})}>{t('Match size','跟随尺码')}</button>}
    </div>
-   <QuickFit d={d} field={field} select={select} update={update}/>
+   <QuickFit toast={toast} d={d} field={field} select={select} update={update}/>
    <button type="button" className="btn" onClick={()=>planMode(false)}><IconArrowLeft size={16}/>{t('Compare 2D designs','返回对比 2D 方案')}</button>
   </div>
  </div>:<div className="directions">

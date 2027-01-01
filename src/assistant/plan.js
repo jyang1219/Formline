@@ -227,9 +227,15 @@ export function plan(input,d,memory={},home={}){
  }
  if(!next)return {type:'unhandled'}
  if(next.kind!=='hoodie'&&/刺绣|口袋|袋鼠兜|embroider|pockets?/i.test(clean))return answer(t('Pocket and embroidery controls are available for hoodies.','仅卫衣支持添加口袋和刺绣。'))
- if(!createNew&&/^(?:reset|恢复|重置)/i.test(clean)&&/尺寸|尺码|调整|胸围|衣长|腰围|measure|size|fit|chest|sleeve|waist|length/i.test(clean)){
+ if(!createNew&&/^(?:reset|恢复|重置|还原)/i.test(clean)){
   const key=fieldIn(text,d)
-  if(key||/尺寸|调整|measurements|fit/i.test(clean))return finish(d,resetSize(next,key,scopeAll.test(clean)),{all:scopeAll.test(clean),lastKey:key})
+  if(key||/尺寸|调整|measurements|fit/i.test(clean)){
+   const all=scopeAll.test(clean)
+   let reason
+   const restored=resetSize(next,key,all,message=>{reason=message})
+   if(reason)return answer(reason,[],key)
+   return finish(d,restored,{all,lastKey:key})
+  }
  }
  next=setOptions(clean,next,parsed)
  if(next.type==='answer')return next

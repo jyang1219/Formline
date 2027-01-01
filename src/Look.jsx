@@ -201,7 +201,7 @@ export function Fitting({d,update,setSize,go,toast,switchKind,openLookbook}){
   },[d.pocket])
   return <div className="lg-root lg-fitting">
     <section className="lg-live" aria-label={t('3D fitting','3D 试穿')}>
-      <LiveFit d={d} field={field} selectField={setActive} edit={update}/>
+      <LiveFit d={d} field={field} selectField={setActive} edit={update} toast={toast}/>
     </section>
     <aside className="lg-panel" aria-label={t('Fit settings','试穿参数')}>
       <section className="lg-garment">

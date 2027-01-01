@@ -35,6 +35,10 @@ function FineTune({d,field,selectField,all,edit,base,toast,move,step,setStep}){
   const next=adjustSize(d,field,n,all)
   if(next!==d)edit(subset(next),group)
  }
+ function reset(){
+  const next=resetSize(d,field,all,toast)
+  if(next!==d)edit(subset(next))
+ }
  function commit(e){
   if(!skip.current&&raw!==null&&raw.trim()){
    const parsed=parseMeasure(raw)
@@ -51,7 +55,7 @@ function FineTune({d,field,selectField,all,edit,base,toast,move,step,setStep}){
    <select aria-label={t('Measurement to adjust','选择调整部位')} value={field} onChange={e=>selectField(e.target.value)}>
     {Object.entries(measures).filter(([k])=>k!=='pocket'||d.pocket).map(([k,[name]])=><option key={k} value={k}>{name}</option>)}
    </select>
-   <IB icon={IconRestore} size={17} label={t('Reset ','重置')+label+' · '+(all?t('All sizes','全部尺码'):d.size)} disabled={!hasChange} onClick={()=>edit(subset(resetSize(d,field,all)))}/>
+   <IB icon={IconRestore} size={17} label={t('Reset ','重置')+label+' · '+(all?t('All sizes','全部尺码'):d.size)} disabled={!hasChange} onClick={reset}/>
   </div>
   <div className="hint">{method}{field==='sleeve'||field==='cuff'?t(' · Both sleeves',' · 双袖同步'):null}</div>
   <div className="dial">

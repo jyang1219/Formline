@@ -8,7 +8,7 @@ import {beginResize,centimeters,resizeAt} from './dragMeasure.js'
 
 const patch=d=>({dims:d.dims,offsets:d.offsets})
 const projectKey=d=>[d.id,d.kind,d.size,d.design?.seed,d.design?.index].join('/')
-export function useGarmentResize({d,field,selectField,edit,all=false,compare=false}){
+export function useGarmentResize({d,field,selectField,edit,all=false,compare=false,toast}){
  const job=useRef(null),key=projectKey(d)
  const [active,show]=useState(null)
  const allowed=!!edit&&!compare
@@ -102,7 +102,7 @@ export function useGarmentResize({d,field,selectField,edit,all=false,compare=fal
   apply(adjustSize(d,f,d.dims[f]+sign*(e.shiftKey?1:.1),all),f)
  }
  return {allowed,d,field,all,active,down,pointer,stage,keyboard,select,
-  reset:()=>apply(resetSize(d,field,all),field)}
+  reset:()=>apply(resetSize(d,field,all,toast),field)}
 }
 
 function ResizePoint({resize,point,kind,bind}){

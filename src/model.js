@@ -101,26 +101,38 @@ export function forSize(d,size){
  return {...d,...sizes,...formMeasurements(d,s),size:s,dims:mapDims(k=>sizeValue(d,k,s),d)}
 }
 const scopeSizes=(d,all)=>all?allSizes:[d.size]
+// Keep the reason for each bound so a reset can identify the linked
+// measurement without editing it. Values and limits are in centimetres.
+function sizeLimits(d,key,s){
+ let [,min,max]=measuresFor(d)[key],minBy,maxBy
+ const at=k=>sizeValue(d,k,s)
+ const floor=(value,by)=>{if(value>min){min=value;minBy=by}}
+ const ceiling=(value,by)=>{if(value<max){max=value;maxBy=by}}
+ if(d.kind==='pants'){
+  if(key==='waist')ceiling(at('hip')-2,'hip')
+  if(key==='hip'){floor(at('waist')+2,'waist');floor(at('thigh')+12,'thigh')}
+  if(key==='thigh'){floor(at('knee'),'knee');ceiling(at('hip')-12,'hip')}
+  if(key==='knee'){floor(at('opening')-8,'opening');ceiling(at('thigh'),'thigh')}
+  if(key==='opening')ceiling(at('knee')+8,'knee')
+ }
+ if(d.pocket){
+  const h=at('pocket')*.57
+  if(key==='pocket'){
+   ceiling(at('chest')/2-2,'chest')
+   ceiling(at('hem')/2-2,'hem')
+   ceiling((at('length')-at('band')-12)/.57,at('length')<standard(d,'length',s)?'length':'band')
+  }
+  if(key==='length')floor(h+at('band')+12,at('pocket')>standard(d,'pocket',s)?'pocket':'band')
+  if(key==='band')ceiling(at('length')-h-12,at('pocket')>standard(d,'pocket',s)?'pocket':'length')
+  if(key==='chest'||key==='hem')floor(2*(at('pocket')+2),'pocket')
+ }
+ return {min,max,minBy,maxBy}
+}
 export function measureBounds(d,key,all=false){
  let lo=-Infinity,hi=Infinity
  for(const s of scopeSizes(d,all)){
   const current=sizeValue(d,key,s)
-  let [,min,max]=measuresFor(d)[key]
-  if(d.kind==='pants'){
-   const at=k=>sizeValue(d,k,s)
-   if(key==='waist')max=Math.min(max,at('hip')-2)
-   if(key==='hip')min=Math.max(min,at('waist')+2,at('thigh')+12)
-   if(key==='thigh'){min=Math.max(min,at('knee'));max=Math.min(max,at('hip')-12)}
-   if(key==='knee'){min=Math.max(min,at('opening')-8);max=Math.min(max,at('thigh'))}
-   if(key==='opening')max=Math.min(max,at('knee')+8)
-  }
-  if(d.pocket){
-   const h=sizeValue(d,'pocket',s)*.57
-   if(key==='pocket')max=Math.min(max,Math.min(sizeValue(d,'chest',s),sizeValue(d,'hem',s))/2-2,(sizeValue(d,'length',s)-sizeValue(d,'band',s)-12)/.57)
-   if(key==='length')min=Math.max(min,h+sizeValue(d,'band',s)+12)
-   if(key==='band')max=Math.min(max,sizeValue(d,'length',s)-h-12)
-   if(key==='chest'||key==='hem')min=Math.max(min,2*(sizeValue(d,'pocket',s)+2))
-  }
+  const {min,max}=sizeLimits(d,key,s)
   lo=Math.max(lo,Math.min(0,min-current))
   hi=Math.min(hi,Math.max(0,max-current))
  }
@@ -139,12 +151,31 @@ export function adjustSize(d,key,target,all=false){
  }
  return forSize({...d,offsets},d.size)
 }
-export function resetSize(d,key,all=false){
+export function resetSize(d,key,all=false,onBlocked){
  const offsets={...d.offsets}
  for(const s of scopeSizes(d,all)){
+  if(!key){offsets[s]={};continue}
+  if(!offsets[s]?.[key])continue
+  // A later edit may have moved the original cut outside today's range.
+  // Check each grade independently and commit the reset as a single change.
+  const target=standard(d,key,s),{min,max,minBy,maxBy}=sizeLimits(d,key,s)
+  const linked=target<min-1e-6?minBy:target>max+1e-6?maxBy:null
   const row={...offsets[s]}
-  if(key)delete row[key]
-  offsets[s]=key?row:{}
+  delete row[key]
+  if(linked){
+   // Evaluate the linked field on the requested cut, rounding toward a
+   // usable value. The proposed row never touches the actual measurements.
+   const proposed={...d,offsets:{...d.offsets,[s]:row}}
+   const range=sizeLimits(proposed,linked,s)
+   const up=sizeValue(d,linked,s)<range.min
+   const limit=up?Math.ceil(range.min*10-1e-5):Math.floor(range.max*10+1e-5)
+   const bound=(limit/10).toFixed(1)+' cm'
+   const labels=measuresFor(d),field=labels[key][0],other=labels[linked][0]
+   onBlocked?.(t(s+' · To reset '+field+', set '+other+' to '+bound+(up?' or more.':' or less.'),
+    s+' 码 · 要还原'+field+'，请先将'+other+'调至'+bound+(up?' 或以上。':' 或以下。')))
+   return d
+  }
+  offsets[s]=row
  }
  return forSize({...d,offsets},d.size)
 }

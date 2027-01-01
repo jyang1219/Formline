@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {allSizes,create,forSize,usSizes} from '../src/model.js'
+import {allSizes,create,forSize,usSizes,adjustSize} from '../src/model.js'
 import {setLanguage,setUnit} from '../src/i18n.js'
 import {projectData} from '../src/projectFile.js'
 import {plan,describeChanges,starters} from '../src/assistant/plan.js'
@@ -115,5 +115,20 @@ test('Built-in suggestions work in both interface languages',()=>{
   setLanguage(language)
   setUnit(language==='zh'?'cm':'in')
   for(const d of [null,sample,create('pants')])for(const s of starters(d))assert.notEqual(plan(s,d).type,'unhandled',s)
+ }
+})
+
+test('Reset suggestions respect linked measurements in both languages',()=>{
+ const base=create('','','M','pants')
+ const cut=adjustSize(adjustSize(base,'knee',52),'opening',56)
+ for(const command of ['reset knee','还原膝围']){
+  const blocked=plan(command,cut)
+  assert.equal(blocked.type,'answer')
+  assert.match(blocked.reply,/54\.0 cm/)
+  assert.equal(blocked.next,undefined)
+  const safe=adjustSize(cut,'opening',54)
+  const restored=proposal(command,safe).next
+  assert.equal(restored.dims.knee,base.dims.knee)
+  assert.equal(restored.dims.opening,54)
  }
 })
