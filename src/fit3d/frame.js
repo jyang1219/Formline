@@ -47,8 +47,12 @@ export async function renderPhoto(input,view,ratio,canvas,thumbnail=false){
   if(view!==4)camera.layers.enable(1)
   const center=box.getCenter(new T.Vector3()),extent=box.getSize(new T.Vector3())
   const yaw=[0,.72,Math.PI,Math.PI/2,0][view]||0
-  const y=view===4?center.y:d.kind==='pants'?-93:Math.min(-25, (box.min.y+29)/2)
-  const height=Math.max((extent.x+5)*1.11/aspect,view===4?extent.y*1.16:d.kind==='pants'?Math.max(135,2*(y-box.min.y)+12):2*(33-y)+5)
+  // Trouser looks include the model and footwear. Pack shots still fit
+  // only the product, and tops retain the closer waist-up framing.
+  const full=view!==4&&d.kind==='pants'
+  const y=view===4?center.y:full?(30+Math.min(-154,box.min.y))/2:Math.min(-25,(box.min.y+29)/2)
+  const height=Math.max((full?Math.max(extent.x+5,102):extent.x+5)*1.11/aspect,
+   view===4?extent.y*1.16:2*(33-y)+(full?10:5))
   camera.left=-height*aspect/2;camera.right=-camera.left
   camera.top=height/2;camera.bottom=-camera.top
   camera.position.set(Math.sin(yaw)*250,y+8,Math.cos(yaw)*250)

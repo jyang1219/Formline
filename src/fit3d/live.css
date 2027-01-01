@@ -204,3 +204,28 @@
  .resize-point{width:30px;height:30px}
  @container(max-width:340px){.resize-point{width:24px;height:24px}}
 }
+
+/* Camera presets are independent of orbit and garment measurements. */
+.sim-framing{position:absolute;top:39px;left:0;display:flex;align-items:center;border-radius:8px;background:#fffffff2;box-shadow:0 1px 6px #1b161008,0 1px 1px #00000008}
+.sim-framing select{appearance:none;cursor:pointer;background:transparent;border:0;color:inherit;border-radius:inherit;height:32px;padding:0 23px 0 29px;font-weight:550;font-size:12px}
+.sim-framing svg{position:absolute;pointer-events:none;left:8px}
+.sim-framing svg:last-child{left:auto;right:7px}
+.sim-framing:focus-within{outline:2px solid #f05529;outline-offset:2px}
+@container(max-width:365px){
+ .sim-framing select{width:34px;opacity:0;padding:0}
+ .sim-framing svg:first-child{left:9px}
+ .sim-framing svg:last-child{display:none}
+}
+.fit-motion svg{display:none}
+@container(max-width:258px){
+ /* Keep the middle of the phone split view clear of the model's face. */
+ .sim-header .fit-motion{flex-direction:column;align-items:stretch;width:55px}
+ .sim-header .fit-motion button{white-space:normal;padding:5px 1px;line-height:1.12;min-height:27px}
+ .sim-header .sim-framing{position:relative;top:auto;left:0}
+}
+@container(max-width:196px){
+ .sim-header .fit-motion{width:34px}
+ .sim-header .fit-motion button{display:grid;place-items:center}
+ .fit-motion svg{display:block}
+ .fit-motion button span{display:none}
+}

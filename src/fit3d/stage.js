@@ -11,9 +11,11 @@ import {softwareRenderer} from './software.js'
 
 const {max,min,sin,cos,PI}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
-function release(group){
+function release(group,keepPortrait=false){
  const mats=new Set()
  group.traverse(child=>{
+  if(keepPortrait&&child.userData.portrait)return
+  if(child.userData.portrait)child.material.map?.dispose()
   child.geometry?.dispose()
   if(child.material)mats.add(child.material)
  })
@@ -97,7 +99,7 @@ export function mountStage(host,d,respond){
  const tip=new T.Vector3()
  // Maintain one scale across the normal size range, expanding only for
  // extra-long or very wide styles that would otherwise leave the frame.
- let extraLength=0
+ let extraLength=0,framingMode='garment'
  function framingOverflow(){
   let bottom=0
   for(const id of lower?spec.legs.map(leg=>leg.at(-1)[0]):[spec.torso.at(-1)[0],spec.sleeves[1].at(-1)[5]])bottom=max(bottom,-positions()[3*id+1])
@@ -123,9 +125,19 @@ export function mountStage(host,d,respond){
  }
  function cameraPose(){
   const aspect=width/max(1,height)
-  const framing=lower?max(135+extraLength,84/aspect):max(129+extraLength,96/aspect,max(0,profile.chest-110)*.45/aspect+88/aspect)
+  // Leave room for the top and bottom toolbars at the neutral zoom.
+  const safe=max(.65,1-(height>420?96:80)/max(1,height))
+  const breadth=max(96,88+max(0,profile.chest-110)*.45)/aspect
+  let framing=lower?max(135+extraLength,84/aspect):max(129+extraLength,breadth)
+  let targetY=(lower?-93:-27.2)-extraLength*.5
+  if(framingMode==='body'){
+   framing=max((190+extraLength)/safe,breadth)
+   targetY=-62-extraLength*.5
+  }else if(framingMode==='portrait'){
+   framing=max(44/safe,42/aspect)
+   targetY=11
+  }
   frameCamera(camera,view,width,height,framing)
-  const targetY=(lower?-93:-27.2)-extraLength*.5
   camera.position.set(sin(yaw)*cos(pitch)*250,targetY+sin(pitch)*250,cos(yaw)*cos(pitch)*250)
   camera.lookAt(0,targetY,0)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
@@ -219,7 +231,7 @@ export function mountStage(host,d,respond){
    if(bodyChanged||next.size!==previous.size)gestures.cancel()
    if(bodyChanged){
     formPending=!!cloth
-    release(group)
+    release(group,true)
     const body=createBody(next.body,next.bodyWaist,next.bodyHip,next.kind)
     profile=body.profile;group=body.group;scene.add(group)
    }
@@ -373,6 +385,9 @@ export function mountStage(host,d,respond){
    respond('angle','custom')
   }
   if(action==='angle'){yaw=n;pitch=.043}
+  if(action==='framing'){
+   framingMode=n;pitch=.043;writeView(defaultView)
+  }
   if(action==='reset'){
    yaw=.14;pitch=.043;writeView(defaultView)
    respond('angle','front')

@@ -76,23 +76,21 @@ export function lowerBody(hx,hz,stations){
   }
   return true
  }
- function build(skin){
+ function build(skin,finish){
   const levels=[]
-  for(let i=0;i<rows.length-1;i++){
+  for(let i=0;i<rows.length-1&&rows[i][0]<142;i++){
    const a=rows[i][0],b=rows[i+1][0],n=Math.ceil((b-a)/(a<71?.75:2.1))
    for(let j=0;j<n;j++)levels.push(lerp(a,b,j/n))
   }
-  levels.push(153.1)
+  // The contact profile continues inside the separate footwear.
+  levels.push(142)
   for(const side of [-1,1]){
    skin.loft(levels,32,(h,j)=>{
     const [cx,z,rx,rz]=leg(h)
     const arc=acos(-min(1,cx/rx))
     const a=(j*2-1)*arc,c=cos(a),s=sin(a)
-    // Simplified solid last with a soft foot arch.
-    const arch=1-.08*max(0,-c)*smooth((h-143)/4)
-    const x=max(0,cx+rx*c*arch)
-    const shade=(1-.27*(1-smooth(x/7)))*(1-.11*smooth((h-149)/4))
-    return [x,-h,z-rz*s,shade]
+    const x=max(0,cx+rx*c)
+    return [x,-h,z-rz*s,finish(h,1-.27*(1-smooth(x/7)))]
    },side,false)
   }
  }

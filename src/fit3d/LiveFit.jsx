@@ -1,7 +1,7 @@
 import {garmentHex} from './dye.js'
 import {designArtwork} from '../design/motifs.js'
 import React,{useLayoutEffect,useRef,useState} from 'react'
-import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown,IconAdjustmentsHorizontal,IconArrowsMaximize,IconArrowsMinimize} from '@tabler/icons-react'
+import {IconMinus,IconPlus,IconFocus,IconHandGrab,IconArrowsMove,IconRotate360,IconChevronDown,IconAdjustmentsHorizontal,IconArrowsMaximize,IconArrowsMinimize,IconUserScan,IconShirt,IconRipple} from '@tabler/icons-react'
 import {MIN_ZOOM,MAX_ZOOM} from './navigation.js'
 import {swatch} from './calibration.js'
 import {mountStage} from './stage.js'
@@ -72,6 +72,8 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
  handler.current=resize.stage
  const [stage,bind]=useState(null),[expanded,expand]=useState(null)
  const defaultMode=edit?'adjust':'rotate'
+ const initialFrame=d.kind==='pants'?'body':'garment'
+ const [frame,setFrame]=useState(initialFrame)
  const [mode,setMode]=useState(defaultMode),[zoom,magnify]=useState(1),[angle,turn]=useState('front'),[gpu,backend]=useState(true)
  const [stats,showStats]=useState(null),[drape,setDrape]=useState(false)
  latest.current=selectField
@@ -86,6 +88,7 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   })
   app.current=a;bind(a)
   backend(a.gpu);expand(null)
+  a.control('framing',initialFrame);setFrame(initialFrame)
   a.control('tool',defaultMode);setMode(defaultMode);turn('front');magnify(1);showStats(null);setDrape(false)
   return ()=>{app.current=null;a.dispose()}
  },[d.kind])
@@ -95,21 +98,30 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   const key=[field,d.dims[field],d.size,compare].join('/')
   const old=last.current
   last.current=key
-  if(mode==='adjust'||old==null||old===key||!marker.current||!app.current)return
+  if(frame==='portrait'||mode==='adjust'||old==null||old===key||!marker.current||!app.current)return
   const element=marker.current
   control('marker',{field,element})
   element.classList.add('shown')
   const timer=setTimeout(()=>{element.classList.remove('shown');control('marker',null)},2600)
   return ()=>clearTimeout(timer)
- },[field,d.dims[field],d.size,compare,mode])
- const chooseMode=v=>{setMode(v);control('tool',v)}
+ },[field,d.dims[field],d.size,compare,mode,frame])
+ const changeFrame=value=>{setFrame(value);control('framing',value)}
+ const chooseMode=v=>{
+  if(frame==='portrait'&&(v==='adjust'||v==='pull'))changeFrame('garment')
+  setMode(v);control('tool',v)
+ }
+ const reframe=value=>{
+  if(value==='portrait')chooseMode('rotate')
+  else if(frame==='portrait'){setMode(defaultMode);control('tool',defaultMode)}
+  changeFrame(value)
+ }
  useLayoutEffect(()=>{control('tool',compare?'rotate':mode)},[compare,mode,stage])
  const changeDrape=enabled=>{
   if(!enabled&&mode==='pull')chooseMode('rotate')
   control('drape',enabled)
  }
  const reset=()=>{
-  chooseMode(defaultMode);control('reset')
+  chooseMode(defaultMode);changeFrame(initialFrame);control('reset')
   if(previewAngle){
    turn(previewAngle)
    control('angle',{front:0,side:Math.PI/2,back:Math.PI}[previewAngle])
@@ -155,9 +167,18 @@ export function LiveFit({d:input,field,selectField,layout,changeLayout,compare=f
   <div className="sim-header">
    <button className="sim-label" aria-expanded={!!stats} onClick={()=>{control('stats',!stats);if(stats)showStats(null)}} title={gpu?t('Local WebGL rendering','本机 WebGL 渲染'):t('Local CPU rendering','本机 CPU 渲染')}><i/>{paired&&<b className="fit-view-tag">3D</b>}{compare?t('Original','初始版型'):formName} <span className="fit-weight">· {formLabel}</span><IconChevronDown size={12}/></button>
    <div className="fit-motion" role="group" aria-label={t('3D garment view','3D 成衣显示')}>
-    <button aria-pressed={!drape} onClick={()=>changeDrape(false)}>{t('Smooth fit','平整贴身')}</button>
-    <button aria-pressed={drape} onClick={()=>changeDrape(true)}>{t('Drape','自然垂坠')}</button>
+    <button aria-pressed={!drape} title={t('Smooth fit','平整贴身')} aria-label={t('Smooth fit','平整贴身')} onClick={()=>changeDrape(false)}><IconShirt size={16}/><span>{t('Smooth fit','平整贴身')}</span></button>
+    <button aria-pressed={drape} title={t('Drape','自然垂坠')} aria-label={t('Drape','自然垂坠')} onClick={()=>changeDrape(true)}><IconRipple size={16}/><span>{t('Drape','自然垂坠')}</span></button>
    </div>
+   <label className="sim-framing" title={t('3D framing','3D 取景')}>
+    <IconUserScan size={16}/>
+    <select aria-label={t('3D framing','3D 取景')} value={frame} onChange={e=>reframe(e.target.value)}>
+     <option value="garment">{t('Garment','成衣')}</option>
+     <option value="body">{t('Full body','全身')}</option>
+     <option value="portrait">{t('Portrait','人像')}</option>
+    </select>
+    <IconChevronDown size={13}/>
+   </label>
    {stats&&<div className="fit-stats">
     <strong>{formName} · {d.weight} GSM</strong>
     <div>{t('Chest','净胸围')}<b>{fmt(d.body)} {unit()}</b></div>

@@ -157,7 +157,7 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
   getContext(type){
    return type==='2d'?{
     createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
-    putImageData(){}
+    putImageData:img=>{this.image=img}
    }:null
   }
   addEventListener(name,fn){this.events[name]=fn}
@@ -204,6 +204,25 @@ test('Fitting stage keeps the selected garment field under a pinch across all fo
    // between animation frames must leave that frame intact.
    const initialWidth=canvas.width
    assert.ok(initialWidth>0)
+   // Framing is independent of the measured cut. At full length, the
+   // crown and both soles fit inside the toolbars. A close-up keeps the
+   // face in the centre and resetting the crop restores garment picking.
+   api.control('zoom',.5);draw()
+   api.control('framing','body');draw()
+   assert.equal(zoom,1)
+   const {data,width:w,height:h}=canvas.image
+   const opaque=(x,y)=>data[4*(y*w+x)+3]>0
+   let top=h,bottom=0
+   for(let r=0;r<h;r++)for(let c=0;c<w;c++)if(opaque(c,r)){
+    top=Math.min(r,top);bottom=Math.max(r,bottom)
+   }
+   assert.ok(top>h*.09&&bottom<h*.91&&bottom-top>h*.68,kind)
+   api.control('framing','portrait');draw()
+   const closeup=canvas.image
+   const center=4*(Math.floor(h*.38)*w+Math.floor(w/2))
+   assert.ok(closeup.data[center]>closeup.data[center+2]+15,kind)
+   api.control('framing','garment');draw()
+   assert.deepEqual(changes,[])
    host.clientWidth=width+24
    resize()
    assert.equal(canvas.width,initialWidth)

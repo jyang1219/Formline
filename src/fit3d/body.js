@@ -1,4 +1,6 @@
 import {lowerBody,oval,hipLevel} from './lower.js'
+import {trainers} from './trainers.js'
+import {attachPortrait} from './portrait.js'
 import * as T from '../native/three.module.js'
 
 // All coordinates in cm. The shoulder/neck join is the height datum, +Z is
@@ -201,13 +203,14 @@ function dimensions(cm,bodyWaist,bodyHip,kind){
 
 export function bodyProfile(chestCm=100,waist,hip,kind){return dimensions(chestCm,waist,hip,kind).profile}
 
-// Bake all parts of a finish into one indexed surface. Only two draw calls
-// are needed for the complete mannequin, including the separate fingers.
+// Loft a set of closed cross sections into a single indexed surface.
+// Per-vertex pigment lets the limbs share a draw call with the hands.
 function shell(){
   const pos=[],colors=[],index=[]
   function vertex(x,y,z,v){
     pos.push(x,y,z)
-    colors.push(v,v,v)
+    if(Array.isArray(v))colors.push(...v)
+    else colors.push(v,v,v)
   }
   function loft(levels,n,point,side=1,closed=true){
     const start=pos.length/3
@@ -232,7 +235,7 @@ function shell(){
         x+=pos[k];y+=pos[k+1];z+=pos[k+2]
       }
       const center=pos.length/3
-      vertex(x/step,y/step,z/step,colors[ring*3])
+      vertex(x/step,y/step,z/step,colors.slice(ring*3,ring*3+3))
       for(let j=0;j<n;j++){
         const a=ring+j,b=ring+(j+1)%step
         if(top)face(center,a,b)
@@ -268,76 +271,183 @@ function levels(rows,maxStep=2){
   return a
 }
 
+// Anatomical landmarks affect the silhouette and shading without changing
+// the contact curves used for sizing and simulation.
+const skinColor=new T.Color(0xb47b5f)
+const shirtColor=new T.Color(0x46464a)
+const nailColor=new T.Color(0xce9c84)
+const sockColor=new T.Color(0x29292d)
+const gauss=(v,mid,width)=>Math.exp(-(((v-mid)/width)**2))
+function tint({r,g,b},light){
+  return [r*light,g*light,b*light]
+}
+function skinTone(light,warm=0,nail=0){
+  const {r,g,b}=skinColor
+  return [mix(r*(1+warm*.08),nailColor.r,nail)*light,
+    mix(g*(1-warm*.105),nailColor.g,nail)*light,
+    mix(b*(1-warm*.04),nailColor.b,nail)*light]
+}
+
 function makeHands(skin,side,wrist,s){
-  // Knuckles fan along the palm. Volar flexion curls the fingertips inward,
-  // with independent lengths, widths and offsets for the four digits.
+  // Each finger follows its own metacarpal. The proximal and distal
+  // joints flex toward the thigh and the pinky curls furthest.
   const digits=[
-    [-2.59,76.92,.72,.33],[-.95,79.12,.82,.16],
-    [.79,79.94,.85,-.02],[2.51,79.34,.81,-.28]
+    [-2.59,77.17,.73,.40],[-.95,79.12,.84,.16],
+    [.79,79.94,.87,-.02],[2.51,79.34,.84,-.28]
   ]
-  const rings=[0,.09,.18,.34,.48,.63,.8,.91,.955,.98,.995,1]
+  const rings=[0,.10,.17,.23,.32,.41,.46,.5,.56,.64,.71,.75,.79,.83,.88,.92,.95,.976,.993,1]
   for(const [spread,tip,width,curl] of digits){
-    skin.loft(rings,12,(u,j)=>{
-      const a=j*2*PI, h=mix(70.68,tip,u)
-      const radius=width*s*(1.21-.36*u+.037*cos(u*PI*4))*sqrt(max(.003,1-bound((u-.887)/.113,0,1)**2))
-      const dx=.07-.56*u-(2.49+curl)*u**1.75
-      const z=6.37+s*spread*(.92+.095*u)+.63*u-.22*u*u
+    skin.loft(rings,16,(u,j)=>{
+      const a=j*2*PI, h=mix(69.8,tip,u)
+      const knuckles=gauss(u,.21,.09)+gauss(u,.48,.055)+gauss(u,.75,.04)
+      const radius=width*s*(1.18-.18*u+.047*knuckles)*sqrt(max(.002,1-bound((u-.887)/.113,0,1)**2))
+      const dx=.11-.26*u-1.58*u**1.79-(1.26+curl)*u**3.8
+      const z=6.34+s*spread*(.92+.06*u)+.68*u-.22*u*u
       const p=z+cos(a)*radius
-      return [wrist+dx*s+sin(a)*radius*1.17-palmShift(h,p),-h,p,.79+.21*smooth(u/.53)]
+      const nail=smooth((sin(a)-.64)/.23)*smooth((u-.806)/.05)*smooth((.974-u)/.037)
+      const light=(.94+.06*smooth(u/.48))*(1-.32*(1-abs(sin(a))))
+      return [wrist+dx*s+sin(a)*radius*1.13-palmShift(h,p),-h,p,skinTone(light,knuckles,nail)]
     },side)
   }
-  // The thumb leaves the palm toward the front and crosses it slightly.
-  skin.loft(rings,14,(u,j)=>{
+  skin.loft(rings,16,(u,j)=>{
     const a=j*2*PI
-    const r=s*(1.48-.64*u)*(.55+.45*smooth(u/.26))*sqrt(max(.003,1-bound((u-.878)/.122,0,1)**2))
-    const x=wrist-s*(.18+2.28*sin(u*1.39)+.25*u)
-    const z=6.25+s*(1.35+3.42*sin(u*1.79))
-    const p=z+r*cos(a)*1.25,h=65.07+u*8.26
-    return [x+r*sin(a)-palmShift(h,p),-h,p,.77+.23*smooth(u/.68)]
+    const r=s*(1.66-.83*u)*(.65+.35*smooth(u/.26))*sqrt(max(.003,1-bound((u-.89)/.11,0,1)**2))
+    const x=wrist-s*(.18+2.21*sin(u*1.39)+.19*u*u)
+    const z=6.25+s*(1.35+3.22*sin(u*1.79))
+    const p=z+r*cos(a)*1.19,h=64.55+u*8.55
+    const nail=smooth((cos(a-.36)-.64)/.24)*smooth((u-.79)/.06)*smooth((.977-u)/.045)
+    return [x+r*sin(a)-palmShift(h,p),-h,p,skinTone(.78+.22*smooth(u/.68),gauss(u,.64,.11),nail)]
   },side)
 }
 
-function mannequin({profile,body,arms,data,wrist,wristSize,lower}){
-  const skin=shell()
-  const breaks=body.filter(([h])=>h<=(lower?hipLevel:48))
-  const head=[...levels(breaks.filter(([h])=>h<=0),.56).slice(0,-1),...levels(breaks.filter(([h])=>h>=0),1.46)]
-  skin.loft(head,48,(h,j)=>{
-    const [rx,rz,z0]=profile.section(-h)
-    const a=j*PI*2, c=cos(a), s=sin(a)
-    // Broad forehead, narrower lower jaw, continuous neck and shoulders.
-    const jaw=smooth((h+18)/9)*smooth((-h-6)/2)
-    const temple=smooth((h+27)/6)*smooth((-h-10)/6)
-    const x=rx*s*(1-.245*jaw*c*c*max(0,c))
-    // Draw the jaw up towards the ears. Keep the chin on the central
-    // section and within the ellipse used for hood contact.
-    const hollow=jaw*max(0,c)*s*s
-    const z=z0+rz*c*(1+.048*temple*s*s*max(0,c))-3.25*hollow
-    const occlusion=smooth((h+8.2)/2.6)*smooth((2.5-h)/3)
-    const tone=1-occlusion*(.12+.16*max(0,c))-.08*smooth((h+2)/5)
-    return [x,-h,z,tone]
+function trunk(skin,{profile,body,lower}){
+  const neck=bound(1+.285*(profile.chest/100-1),.9,1.13)
+  const rows=body.filter(([h])=>h>=-7&&h<=(lower?hipLevel:48))
+  // A thin ribbed crew neck on the fitted companion tee for pants.
+  const trunkLevels=[-14,-12,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,.12,.24,1.20,1.34,1.5,1.9,2.45,3.3,4.4,6,8,10,...levels(rows.filter(([h])=>h>=11),1.6)]
+  skin.loft(trunkLevels,64,(v,j)=>{
+    const a=j*2*PI,c=cos(a),s=sin(a),front=max(c,0),lateral=abs(s)
+    const collar=lower?-.45+3.68*front**2+.93*s*s:0
+    const h=v+collar*smooth((v+6)/6)*smooth((10-v)/10)
+    const [hullX,hullZ,hullCenter]=profile.section(-h)
+    let rx=hullX,rz=hullZ,z0=hullCenter
+    if(lower&&v<8){
+      // Keep the band width constant around the round neckline while
+      // lowering its front. Ease into a sloping trapezius at each side.
+      const along=v-.93*bound(v/1.34,0,1)*smooth((8-v)/6.6)
+      rx=profile.section(-along)[0]
+    }
+    const throat=smooth((-h-3)/5)
+    const anchor=neck*(1-.11*smooth((-h-10.5)/3.5))
+    rx=mix(rx,anchor*(5.04+.4*smooth((-h-5)/6)),throat)
+    rz=mix(rz,anchor*(5.33+.22*smooth((-h-4)/5)),throat)
+    z0=mix(z0,-.7+.54*front,throat)
+    // Sternomastoid ridges run from the clavicles to behind the ears.
+    const cord=gauss(lateral,.27+.65*smooth((2-h)/12),.135)*front
+    const larynx=gauss(h,-4.4,1.35)*front**18
+    const neckBand=smooth((h+12)/4)*smooth((3-h)/3)
+    const collarBone=gauss(h,3.12-.41*lateral,.64)*s*s*front
+    const notch=gauss(h,2.84,1.33)*front**28
+    const recess=(.105-.42*cord-.43*larynx)*neckBand+.21*notch-.36*collarBone
+    const chest=gauss(h,16,6.2)*front
+    let relief=chest*(.18*gauss(s,0,.14)-.055*gauss(lateral,.4,.34))
+    const cloth=lower&&v>=.12
+    const rib=cloth&&v<=1.34
+    let lift=rib?.09:0
+    let drop=0
+    const base=1-.26*smooth((-h-4.5)/5.2)-.15*neckBand*front-.14*notch
+    const skinShade=base*(1+neckBand*(.1*cord-.12*gauss(lateral,.66,.19)-.115*gauss(h,-3,1.21)*front**12))
+    let color=skinTone(skinShade,.2*neckBand)
+    if(cloth){
+      const seam=rib?.84:(v===1.5?.61:1)
+      const ao=1-.26*smooth((h-34)/8)-.11*gauss(lateral,.99,.13)*gauss(h,18,5)
+      color=tint(shirtColor,seam*ao)
+      drop=1.2*smooth((v-1)/3)*smooth((15-v)/8)*s*s
+      // Above the waistband the trousers' companion tee is independent
+      // of the collision hull. Shape its chest and soft waistband folds.
+      const ease=smooth((v-1.5)/6)*smooth((42-h)/6)
+      const pectoral=gauss(h,16.8,5.7)*gauss(lateral,.5,.36)*front
+      const fold=gauss(h,36.5,3.6)*sin(h*1.5+5*c+s)*(.2+.1*s*s)
+      lift+=ease*(.32+gauss(h,13,10)*.91*s*s+fold)
+      relief-=1.28*pectoral+.7*gauss(h,10,6)*front*s*s
+    }
+    let x=(rx-recess+lift)*s,z=z0+(rz-recess-relief+lift)*c
+    if(h< -3){
+      // At the nape the anatomical neck and the jaw have different
+      // centres. Keep the neck inside the graded collar contact margin.
+      const reach=Math.hypot(x/(hullX+.12),(z-hullCenter)/(hullZ+.12))
+      if(reach>1){x/=reach;z=hullCenter+(z-hullCenter)/reach}
+    }
+    return [x,-h-drop,z,color]
   })
-  const armLevels=levels(arms.filter(([h])=>h<=73),2.08)
+}
+
+function armsAndHands(skin,{arms,data,wrist,wristSize,lower}){
+  const armLevels=levels(arms.filter(([h])=>h<=73),1.24)
   armLevels[0]=2
-  armLevels.splice(-1,0,71.75,72.4,72.8)
+  armLevels.splice(-1,0,72.6,72.89)
+  if(lower)armLevels.push(20.85,21.22,21.34,21.52,22.12)
+  armLevels.sort((a,b)=>a-b)
   for(const side of [-1,1]){
-    skin.loft(armLevels,24,(h,j)=>{
-      const u=(h-first)*resolution, i=Math.floor(u)*stride+3, f=u-Math.floor(u)
+    skin.loft(armLevels,36,(h,j)=>{
+      const u=(h-first)*resolution,i=Math.floor(u)*stride+3,f=u-Math.floor(u)
       const x=value(data,i,f),z=value(data,i+1,f)
       const rx=value(data,i+2,f),rz=value(data,i+3,f)
-      const a=j*2*PI, c=cos(a),s=sin(a)
-      const taper=h>71?sqrt(max(.04,1-((h-71)/2.08)**2)):1
-      const p=z+rz*c*taper
-      return [x+rx*s*taper-palmShift(h,p),-h,p,.86+.14*smooth((h-62)/6)]
+      const a=j*2*PI,c=cos(a),s=sin(a)
+      const taper=h>71.05?sqrt(max(.036,1-((h-71.05)/1.96)**2)):1
+      const front=max(0,c),back=max(0,-c),outer=max(0,s),inner=max(0,-s)
+      // Muscle volumes turn gradually around the forearm as it pronates.
+      const biceps=gauss(h,22.6,6.2)*front**4
+      const deltoid=gauss(h,9,4.5)*outer**3
+      const elbow=gauss(h,35.3,1.6)
+      const forearm=gauss(h,43,7.4)
+      const extensor=forearm*max(0,sin(a+.7-.055*(h-41)))**5
+      const flexor=forearm*front**3
+      const tendon=gauss(h,55,5.6)*max(0,sin(3*a-h*.107))**4
+      const bone=gauss(h,60.6,1.17)*outer**4
+      const palm=gauss(h,67.5,3.1)
+      const ridge=gauss(h,70.8,1.65)*outer*max(0,cos((z+rz*c-7.15)*3.88))
+      const relief=.13*deltoid+.19*biceps+elbow*(.21*back-.31*front)+
+        .24*extensor+.17*flexor+.063*tendon+.195*bone+.14*ridge-.25*inner*palm
+      const wristCrease=gauss(h,62.55,.51)*inner
+      const tone=1-.235*inner-.12*elbow*front-.08*wristCrease-.044*forearm*(1-extensor)
+      const warm=elbow+.28*forearm+.47*ridge+.34*palm
+      const shirt=lower&&h<=22
+      const cuff=shirt&&h>=21.34
+      const shoulder=gauss(h,10.2,5.4)
+      const upper=gauss(h,21,9)
+      let r=relief-.089+(shirt?cuff?.205:.105:0)
+      let drop=0
+      if(lower){
+        r+=.88*shoulder+.42*upper+.46*biceps+.49*back*upper
+        drop=(1.15+2.85*smooth((rx*s+5.1)/11.7))*smooth((20-h)/13)
+        drop-=.77*s*gauss(h,22,3)
+      }
+      const palmDepth=1-.47*smooth((h-68.5)/3.6)
+      const p=z+(rz+r)*c*taper
+      const shadow=gauss(h,22.1-.77*s,1.2)
+      const color=shirt?tint(shirtColor,(1-.27*inner)*(h===21.34?.64:cuff?.93:1)):
+        skinTone(tone*(lower?1-.15*shadow:1),warm)
+      return [x+(rx+r)*s*taper*palmDepth-palmShift(h,p),-h-drop,p,color]
     },side)
     makeHands(skin,side,wrist,wristSize)
   }
-  if(lower){lower.build(skin);return skin.mesh('Full dress form',0xaca9a4,.68)}
-  return skin.mesh('Ivory dress form',0xe1dcd4,.64)
+}
+
+function mannequin(spec){
+  const skin=shell()
+  trunk(skin,spec)
+  armsAndHands(skin,spec)
+  if(spec.lower)spec.lower.build(skin,(h,v)=>h>135?tint(sockColor,v):skinTone(v))
+  const mesh=skin.mesh('Fitting model',0xffffff,.75)
+  mesh.add(trainers(shell,spec.profile))
+  attachPortrait(mesh,spec.profile)
+  return mesh
 }
 
 function trousers(profile){
   const pants=shell()
-  const layers=[44,44.23,44.55,45,46.5,47,47.21,47.46,48,50,52,54,56,59,61,63,65,67,68.5,70,72,74,76,77.5,78.5,79,79.5,80.5,82,84,87,91,95,99,102,106,110,114,117,120,123,127,132,137,141,143,145,147,148,148.45]
+  const layers=[44,44.23,44.55,45,46.5,47,47.21,47.46,48,50,52,54,56,59,61,63,65,67,68.5,70,72,74,76,77.5,78.5,79,79.5,80.5,82,84,87,91,95,99,102,106,110,114,117,120,123,127,132,135,137,138.7,140.1,141.6,142.7,143.1,143.6,143.9]
   for(const side of [-1,1]){
     pants.loft(layers,48,(h,j)=>{
       const [rx,rz,z0]=profile.section(-h)
@@ -357,11 +467,18 @@ function trousers(profile){
       // Suppress ripples at the two open boundaries so the fly remains
       // closed on the centre line while the legs separate below it.
       const ripple=crease*smooth((1-abs(2*j-1))/.2)
-      const x=rx+r*(c-1)+c*(waistband+ripple)
-      const z=z0-(rz+waistband+ripple)*s
+      // Ease narrows below the thigh. Shape the break above the shoe and
+      // angle the cuff locally over the instep, keeping the crotch fixed.
+      const taper=.105*smooth((h-82)/25)+.104*smooth((h-110)/29)
+      const knee=.049*gauss(h,102+1.2*c,4),calf=.04*gauss(h,115,6)
+      const stack=gauss(h,140,3.95)
+      const fold=stack*.28*sin(h*1.84+2*a+.41*side)
+      const hem=h>143.1?.11:0
+      const x=rx-r+c*(r*(1-taper+knee+calf)+waistband+ripple+fold+hem)
+      const z=z0-(rz*(1-taper+knee+calf)+waistband+ripple+fold+hem)*s
       const inner=1-smooth((abs(x)-.2)/5)
       const shade=(1-.12*sideSeam-.27*inner*lower-.24*(h===47.46?1:0))*(.87+.13*smooth((h-59)/16))
-      return [x,-h,z,shade]
+      return [x,-h+max(-s,0)*smooth((h-132)/12),z,shade*(h===143.1?.66:1)]
     },side,false)
   }
   return pants.mesh('Charcoal trousers',0x414148,.9)
@@ -370,7 +487,7 @@ function trousers(profile){
 export function createBody(chestCm=100,waist,hip,kind){
   const spec=dimensions(chestCm,waist,hip,kind)
   const group=new T.Group()
-  group.name='Formline dress form'
+  group.name='Formline fit model'
   group.add(mannequin(spec))
   if(!spec.lower)group.add(trousers(spec.profile))
   return {group,profile:spec.profile}

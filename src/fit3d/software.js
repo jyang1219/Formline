@@ -1,7 +1,7 @@
 // CPU path for browsers without a WebGL2 context. The fitting camera is
 // orthographic, so depth and shaded vertex colours vary linearly on screen.
 import {filterThreads,shadeThread,textilePass,contact,backdropShadow} from './thread.js'
-import {Matrix3, Matrix4} from '../native/three.module.js'
+import {Matrix3, Matrix4, RGBAFormat, SRGBColorSpace, UnsignedByteType} from '../native/three.module.js'
 
 const {abs,ceil,floor,max,min,round,sqrt}=Math
 const gamma=new Float32Array(8193)
@@ -10,6 +10,25 @@ for(let i=0;i<gamma.length;i++){
  gamma[i]=255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)
 }
 const encode=v=>gamma[min(8192,max(0,round(v*8192)))]
+
+// Like the GPU sRGB sampler, filter neighbouring texels in linear light.
+const linear=Float32Array.from({length:256},(_,i)=>{
+ const v=i/255
+ return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+})
+function mappedColor(image,pixels,o,x,y,red,green,blue){
+ const {width,height,data}=image
+ x=max(0,min(x,width-1))
+ y=max(0,min(y,height-1))
+ const left=floor(x),top=floor(y),u=x-left,v=y-top
+ const a=4*(top*width+left),b=left+1<width?a+4:a
+ const row=top+1<height?4*width:0
+ const p=(1-u)*(1-v),q=u*(1-v),s=(1-u)*v,t=u*v
+ for(let k=0;k<3;k++){
+  const c=p*linear[data[a+k]]+q*linear[data[b+k]]+s*linear[data[a+row+k]]+t*linear[data[b+row+k]]
+  pixels[o+k]=encode(c*(k===0?red:k===1?green:blue))
+ }
+}
 
 // Depth map for the softbox, centred on the garment at shoulder height –25 cm.
 // Its basis follows the view, keeping the front and rear equally readable.
@@ -82,8 +101,8 @@ function studioShadow(verts,j,map,key){
 
 // The interactive path stores front and back colours, while Studio carries
 // the smooth normal and two soft shadow factors for per-pixel lighting.
-function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection,softShadow){
- const {position,normal,color}=geometry.attributes
+function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,lightMap,textile,lightDirection,softShadow,atlas){
+ const {position,normal,color,uv}=geometry.attributes
  const p=position.array,n=normal?.array,c=material.vertexColors&&color?.array
  const q=clip.elements,m=normalMatrix.elements
  const base=material.color, br=base.r,bg=base.g,bb=base.b
@@ -97,6 +116,17 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
   out[j]=xs+(q[0]*x+q[4]*y+q[8]*z+q[12])*width*.5
   out[j+1]=ys-(q[1]*x+q[5]*y+q[9]*z+q[13])*height*.5
   out[j+2]=q[2]*x+q[6]*y+q[10]*z+q[14]+offset
+  if(atlas){
+   // MeshBasicMaterial has a single linear tint. Use the back-lighting
+   // slots for UVs in texel coordinates, with row zero at v=0.
+   const k=i/3
+   out[j+3]=br*(c?color.getX(k):1)
+   out[j+4]=bg*(c?color.getY(k):1)
+   out[j+5]=bb*(c?color.getZ(k):1)
+   out[j+6]=uv.getX(k)*atlas.width-.5
+   out[j+7]=uv.getY(k)*atlas.height-.5
+   continue
+  }
   let nx=0,ny=0,nz=1
   if(lit&&n){
    const a=n[i],b=n[i+1],d=n[i+2]
@@ -141,7 +171,7 @@ function shade(out,geometry,material,clip,normalMatrix,width,height,lightVerts,l
 // Scanline spans avoid testing entire bounding boxes for skinny seam triangles.
 // Vertices are in pixel-centre space. Shared edges are included from both
 // sides, avoiding cracks when a moving seam lands on an integer pixel.
-function raster(s,index,start,end,depth,pixels,width,height,opacity,textile){
+function raster(s,index,start,end,depth,pixels,width,height,opacity,textile,atlas){
  const stride=pixels?9:6
  for(let t=start;t+2<end;t+=3){
   let a=(index?index[t]:t)*stride
@@ -162,7 +192,7 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity,textile){
   // before the scanline sort. Light-map vertices only store coordinates.
   const back=pixels&&(det>0)!==flipped
   if(textile?.mark)textile.back=back
-  const side=back&&!textile?6:3
+  const side=back&&!textile&&!atlas?6:3
   const r=s[a+side],g=s[a+side+1],bl=s[a+side+2]
   const dr=s[b+side]-r,dg=s[b+side+1]-g,db=s[b+side+2]-bl
   const fr=s[c+side]-r,fg=s[c+side+1]-g,fb=s[c+side+2]-bl
@@ -193,6 +223,13 @@ function raster(s,index,start,end,depth,pixels,width,height,opacity,textile){
      const occlusion=s[a+sh]*(1-u-v)+s[b+sh]*u+s[c+sh]*v
      shadeThread(textile,pixels,o,sa,sb,sc,u,v,sign*(r+u*dr+v*fr),
        sign*(g+u*dg+v*fg),sign*(bl+u*db+v*fb),occlusion)
+     pixels[o+3]=opacity
+     continue
+    }
+    if(atlas){
+     const w=1-u-v
+     mappedColor(atlas,pixels,o,w*s[a+6]+u*s[b+6]+v*s[c+6],w*s[a+7]+u*s[b+7]+v*s[c+7],
+       r+u*dr+v*fr,g+u*dg+v*fg,bl+u*db+v*fb)
      pixels[o+3]=opacity
      continue
     }
@@ -257,9 +294,12 @@ export function softwareRenderer(canvas,{antialias=false,backdrop=false}={}){
   const textile=(antialias||g.userData.detailed||print)&&!mat.isMeshBasicMaterial&&(g.attributes.flatPos||Number.isInteger(g.userData.fabricIndex))
    ?textilePass(g,mat):null
   if(textile)fabric=true
-  shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements,antialias?studioShadow:shadow)
+  const map=mat.map
+  const atlas=mat.isMeshBasicMaterial&&g.attributes.uv&&map?.isDataTexture&&!map.flipY&&
+   map.type===UnsignedByteType&&map.format===RGBAFormat&&map.colorSpace===SRGBColorSpace&&map.image?.data?map.image:null
+  shade(screen,g,mat,clip,normals,width,height,light,lightMap,textile,basis.elements,antialias?studioShadow:shadow,atlas)
   const opacity=mat.transparent?round(255*mat.opacity):255
-  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile)
+  raster(screen,g.index?.array,start,end,depth,pixels,width,height,opacity,textile,atlas)
  }
  function render(scene,camera){
   if(!image)return

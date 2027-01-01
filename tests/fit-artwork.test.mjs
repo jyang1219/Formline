@@ -55,9 +55,12 @@ function canvas(){
  })}
  return target
 }
-function ink({width,data}){
+function ink({width,data},blank){
  let red=0,blue=0,redY=0,blueY=0
  for(let i=0;i<data.length;i+=4){
+  // Lips and ears have red pigment too. Count only pixels affected by
+  // the artwork, comparing the exact same view on an unprinted blank.
+  if(blank&&data[i]===blank.data[i]&&data[i+1]===blank.data[i+1]&&data[i+2]===blank.data[i+2])continue
   const y=Math.floor(i/(4*width)),r=data[i],g=data[i+1],b=data[i+2]
   if(r>g+75&&r>b+75){red++;redY+=y}
   if(b>g+75&&b>r+75){blue++;blueY+=y}
@@ -72,15 +75,19 @@ test('Queued product and fitted views preserve the selected ink, orientation and
  const d=sample(),pixels=new Uint8Array(16*16*4)
  for(let i=0;i<256;i++)pixels.set(i<128?[255,0,0,255]:[0,0,255,255],4*i)
  const override={...d,artwork:{id:'top-red-bottom-blue',width:16,height:16,pixels}}
+ const plain={...d,embroidery:false}
+ const front=await renderPhoto(plain,0,'4:5',canvas(),true)
  for(const view of [4,0]){
   const [heart,patch]=await Promise.all([d,override].map(data=>garmentPhoto(data,view,'4:5',true)))
-  assert.ok(ink(heart).red>60)
-  assert.equal(ink(heart).blue,0)
-  const colors=ink(patch)
+  const blank=view===0?front:null
+  assert.ok(ink(heart,blank).red>60)
+  assert.equal(ink(heart,blank).blue,0)
+  const colors=ink(patch,blank)
   assert.ok(colors.red>60&&colors.blue>60&&colors.redY<colors.blueY)
  }
- const back=ink(await garmentPhoto(override,2,'4:5',true))
- assert.equal(back.red+back.blue,0)
- const direct=ink(await renderPhoto({...d,brief:'Embroidered blue heart on left chest'},0,'4:5',canvas(),true))
+ const back=await garmentPhoto(override,2,'4:5',true)
+ const plainBack=await renderPhoto(plain,2,'4:5',canvas(),true)
+ assert.ok(back.data.every((v,i)=>v===plainBack.data[i]))
+ const direct=ink(await renderPhoto({...d,brief:'Embroidered blue heart on left chest'},0,'4:5',canvas(),true),front)
  assert.ok(direct.blue>60&&direct.red===0)
 })
